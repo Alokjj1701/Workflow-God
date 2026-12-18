@@ -61,6 +61,7 @@ class ServerFlowTest {
         }
         Path files = Files.createTempDirectory("wg-files");
         registry.add("workflow-god.file-dir", files::toString);
+        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @AfterAll

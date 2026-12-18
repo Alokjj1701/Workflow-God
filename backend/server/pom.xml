@@ -14,6 +14,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>3.8.0</version>
+    </dependency>
+    <dependency>
       <groupId>io.workflowgod</groupId>
       <artifactId>workflow-god-core</artifactId>
       <version>${project.version}</version>

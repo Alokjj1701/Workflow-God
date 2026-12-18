@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, statusWord, FormView } from './api'
 import { go } from './App'
 import FieldInput from './FieldInput'
+import { Callout, Icon, Skeleton, haptic } from './ui'
 
 // One task's form. The server decides what is shown, required or locked; this page draws it
 // and asks the server again as answers change, so conditions update while someone types.
@@ -14,7 +15,10 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const [mode, setMode] = useState<'' | 'back' | 'reject'>('')
   const [backTo, setBackTo] = useState('')
   const [note, setNote] = useState('')
+  const [over, setOver] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const timer = useRef<number>()
+  const sheet = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     api.form(runId, edit).then((f) => {
@@ -25,6 +29,10 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
       if (f.buttons.sendBack?.to.length) setBackTo(f.buttons.sendBack.to[0].key)
     }).catch((e) => setMessage(e.message))
   }, [runId, edit])
+
+  useEffect(() => {
+    if (mode) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [mode])
 
   const change = (key: string, v: unknown) => {
     const next = { ...answers, [key]: v }
@@ -42,11 +50,15 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
     setMessage('')
     try {
       const c = await fn()
+      haptic('success')
       go(`/cases/${c.id}`)
     } catch (e) {
       const err = e as ApiError
+      haptic('warn')
       setMessage(err.message)
       setErrors(err.fieldErrors || {})
+      const firstBad = Object.keys(err.fieldErrors || {})[0]
+      if (firstBad) document.getElementById('f-' + firstBad)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } finally {
       setBusy(false)
     }
@@ -59,83 +71,146 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
 
   const upload = async (file: File) => {
     setMessage('')
+    setUploading(true)
     try {
       await api.upload(runId, file)
       setForm(await api.draft(runId, answers))
+      haptic('success')
     } catch (e) {
+      haptic('warn')
       setMessage((e as Error).message)
+    } finally {
+      setUploading(false)
     }
   }
 
-  if (!form) return message ? <p className="error">{message}</p> : <p className="muted">Loading…</p>
+  const toggle = (m: 'back' | 'reject') => {
+    setMode(mode === m ? '' : m)
+    setNote('')
+  }
+
+  if (!form) {
+    return message ? <Callout kind="error">{message}</Callout> : (
+      <div className="glass card"><Skeleton title rows={4} /></div>
+    )
+  }
   const working = edit || form.canWork
   const b = form.buttons
+  const canAddFile = working && form.attachments.files.length < form.attachments.maxFiles
 
   return (
-    <section className="card">
-      <p className="crumbs"><a href={`#/cases/${form.caseId}`}>#{form.caseNumber} {form.caseTitle}</a></p>
-      <h2>{form.taskNumber}. {form.taskTitle} {edit && <span className="pill">Editing without reopening</span>}</h2>
-      {form.taskDescription && <p className="muted">{form.taskDescription}</p>}
-      {form.openedNote && <p className="note">{form.openedNote}</p>}
-      {!working && <p className="note">This task is {statusWord(form.status).toLowerCase()}, so it is shown read-only.</p>}
+    <div className="enter">
+      <div className="form-head">
+        <a className="crumb" href={`#/cases/${form.caseId}`}><Icon.back /> #{form.caseNumber} {form.caseTitle}</a>
+        <span className="task-num">TASK {String(form.taskNumber).padStart(2, '0')}<span className="slash">/</span><span className="muted">{edit ? 'EDITING ANSWERS' : statusWord(form.status).toUpperCase()}</span></span>
+        <h1 className="title">{form.taskTitle}</h1>
+        {form.taskDescription && <p className="lede">{form.taskDescription}</p>}
+        {(form.openedNote || !working || edit) && (
+          <div className="callouts">
+            {form.openedNote && <Callout kind="note">{form.openedNote}</Callout>}
+            {edit && <Callout kind="info">You're fixing answers without reopening the case. The change and your reason go into the history.</Callout>}
+            {!working && <Callout kind="info">This task is {statusWord(form.status).toLowerCase()}, so it is shown read-only.</Callout>}
+          </div>
+        )}
+      </div>
 
-      {form.sections.map((s) => (
-        <fieldset key={s.title}>
-          <legend>{s.title}</legend>
+      {form.sections.map((s, i) => (
+        <section key={s.title} className="section glass">
+          <div className="section-title">
+            <span className="idx">{String(i + 1).padStart(2, '0')}</span>
+            <h2 className="h">{s.title}</h2>
+          </div>
           {s.fields.map((f) => (
             <FieldInput key={f.key} field={working ? f : { ...f, editable: false }}
               value={f.editable && working ? answers[f.key] : f.value} error={errors[f.key]}
               onChange={(v) => change(f.key, v)} />
           ))}
-        </fieldset>
+        </section>
       ))}
 
       {form.attachments.allowed && (
-        <fieldset>
-          <legend>Attachments</legend>
-          {form.attachments.files.length === 0 && <p className="muted">No files yet.</p>}
-          <ul className="files">
-            {form.attachments.files.map((f) => <li key={f.id}><a href={api.fileUrl(f.id)}>{f.name}</a> <span className="muted">({Math.ceil(f.size / 1024)} KB)</span></li>)}
-          </ul>
-          {working && form.attachments.files.length < form.attachments.maxFiles && (
-            <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
+        <section className="section glass">
+          <div className="section-title">
+            <span className="idx">{String(form.sections.length + 1).padStart(2, '0')}</span>
+            <h2 className="h">Attachments</h2>
+            <span className="muted small mono" style={{ marginLeft: 'auto' }}>{form.attachments.files.length}/{form.attachments.maxFiles}</span>
+          </div>
+          {form.attachments.files.length > 0 && (
+            <ul className="files">
+              {form.attachments.files.map((f) => (
+                <li key={f.id}>
+                  <a className="file" href={api.fileUrl(f.id)}>
+                    <Icon.clip /><span className="name">{f.name}</span><span className="size">{Math.ceil(f.size / 1024)} KB</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
-        </fieldset>
+          {canAddFile ? (
+            <label className={'dropzone' + (over ? ' over' : '')}
+              onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) upload(f) }}>
+              <span className="icon-well">{uploading ? <Icon.spinner /> : <Icon.upload />}</span>
+              <span>
+                <div>{uploading ? 'Uploading…' : <>Drop a file here, or <u>browse</u></>}</div>
+                <div className="muted small">Up to 25 MB</div>
+              </span>
+              <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
+            </label>
+          ) : form.attachments.files.length === 0 && <p className="muted small" style={{ margin: '4px 0 16px' }}>No files were attached.</p>}
+        </section>
       )}
 
-      {message && <p className="error">{message}</p>}
+      {mode === 'back' && b.sendBack && (
+        <div className="sheet glass warn" ref={sheet}>
+          <div className="sheet-head">
+            <span className="sheet-icon"><Icon.undo /></span>
+            <div><h3 className="h" style={{ fontSize: 22 }}>{b.sendBack.label}</h3><div className="muted small">The task you pick opens again with your comment.</div></div>
+          </div>
+          <select className="input" value={backTo} onChange={(e) => setBackTo(e.target.value)} aria-label="Send back to">
+            {b.sendBack.to.map((s) => <option key={s.key} value={s.key}>{s.number}. {s.title}</option>)}
+          </select>
+          <textarea autoFocus placeholder={b.sendBack.commentRequired ? 'What needs to change? (required)' : 'What needs to change?'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="sheet-actions">
+            <button className="btn ghost" onClick={() => setMode('')}>Cancel</button>
+            <button className="btn primary" disabled={busy} onClick={() => act(() => api.sendBack(runId, backTo, note))}>{busy ? <Icon.spinner /> : <Icon.undo />} Send back</button>
+          </div>
+        </div>
+      )}
+      {mode === 'reject' && b.reject && (
+        <div className="sheet glass bad" ref={sheet}>
+          <div className="sheet-head">
+            <span className="sheet-icon"><Icon.x /></span>
+            <div><h3 className="h" style={{ fontSize: 22 }}>Reject the whole case</h3><div className="muted small">This ends the case for everyone.</div></div>
+          </div>
+          <textarea autoFocus placeholder={b.reject.reasonRequired ? 'Why is this rejected? (required)' : 'Why is this rejected?'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="sheet-actions">
+            <button className="btn ghost" onClick={() => setMode('')}>Cancel</button>
+            <button className="btn danger solid" disabled={busy} onClick={() => act(() => api.reject(runId, note))}>{busy ? <Icon.spinner /> : <Icon.x />} Reject case</button>
+          </div>
+        </div>
+      )}
+
+      {message && <div style={{ marginTop: 14 }}><Callout kind="error">{message}</Callout></div>}
 
       {edit ? (
-        <div className="actions">
-          <input className="grow" placeholder="Why are you changing this? (shown in the history)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="primary" disabled={busy} onClick={() => act(() => api.edit(runId, onlyShown(), note))}>Save changes</button>
+        <div className="dock glass wide">
+          <input className="input" placeholder="Why are you changing this? (shown in the history)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn ghost" onClick={() => history.back()}>Cancel</button>
+          <button className="btn primary" disabled={busy} onClick={() => act(() => api.edit(runId, onlyShown(), note))}>{busy ? <Icon.spinner /> : <Icon.check />} Save changes</button>
         </div>
-      ) : working && (
-        <>
-          <div className="actions">
-            <button className="primary" disabled={busy} onClick={() => act(() => api.submit(runId, onlyShown()))}>{b.submit}</button>
-            {b.sendBack && <button disabled={busy} onClick={() => setMode(mode === 'back' ? '' : 'back')}>{b.sendBack.label}</button>}
-            {b.reject && <button className="danger" disabled={busy} onClick={() => setMode(mode === 'reject' ? '' : 'reject')}>{b.reject.label}</button>}
-          </div>
-          {mode === 'back' && b.sendBack && (
-            <div className="panel">
-              <label>Send back to{' '}
-                <select value={backTo} onChange={(e) => setBackTo(e.target.value)}>
-                  {b.sendBack.to.map((s) => <option key={s.key} value={s.key}>{s.number}. {s.title}</option>)}
-                </select>
-              </label>
-              <textarea placeholder={b.sendBack.commentRequired ? 'What needs to change? (required)' : 'What needs to change?'} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button disabled={busy} onClick={() => act(() => api.sendBack(runId, backTo, note))}>Send back</button>
-            </div>
-          )}
-          {mode === 'reject' && b.reject && (
-            <div className="panel">
-              <textarea placeholder={b.reject.reasonRequired ? 'Why is this rejected? (required)' : 'Why is this rejected?'} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button className="danger" disabled={busy} onClick={() => act(() => api.reject(runId, note))}>Reject the whole case</button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
+      ) : working ? (
+        <div className="dock glass">
+          {b.sendBack && <button className={'btn' + (mode === 'back' ? ' on' : '')} disabled={busy} onClick={() => toggle('back')}><Icon.undo /> {b.sendBack.label}</button>}
+          {b.reject && <button className={'btn danger' + (mode === 'reject' ? ' on' : '')} disabled={busy} onClick={() => toggle('reject')}><Icon.x /> {b.reject.label}</button>}
+          <span className="spacer" />
+          <span className="dock-hint"><span className="req" /> Required</span>
+          <button className="btn primary" disabled={busy} onClick={() => act(() => api.submit(runId, onlyShown()))}>
+            {b.submit} {busy ? <Icon.spinner /> : <Icon.arrow />}
+          </button>
+        </div>
+      ) : null}
+    </div>
   )
 }

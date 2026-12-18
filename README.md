@@ -37,6 +37,18 @@ people: Asha (requester), Priya (reviewer), Lena (legal), Vikram (approver), Mee
 After you change the app's files, restart the server. New cases use the new design; cases
 already running keep the design they started with.
 
+## Change the design by chatting with Claude
+
+Admins can describe a change in plain words and let Claude make it in their draft. Claude never
+publishes: you review the change in the designer and click **Review & publish** yourself.
+
+- **In the app:** open **Design → Ask Claude** and paste your own Claude API key (from the Claude
+  Console). It is stored encrypted (set `WG_SECRET_KEY`, or one is made in `data/secret.key`).
+- **From Claude Desktop or Claude Code, no API key:** in the Ask Claude panel click the link icon
+  (**Use Claude Desktop or Claude Code**), make a personal token, and copy the ready-made config.
+  Claude Desktop runs `tools/claude-desktop-bridge.mjs` (Node 18+); Claude Code connects straight
+  to `http://localhost:8080/mcp`. Revoke a token there any time.
+
 ## Check an app after changing it
 
 ```bash

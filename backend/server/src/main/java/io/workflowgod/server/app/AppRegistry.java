@@ -25,8 +25,8 @@ import java.util.stream.Collectors;
  * Loads the app folder when the server starts. If the design changed since the last start,
  * it is saved as a new version. Cases keep the version they started on.
  *
- * <p>In the MVP a change goes live when the files change and the server restarts. The
- * propose, preview and approve screens come next and will create versions the same way.
+ * <p>A change goes live when the server restarts, or at once when the designer publishes it
+ * ({@link #reload()}). Either way it is saved as a new version the same way.
  */
 @Component
 public class AppRegistry {
@@ -38,22 +38,38 @@ public class AppRegistry {
 
     private final JdbcTemplate jdbc;
     private final Map<Integer, Engine> engines = new ConcurrentHashMap<>();
-    private final Map<String, User> users;
-    private final AppDefinition current;
-    private final int currentVersion;
+    private final WgProperties props;
+    private volatile Map<String, User> users;
+    private volatile AppDefinition current;
+    private volatile int currentVersion;
 
     public AppRegistry(JdbcTemplate jdbc, WgProperties props) {
         this.jdbc = jdbc;
+        this.props = props;
+        reload();
+    }
+
+    /**
+     * Reads the app folder again and makes it the design new cases start on. Running cases keep
+     * the version they started with. Returns the version now current.
+     */
+    public synchronized int reload() {
         LoadResult r = Checker.check(props.appPath());
         if (!r.ok()) {
             String problems = r.errors().stream().map(Problem::toString).collect(Collectors.joining("\n  "));
-            throw new IllegalStateException("The app in " + props.appPath().toAbsolutePath().normalize() + " has problems. Run ./wg validate on it.\n  " + problems);
+            throw new IllegalStateException("The app in " + props.appPath() + " has problems. Run ./wg validate on it.\n  " + problems);
         }
-        this.current = r.app();
-        this.currentVersion = register(r.app());
+        int version = register(r.app());
+        engines.put(version, new Engine(r.app(), CLOCK));
         this.users = UserFile.load(props.appPath().resolve("sample-users.yaml"));
-        engines.put(currentVersion, new Engine(current, CLOCK));
-        log.info("Running {} version {} ({} people in sample-users.yaml)", current.app().name(), currentVersion, users.size());
+        this.current = r.app();
+        this.currentVersion = version;
+        log.info("Running {} version {} ({} people in sample-users.yaml)", r.app().app().name(), version, users.size());
+        return version;
+    }
+
+    public java.nio.file.Path appPath() {
+        return props.appPath();
     }
 
     @Transactional

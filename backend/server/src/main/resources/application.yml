@@ -23,3 +23,11 @@ workflow-god:
   app-dir: ${WG_APP_DIR:../../apps/proposal-review}
   # Where attachments are kept.
   file-dir: ${WG_FILE_DIR:../../data/files}
+  # Encrypts admins' Claude API keys. 32 bytes, base64. If empty, one is made in data/secret.key.
+  secret-key: ${WG_SECRET_KEY:}
+  # Where Claude Desktop and Claude Code reach this server (the MCP endpoint is <public-url>/mcp).
+  public-url: ${WG_PUBLIC_URL:http://localhost:${server.port}}
+  # Where the designer opens, for links Claude gives the admin.
+  client-url: ${WG_CLIENT_URL:http://localhost:5173}
+  # The script Claude Desktop runs to reach the MCP endpoint.
+  bridge-path: ${WG_BRIDGE_PATH:../../tools/claude-desktop-bridge.mjs}

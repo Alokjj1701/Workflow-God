@@ -28,8 +28,32 @@ export type FormView = {
   attachments: { allowed: boolean; maxFiles: number; files: FileInfo[] }
 }
 
+export type DesignFile = { path: string; content: string }
+export type DesignView = { appName: string; version: number; files: DesignFile[] }
+export type DesignProblem = { severity: 'ERROR' | 'WARNING'; file: string | null; where: string | null; message: string }
+export type DesignTest = { file: string; name: string; passed: boolean; message: string | null }
+export type DesignChange = { kind: 'SMALL' | 'NEEDS_CARE' | 'BIG'; sentence: string }
+export type CheckView = {
+  valid: boolean; testsPass: boolean; problems: DesignProblem[]; tests: DesignTest[]
+  changes: DesignChange[]; overall: DesignChange['kind'] | null; advice: string | null
+}
+export type PublishView = { version: number; changed: boolean; check: CheckView }
+export type DraftView = { baseVersion: number; liveVersion: number; revision: number; files: DesignFile[]; updatedVia: string; updatedAt: string }
+
+export type AssistantStatus = { hasKey: boolean; last4: string | null; keyAddedAt: string | null; model: string; models: string[]; running: boolean }
+export type ChatAction = { summary: string; ok: boolean }
+export type ChatEntry = { role: 'user' | 'assistant'; text: string; actions: ChatAction[] }
+export type ChatView = { transcript: ChatEntry[]; model: string; running: boolean }
+export type McpToken = { id: number; name: string; last4: string; createdAt: string; lastUsedAt: string | null }
+export type ConnectInfo = { mcpUrl: string; bridgePath: string; bridgeFound: boolean; tokens: McpToken[] }
+export type ChatEvent =
+  | { type: 'text'; t: string }
+  | { type: 'action'; summary: string; ok: boolean; changed: boolean }
+  | { type: 'done'; reason: string }
+  | { type: 'error'; message: string }
+
 export class ApiError extends Error {
-  constructor(message: string, public fieldErrors: Record<string, string> = {}) {
+  constructor(message: string, public fieldErrors: Record<string, string> = {}, public status = 0) {
     super(message)
   }
 }
@@ -52,7 +76,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const res = await fetch('/api' + path, { method, headers, body: payload })
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
-  if (!res.ok) throw new ApiError(data?.message || `Something went wrong (${res.status})`, data?.fieldErrors || {})
+  if (!res.ok) throw new ApiError(data?.message || `Something went wrong (${res.status})`, data?.fieldErrors || {}, res.status)
   return data as T
 }
 
@@ -76,6 +100,56 @@ export const api = {
     const fd = new FormData()
     fd.append('file', file)
     return call<FileInfo>('POST', `/runs/${runId}/files`, fd)
+  },
+  design: () => call<DesignView>('GET', '/design'),
+  designDraft: () => call<DraftView | null>('GET', '/design/draft'),
+  saveDesignDraft: (baseVersion: number, revision: number, files: DesignFile[]) =>
+    call<DraftView>('PUT', '/design/draft', { baseVersion, revision, files }),
+  discardDesignDraft: () => call<null>('DELETE', '/design/draft'),
+  checkDesign: (files: DesignFile[]) => call<CheckView>('POST', '/design/check', { files }),
+  publishDesign: (files: DesignFile[], acceptFailingTests: boolean, note: string) =>
+    call<PublishView>('POST', '/design/publish', { files, acceptFailingTests, note }),
+  assistantStatus: () => call<AssistantStatus>('GET', '/assistant/status'),
+  saveApiKey: (apiKey: string) => call<AssistantStatus>('PUT', '/assistant/key', { apiKey }),
+  deleteApiKey: () => call<null>('DELETE', '/assistant/key'),
+  connectInfo: () => call<ConnectInfo>('GET', '/connect'),
+  createToken: (name: string) => call<{ info: McpToken; token: string }>('POST', '/connect/tokens', { name }),
+  revokeToken: (id: number) => call<null>('DELETE', `/connect/tokens/${id}`),
+  chatHistory: () => call<ChatView>('GET', '/assistant/chat'),
+  clearChat: () => call<null>('DELETE', '/assistant/chat'),
+  stopChat: () => call<null>('POST', '/assistant/chat/stop'),
+  /** Sends a message; calls onEvent for each server-sent event until the answer ends. */
+  sendChat: async (text: string, model: string, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) => {
+    const res = await fetch('/api/assistant/chat', {
+      method: 'POST',
+      headers: { 'X-User': currentUser, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify({ text, model }),
+      signal,
+    })
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => null)
+      throw new ApiError(data?.message || `Something went wrong (${res.status})`, {}, res.status)
+    }
+    const reader = res.body.getReader()
+    const dec = new TextDecoder()
+    let buf = ''
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      let i
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i)
+        buf = buf.slice(i + 2)
+        let name = 'message'
+        let data = ''
+        for (const line of chunk.split('\n')) {
+          if (line.startsWith('event:')) name = line.slice(6).trim()
+          else if (line.startsWith('data:')) data += line.slice(5)
+        }
+        if (data) onEvent({ type: name, ...JSON.parse(data) } as ChatEvent)
+      }
+    }
   },
   fileUrl: (id: string) => `/api/files/${id}?as=${encodeURIComponent(currentUser)}`,
 }

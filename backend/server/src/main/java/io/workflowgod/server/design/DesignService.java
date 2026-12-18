@@ -1,0 +1,346 @@
+package io.workflowgod.server.design;
+
+import io.workflowgod.core.check.Checker;
+import io.workflowgod.core.diff.AppDiff;
+import io.workflowgod.core.engine.EngineException;
+import io.workflowgod.core.engine.User;
+import io.workflowgod.core.load.LoadResult;
+import io.workflowgod.core.replay.ReplayRunner;
+import io.workflowgod.server.WgProperties;
+import io.workflowgod.server.app.AppRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * The designer's side of the server. It hands out the app's files, checks a draft of them the
+ * same way {@code ./wg check} does (in a scratch folder, so the running app is never touched),
+ * and publishes a draft: the old files are backed up, the new ones written, and the app reloaded
+ * so new cases use the new design at once. Running cases keep the version they started on.
+ */
+@Service
+public class DesignService {
+
+    private static final Logger log = LoggerFactory.getLogger(DesignService.class);
+
+    /** Top-level files and folders the designer may write, people included. Anything else in the app folder is left alone. */
+    static final Set<String> TOP_FILES = Set.of("app.yaml", "groups.yaml", People.FILE);
+    static final Set<String> FOLDERS = Set.of("fields", "question-sets", "tasks", "workflows", "tests");
+    static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9_-]{0,60}\\.yaml");
+    static final int MAX_BYTES = 2 * 1024 * 1024;
+
+    public record DesignFile(String path, String content) {
+    }
+
+    public record DesignView(String appName, int version, List<DesignFile> files) {
+    }
+
+    public record ProblemView(String severity, String file, String where, String message) {
+    }
+
+    public record TestView(String file, String name, boolean passed, String message) {
+    }
+
+    public record ChangeView(String kind, String sentence) {
+    }
+
+    public record CheckView(boolean valid, boolean testsPass, List<ProblemView> problems, List<TestView> tests,
+                            List<ChangeView> changes, String overall, String advice) {
+    }
+
+    public record PublishView(int version, boolean changed, CheckView check) {
+    }
+
+    private record Evaluation(LoadResult loaded, CheckView view) {
+    }
+
+    private final AppRegistry registry;
+    private final DraftStore drafts;
+    private final Path historyDir;
+
+    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props) {
+        this.registry = registry;
+        this.drafts = drafts;
+        this.historyDir = props.filePath().getParent().resolve("design-history");
+    }
+
+    public void requireAdmin(User user) {
+        if (!registry.engine().isAdmin(user)) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can change the design");
+        }
+    }
+
+    // ------------------------------------------------------------------ read
+
+    public DesignView read() {
+        return new DesignView(registry.current().app().name(), registry.currentVersion(), files(registry.appPath()));
+    }
+
+    private static List<DesignFile> files(Path dir) {
+        List<DesignFile> out = new ArrayList<>();
+        try {
+            for (String f : List.of("app.yaml", "groups.yaml", People.FILE)) {
+                Path p = dir.resolve(f);
+                if (Files.isRegularFile(p)) {
+                    out.add(new DesignFile(f, Files.readString(p, StandardCharsets.UTF_8)));
+                }
+            }
+            for (String folder : FOLDERS.stream().sorted().toList()) {
+                Path d = dir.resolve(folder);
+                if (!Files.isDirectory(d)) {
+                    continue;
+                }
+                try (Stream<Path> s = Files.list(d)) {
+                    for (Path p : s.filter(x -> NAME.matcher(x.getFileName().toString()).matches()).sorted().toList()) {
+                        out.add(new DesignFile(folder + "/" + p.getFileName(), Files.readString(p, StandardCharsets.UTF_8)));
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- drafts
+
+    public record DraftView(int baseVersion, int liveVersion, int revision, List<DesignFile> files, String updatedVia, java.time.Instant updatedAt) {
+    }
+
+    /** The admin's saved draft, or null when they have none. */
+    public DraftView draft(User user) {
+        return drafts.find(user.id()).map(d -> new DraftView(d.baseVersion(), registry.currentVersion(), d.revision(), d.files(), d.updatedVia(), d.updatedAt()))
+                .orElse(null);
+    }
+
+    /** Saves a whole draft. {@code via} says where it came from: designer, chat or mcp. */
+    public DraftView saveDraft(User user, int baseVersion, int expectedRevision, List<DesignFile> draft, String via) {
+        List<DesignFile> files = complete(draft);
+        drafts.save(user.id(), baseVersion, expectedRevision, files, via);
+        return draft(user);
+    }
+
+    public void discardDraft(User user) {
+        drafts.delete(user.id());
+    }
+
+    // ------------------------------------------------- for the assistant tools
+
+    /** The live design files, people included. */
+    public List<DesignFile> liveFiles() {
+        return files(registry.appPath());
+    }
+
+    public int liveVersion() {
+        return registry.currentVersion();
+    }
+
+    /** Reads a draft the way the server would, without running walk-throughs or comparing. */
+    public LoadResult load(List<DesignFile> draft) {
+        return withDraft(draft, Checker::check);
+    }
+
+    /** Throws unless {@code path} is a file the design may contain. */
+    public static void checkPath(String path) {
+        validate(List.of(new DesignFile(path, "")));
+    }
+
+    // ----------------------------------------------------------------- check
+
+    /** {@code by} is the admin who would publish it: the lock-out rule keeps them an admin. */
+    public CheckView check(List<DesignFile> draft, User by) {
+        return withDraft(draft, dir -> evaluate(dir, by)).view();
+    }
+
+    private static final String PEOPLE_ADVICE = "People changes apply to every case straight away, old and new.";
+
+    private Evaluation evaluate(Path dir, User by) {
+        LoadResult r = Checker.check(dir);
+        List<ProblemView> problems = new ArrayList<>(r.problems().stream()
+                .map(p -> new ProblemView(p.severity().name(), p.file(), p.where(), p.message())).toList());
+        String peopleText;
+        try {
+            peopleText = Files.readString(dir.resolve(People.FILE), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            peopleText = "";
+        }
+        People.Parsed people = People.parse(peopleText, r.ok() ? r.app().groups().keySet() : null);
+        problems.addAll(people.problems());
+        if (r.ok() && people.ok()) {
+            problems.addAll(People.safety(people.people(), r.app().app().admins(), by));
+        }
+        boolean valid = r.ok() && problems.stream().noneMatch(p -> p.severity().equals("ERROR"));
+        if (!valid) {
+            return new Evaluation(r, new CheckView(false, false, problems, List.of(), List.of(), null, null));
+        }
+        List<TestView> tests;
+        try {
+            tests = new ReplayRunner(r.app(), people.people()).runAll(dir).stream()
+                    .map(t -> new TestView(t.file(), t.name(), t.passed(), t.message())).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        AppDiff.Result diff = AppDiff.compare(registry.current(), r.app());
+        List<ChangeView> changes = new ArrayList<>(diff.changes().stream().map(c -> new ChangeView(c.kind().name(), c.sentence())).toList());
+        List<ChangeView> peopleChanges = People.diff(registry.users(), people.people(), registry.current().app().admins(), r.app().app().admins());
+        changes.addAll(peopleChanges);
+        boolean testsPass = tests.stream().allMatch(TestView::passed);
+        String overall = null, advice = null;
+        if (!diff.isEmpty()) {
+            overall = diff.overall().name();
+            advice = diff.overall().advice + (peopleChanges.isEmpty() ? "" : ". " + PEOPLE_ADVICE);
+        } else if (!peopleChanges.isEmpty()) {
+            overall = peopleChanges.stream().anyMatch(c -> c.kind().equals("NEEDS_CARE")) ? "NEEDS_CARE" : "SMALL";
+            advice = PEOPLE_ADVICE;
+        }
+        return new Evaluation(r, new CheckView(true, testsPass, problems, tests, changes, overall, advice));
+    }
+
+    /** Writes the draft into a scratch copy of the app folder, runs {@code work} on it, then removes it. */
+    private <T> T withDraft(List<DesignFile> draft, java.util.function.Function<Path, T> work) {
+        List<DesignFile> files = complete(draft);
+        Path tmp = null;
+        try {
+            tmp = Files.createTempDirectory("wg-design-");
+            write(tmp, files);
+            return work.apply(tmp);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            if (tmp != null) {
+                deleteTree(tmp);
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- publish
+
+    public synchronized PublishView publish(List<DesignFile> draft, boolean acceptFailingTests, String note, User by) {
+        List<DesignFile> files = complete(draft);
+        Evaluation ev = withDraft(files, dir -> evaluate(dir, by));
+        CheckView check = ev.view();
+        if (!check.valid()) {
+            throw new EngineException(EngineException.Kind.INVALID, "The design has problems. Fix them before publishing: "
+                    + check.problems().stream().filter(p -> p.severity().equals("ERROR")).map(ProblemView::message).findFirst().orElse(""));
+        }
+        if (!ev.loaded().app().app().key().equals(registry.current().app().key())) {
+            throw new EngineException(EngineException.Kind.INVALID, "The app's key can't change: running cases are filed under it");
+        }
+        if (!check.testsPass() && !acceptFailingTests) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "Some saved walk-throughs no longer pass. Fix them, or publish anyway");
+        }
+        Path app = registry.appPath();
+        if (new HashSet<>(files(app)).equals(new HashSet<>(files))) {
+            drafts.delete(by.id());
+            return new PublishView(registry.currentVersion(), false, check);
+        }
+
+        int before = registry.currentVersion();
+        Path backup = historyDir.resolve("v" + before + "-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC).format(Instant.now()));
+        try {
+            Files.createDirectories(backup);
+            write(backup, files(app));
+            Files.writeString(backup.resolve("PUBLISHED.txt"),
+                    "Replaced by " + by.name() + " (" + by.id() + ") at " + Instant.now() + "\n" + (note == null ? "" : note.strip() + "\n"));
+        } catch (IOException e) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "Could not back up the current design, so nothing changed: " + e.getMessage());
+        }
+        try {
+            replaceDesignFiles(app, files);
+            int version = registry.reload();
+            drafts.delete(by.id());
+            log.info("{} published the design: version {} (was {}). Old files kept in {}", by.id(), version, before, backup);
+            return new PublishView(version, true, check);
+        } catch (RuntimeException | IOException e) {
+            log.error("Publishing failed; putting the previous files back from {}", backup, e);
+            try {
+                replaceDesignFiles(app, files(backup));
+                registry.reload();
+            } catch (Exception restore) {
+                log.error("Could not restore the previous design from {}", backup, restore);
+            }
+            throw new EngineException(EngineException.Kind.CONFLICT, "Publishing failed, so nothing changed: " + e.getMessage());
+        }
+    }
+
+    private static void replaceDesignFiles(Path app, List<DesignFile> files) throws IOException {
+        for (DesignFile old : files(app)) {
+            Files.deleteIfExists(app.resolve(old.path()));
+        }
+        write(app, files);
+    }
+
+    // ----------------------------------------------------------------- files
+
+    /** Fills in the live people file for a draft made before people were part of the design. */
+    List<DesignFile> complete(List<DesignFile> draft) {
+        validate(draft);
+        if (draft.stream().anyMatch(f -> People.FILE.equals(f.path()))) {
+            return draft;
+        }
+        List<DesignFile> out = new ArrayList<>(draft);
+        files(registry.appPath()).stream().filter(f -> People.FILE.equals(f.path())).forEach(out::add);
+        return out;
+    }
+
+    /** Only known places, plain names, no duplicates, sensible size. */
+    static List<DesignFile> validate(List<DesignFile> draft) {
+        if (draft == null || draft.isEmpty()) {
+            throw new EngineException(EngineException.Kind.INVALID, "The design has no files");
+        }
+        Set<String> seen = new HashSet<>();
+        long bytes = 0;
+        for (DesignFile f : draft) {
+            String p = f.path() == null ? "" : f.path();
+            String[] parts = p.split("/", -1);
+            boolean ok = (parts.length == 1 && TOP_FILES.contains(p))
+                    || (parts.length == 2 && FOLDERS.contains(parts[0]) && NAME.matcher(parts[1]).matches());
+            if (!ok) {
+                throw new EngineException(EngineException.Kind.INVALID, "A design file can't be called '" + p + "'");
+            }
+            if (!seen.add(p)) {
+                throw new EngineException(EngineException.Kind.INVALID, "The file '" + p + "' is in the design twice");
+            }
+            bytes += f.content() == null ? 0 : f.content().length();
+        }
+        if (bytes > MAX_BYTES) {
+            throw new EngineException(EngineException.Kind.INVALID, "The design is too big to save");
+        }
+        return draft;
+    }
+
+    private static void write(Path dir, List<DesignFile> files) throws IOException {
+        for (DesignFile f : files) {
+            Path target = dir.resolve(f.path()).normalize();
+            if (!target.startsWith(dir)) {
+                throw new EngineException(EngineException.Kind.INVALID, "A design file can't be called '" + f.path() + "'");
+            }
+            Files.createDirectories(target.getParent());
+            Files.writeString(target, f.content() == null ? "" : f.content(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void deleteTree(Path dir) {
+        try (Stream<Path> s = Files.walk(dir)) {
+            s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+        } catch (IOException ignored) {
+            // a scratch folder left behind in the temp directory is harmless
+        }
+    }
+}
