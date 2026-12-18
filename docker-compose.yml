@@ -1,0 +1,14 @@
+# The database Workflow God keeps cases in. Start it with: docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: workflowgod
+      POSTGRES_USER: workflowgod
+      POSTGRES_PASSWORD: workflowgod
+    ports:
+      - "5432:5432"
+    volumes:
+      - wg-data:/var/lib/postgresql/data
+volumes:
+  wg-data:

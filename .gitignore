@@ -1,0 +1,9 @@
+target/
+node_modules/
+client/dist/
+data/
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store

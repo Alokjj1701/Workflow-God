@@ -1,0 +1,10 @@
+Requesters:
+  description: People who raise proposals
+Reviewers:
+  description: Technical reviewers
+Legal:
+  description: Legal team
+Approvers:
+  description: Sign off the final decision
+Admins:
+  description: Can reopen cases and edit answers

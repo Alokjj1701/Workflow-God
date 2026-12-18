@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow-god.dev/schemas/fields.schema.json",
+  "title": "fields/*.yaml: every question, defined once. Keys never change",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["label", "type"],
+    "properties": {
+      "label": { "type": "string", "minLength": 1 },
+      "type": { "enum": ["text", "long_text", "number", "money", "date", "choice", "yes_no"] },
+      "help": { "type": "string" },
+      "options": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+      "retired": { "type": "boolean", "description": "Hidden from new work; old answers stay readable" },
+      "rules": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "required": { "type": "boolean" },
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "min_length": { "type": "integer", "minimum": 0 },
+          "max_length": { "type": "integer", "minimum": 1 },
+          "pattern": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+risk_notes:
+  label: Risk notes
+  type: long_text
+security_signoff:
+  label: Security team has signed off
+  type: yes_no
+technical_verdict:
+  label: Technical verdict
+  type: choice
+  options: [Looks good, Looks good with conditions]
+  rules: { required: true }
+contract_reviewed:
+  label: Contract terms reviewed
+  type: yes_no
+  rules: { required: true }
+legal_notes:
+  label: Legal notes
+  type: long_text
+approval_notes:
+  label: Approval notes
+  type: long_text

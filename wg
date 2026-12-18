@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The checker. Any person or agent can run it after changing an app's files:
+#   ./wg check apps/proposal-review          files are valid and the app's tests pass
+#   ./wg validate apps/proposal-review       files only
+#   ./wg test apps/proposal-review           the app's tests only
+#   ./wg diff <old-app-folder> <new-app-folder>
+#   ./wg preview apps/proposal-review <task> --as <person>
+# Add --json for answers a program can read. Exit code 0 = fine, 1 = problems found, 2 = bad command.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+JAR="$ROOT/backend/core/target/workflow-god-core-0.1.0-SNAPSHOT-cli.jar"
+if [ ! -f "$JAR" ] || [ -n "$(find "$ROOT/backend/core/src" "$ROOT/schemas" -newer "$JAR" -type f -print -quit 2>/dev/null)" ]; then
+  echo "Building the checker (first run takes a minute)..." >&2
+  (cd "$ROOT/backend" && mvn -q -pl core -am -DskipTests package) >&2
+fi
+exec java -jar "$JAR" "$@"

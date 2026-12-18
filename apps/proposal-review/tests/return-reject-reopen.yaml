@@ -1,0 +1,25 @@
+name: Send back, reopen from a task, and reject
+steps:
+  - start: { as: asha }
+  - submit:
+      task: proposal_intake
+      as: asha
+      answers: { project_name: CRM upgrade, department: Sales, budget_amount: 800000, summary: Upgrade the CRM. }
+  - return: { task: technical_review, as: priya, to: proposal_intake, comment: Please add a start date }
+  - expect: { open: [proposal_intake], pending: [technical_review, legal_review] }
+  - submit:
+      task: proposal_intake
+      as: asha
+      answers: { project_name: CRM upgrade, department: Sales, budget_amount: 800000, start_date: "2027-02-01", summary: Upgrade the CRM. }
+  - submit: { task: technical_review, as: priya, answers: { technical_verdict: Looks good } }
+  - submit: { task: legal_review, as: lena, answers: { contract_reviewed: true } }
+  - submit: { task: final_approval, as: vikram, answers: {} }
+  - expect: { status: COMPLETED }
+  - reopen: { task: technical_review, as: meera, mode: from_here, keep_answers: true, reason: New security finding }
+  - expect: { status: ACTIVE, open: [technical_review], done: [proposal_intake, legal_review], pending: [final_approval] }
+  - reopen: { task: legal_review, as: meera, mode: only_this, keep_answers: false, reason: Contract changed }
+  - expect: { open: [technical_review, legal_review] }
+  - edit: { task: proposal_intake, as: meera, answers: { budget_amount: 850000 }, reason: Corrected figure }
+  - expect: { answers: { budget_amount: 850000 }, open: [technical_review, legal_review] }
+  - reject: { task: technical_review, as: priya, reason: Too risky }
+  - expect: { status: REJECTED, open: [] }

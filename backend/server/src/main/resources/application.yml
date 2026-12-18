@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: workflow-god
+  datasource:
+    url: ${WG_DB_URL:jdbc:postgresql://localhost:5432/workflowgod}
+    username: ${WG_DB_USER:workflowgod}
+    password: ${WG_DB_PASSWORD:workflowgod}
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+  jackson:
+    deserialization:
+      use-big-decimal-for-floats: true
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${WG_PORT:8080}
+
+workflow-god:
+  # The app folder to run. Relative paths are from where the server starts (backend/server with mvn spring-boot:run).
+  app-dir: ${WG_APP_DIR:../../apps/proposal-review}
+  # Where attachments are kept.
+  file-dir: ${WG_FILE_DIR:../../data/files}

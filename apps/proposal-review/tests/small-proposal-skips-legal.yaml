@@ -1,0 +1,10 @@
+name: A small proposal skips legal review
+steps:
+  - start: { as: asha }
+  - submit:
+      task: proposal_intake
+      as: asha
+      answers: { project_name: New laptops, department: Finance, budget_amount: 90000, summary: Five laptops. }
+  - expect: { open: [technical_review], skipped: [legal_review] }
+  - submit: { task: technical_review, as: priya, answers: { technical_verdict: Looks good } }
+  - expect: { open: [final_approval] }

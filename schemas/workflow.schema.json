@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workflow-god.dev/schemas/workflow.schema.json",
+  "title": "workflows/*.yaml: which tasks run, and in what order",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "steps"],
+  "properties": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "title": { "type": "string" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task"],
+        "properties": {
+          "task": { "type": "string" },
+          "after": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+            ]
+          },
+          "when": { "type": "string", "description": "Condition. When false the step is skipped" }
+        }
+      }
+    }
+  }
+}

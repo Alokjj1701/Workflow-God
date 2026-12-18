@@ -1,0 +1,21 @@
+project_name:
+  label: Project name
+  type: text
+  rules: { required: true, max_length: 120 }
+department:
+  label: Department
+  type: choice
+  options: [Engineering, Finance, Operations, Sales]
+  rules: { required: true }
+budget_amount:
+  label: Total budget
+  type: money
+  help: In rupees, including tax
+  rules: { required: true, min: 0 }
+start_date:
+  label: Planned start date
+  type: date
+summary:
+  label: What the proposal is about
+  type: long_text
+  rules: { required: true, max_length: 2000 }

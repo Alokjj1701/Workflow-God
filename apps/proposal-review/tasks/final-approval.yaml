@@ -1,0 +1,22 @@
+key: final_approval
+number: 4
+title: Final approval
+assigned_to: group:Approvers
+form:
+  - section: Proposal details
+    include: proposal_questions
+    read_only: true
+  - section: Review results
+    read_only: true
+    fields:
+      - technical_verdict
+      - security_signoff
+      - field: contract_reviewed
+        visible_to: [Legal, Approvers, Admins]
+  - section: Decision
+    fields:
+      - approval_notes
+buttons:
+  submit: { label: Approve proposal }
+  return: { label: Send back, to: [technical_review, legal_review, proposal_intake], comment: required }
+  reject: { label: Reject proposal, reason: required }

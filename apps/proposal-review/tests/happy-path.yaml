@@ -1,0 +1,29 @@
+name: A big proposal goes through technical and legal review and is approved
+steps:
+  - start: { as: asha }
+  - expect: { open: [proposal_intake] }
+  - submit:
+      task: proposal_intake
+      as: asha
+      answers:
+        project_name: New data centre
+        department: Engineering
+        budget_amount: 2500000
+        summary: Move our servers to a second site.
+  - expect: { open: [technical_review, legal_review] }
+  - submit:
+      task: technical_review
+      as: priya
+      answers: { technical_verdict: Looks good }
+      expect_error: Security team has signed off is required
+  - submit:
+      task: technical_review
+      as: priya
+      answers: { technical_verdict: Looks good, security_signoff: true }
+  - submit:
+      task: legal_review
+      as: lena
+      answers: { contract_reviewed: true }
+  - expect: { open: [final_approval] }
+  - submit: { task: final_approval, as: vikram, answers: { approval_notes: Go ahead } }
+  - expect: { status: COMPLETED, answers: { budget_amount: 2500000 } }

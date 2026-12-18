@@ -1,0 +1,21 @@
+key: technical_review
+number: 2
+title: Technical review
+description: Check the proposal is technically sound.
+assigned_to: group:Reviewers
+form:
+  - section: Proposal details
+    include: proposal_questions
+    read_only: true
+  - section: Reviewer questions
+    visible_to: [Reviewers, Admins]
+    fields:
+      - technical_verdict
+      - risk_notes
+      - field: security_signoff
+        required_when: budget_amount > 1000000
+buttons:
+  submit: { label: Approve }
+  return: { label: Send back, to: [proposal_intake], comment: required }
+  reject: { label: Reject, reason: required }
+attachments: { allowed: true, max_files: 10 }
