@@ -1,0 +1,11 @@
+key: proposal_intake
+number: 1
+title: Proposal intake
+description: Describe the proposal and its budget.
+assigned_to: group:Requesters
+form:
+  - section: Proposal details
+    include: proposal_questions
+buttons:
+  submit: { label: Send for review }
+attachments: { allowed: true, max_files: 10 }

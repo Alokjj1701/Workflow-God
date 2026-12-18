@@ -1,0 +1,7 @@
+# Sample people for trying the app locally. There is no password in the MVP:
+# you pick who you are from the menu. Real sign-in comes later.
+asha:  { name: Asha Rao,    groups: [Requesters] }
+priya: { name: Priya Shah,  groups: [Reviewers] }
+lena:  { name: Lena Gomes,  groups: [Legal] }
+vikram: { name: Vikram Mehta, groups: [Approvers] }
+meera: { name: Meera Iyer,  groups: [Admins] }

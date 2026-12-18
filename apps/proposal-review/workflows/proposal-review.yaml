@@ -1,0 +1,11 @@
+key: proposal_review
+title: Proposal review
+steps:
+  - task: proposal_intake
+  - task: technical_review
+    after: proposal_intake
+  - task: legal_review
+    after: proposal_intake
+    when: budget_amount > 500000      # small proposals skip legal
+  - task: final_approval
+    after: [technical_review, legal_review]

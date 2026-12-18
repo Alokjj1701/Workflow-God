@@ -1,0 +1,8 @@
+proposal_questions:
+  label: Proposal details
+  fields:
+    - project_name
+    - department
+    - budget_amount
+    - start_date
+    - summary

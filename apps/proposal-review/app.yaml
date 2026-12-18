@@ -1,0 +1,7 @@
+key: proposal_review_app
+name: Proposal review
+description: A proposal is entered, reviewed by the technical and legal teams, then approved or rejected.
+start: proposal_review
+case_title: "Proposal: {project_name}"
+who_can_start: [Requesters]
+admins: [Admins]
