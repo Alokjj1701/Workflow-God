@@ -146,22 +146,26 @@ public final class AppDiff {
         var y = b.rules();
         return Objects.equals(x.min(), y.min()) && Objects.equals(x.max(), y.max())
                 && Objects.equals(x.minLength(), y.minLength()) && Objects.equals(x.maxLength(), y.maxLength())
-                && Objects.equals(x.pattern(), y.pattern());
+                && Objects.equals(x.pattern(), y.pattern()) && Objects.equals(x.minRows(), y.minRows())
+                && Objects.equals(x.maxRows(), y.maxRows()) && Objects.equals(x.maxFiles(), y.maxFiles());
     }
 
     private void tasks() {
         for (TaskDef t : after.tasks().values()) {
             TaskDef old = before.task(t.key());
             if (old == null) {
-                add(Kind.NEEDS_CARE, "New task \"" + t.title() + "\", worked by " + t.assignedGroup() + ".");
+                add(Kind.NEEDS_CARE, "New task \"" + t.title() + "\", worked by " + t.assigneeLabel() + ".");
                 continue;
             }
             String name = "\"" + old.title() + "\"";
             if (!old.title().equals(t.title())) {
                 add(Kind.SMALL, "Task " + name + " is renamed to \"" + t.title() + "\".");
             }
-            if (!old.assignedGroup().equals(t.assignedGroup())) {
-                add(Kind.NEEDS_CARE, "Task " + name + " moves from " + old.assignedGroup() + " to " + t.assignedGroup() + ".");
+            if (!Objects.equals(old.assignment(), t.assignment())) {
+                add(Kind.NEEDS_CARE, "Task " + name + " moves from " + old.assigneeLabel() + " to " + t.assigneeLabel() + ".");
+            }
+            if (!Objects.equals(old.dueIn(), t.dueIn())) {
+                add(Kind.SMALL, "Task " + name + (t.dueIn() == null ? " no longer has a due time." : " is now due within " + t.dueIn() + "."));
             }
             formChanges(name, old, t);
             if (!Objects.equals(old.buttons(), t.buttons())) {
@@ -241,7 +245,7 @@ public final class AppDiff {
             }
             for (WorkflowDef.StepDef s : w.steps()) {
                 WorkflowDef.StepDef was = old.step(s.key());
-                String title = after.task(s.task()) == null ? s.task() : after.task(s.task()).title();
+                String title = stepTitle(after, s);
                 if (was == null) {
                     add(Kind.NEEDS_CARE, "\"" + title + "\" is added to the flow" + (s.after().isEmpty() ? "" : ", after " + s.after()) + ".");
                     continue;
@@ -249,16 +253,27 @@ public final class AppDiff {
                 if (!Objects.equals(new LinkedHashSet<>(was.after()), new LinkedHashSet<>(s.after()))) {
                     add(Kind.BIG, "The order changes: \"" + title + "\" now comes after " + s.after() + " instead of " + was.after() + ".");
                 }
+                if (!Objects.equals(was.forEach(), s.forEach()) || !Objects.equals(was.onChildReject(), s.onChildReject())) {
+                    add(Kind.NEEDS_CARE, "\"" + title + "\" changes how it starts child cases.");
+                }
                 if (!Objects.equals(was.when(), s.when())) {
                     add(Kind.NEEDS_CARE, "\"" + title + "\" now runs " + (s.when() == null ? "always" : "only when " + s.when()) + ".");
                 }
             }
             for (WorkflowDef.StepDef s : old.steps()) {
                 if (w.step(s.key()) == null) {
-                    add(Kind.BIG, "\"" + (before.task(s.task()) == null ? s.task() : before.task(s.task()).title()) + "\" is taken out of the flow.");
+                    add(Kind.BIG, "\"" + stepTitle(before, s) + "\" is taken out of the flow.");
                 }
             }
         }
+    }
+
+    private static String stepTitle(AppDefinition app, WorkflowDef.StepDef s) {
+        if (s.isSubflow()) {
+            WorkflowDef w = app.workflow(s.subflow());
+            return w == null || w.title() == null ? s.key() : w.title();
+        }
+        return app.task(s.task()) == null ? s.task() : app.task(s.task()).title();
     }
 
     private String label(String fieldKey) {

@@ -16,7 +16,9 @@ import java.util.Set;
  *   not security_signoff or risk_notes != null
  * </pre>
  *
- * Operators: = != &gt; &gt;= &lt; &lt;=, and, or, not, parentheses.
+ * Operators: = != &gt; &gt;= &lt; &lt;=, contains, and, or, not, parentheses.
+ * {@code contains} is true when a list (a multi_choice answer) holds the value, or a text holds it.
+ * A list compared with a number compares how many items it has: {@code line_items >= 5}.
  * Values: numbers, "text" or 'text', true, false, null, and field keys.
  * There are no function calls and nothing can change data, so a condition is always safe to run.
  * A comparison with an empty answer is false, except = null and != null.
@@ -68,6 +70,9 @@ public final class Condition {
         if (v instanceof BigDecimal d) {
             return d.signum() != 0;
         }
+        if (v instanceof List<?> l) {
+            return !l.isEmpty();
+        }
         return true;
     }
 
@@ -79,6 +84,9 @@ public final class Condition {
             return new BigDecimal(n.toString());
         }
         if (v instanceof String s && s.isEmpty()) {
+            return null;
+        }
+        if (v instanceof List<?> l && l.isEmpty()) {
             return null;
         }
         return v;
@@ -95,6 +103,15 @@ public final class Condition {
         }
         if (a == null || b == null) {
             return false;
+        }
+        if (op.equals("contains")) {
+            if (a instanceof List<?> l) {
+                return l.stream().anyMatch(x -> equal(normalize(x), b));
+            }
+            return a.toString().contains(b.toString());
+        }
+        if (a instanceof List<?> l && b instanceof BigDecimal) {
+            a = new BigDecimal(l.size());
         }
         int c;
         if (a instanceof BigDecimal x && b instanceof BigDecimal y) {
@@ -114,6 +131,9 @@ public final class Condition {
     }
 
     private static boolean equal(Object a, Object b) {
+        if (a instanceof List<?> l && b instanceof BigDecimal y) {
+            return new BigDecimal(l.size()).compareTo(y) == 0;
+        }
         if (a instanceof BigDecimal x && b instanceof BigDecimal y) {
             return x.compareTo(y) == 0;
         }
@@ -233,6 +253,9 @@ public final class Condition {
                     return new Comparison(op, left, right);
                 }
             }
+            if (keyword("contains")) {
+                return new Comparison("contains", left, parsePrimary());
+            }
             return left;
         }
 
@@ -278,7 +301,7 @@ public final class Condition {
                     case "true" -> new Literal(Boolean.TRUE);
                     case "false" -> new Literal(Boolean.FALSE);
                     case "null", "empty" -> new Literal(null);
-                    case "and", "or", "not" -> throw error("'" + word + "' is in the wrong place");
+                    case "and", "or", "not", "contains" -> throw error("'" + word + "' is in the wrong place");
                     default -> new FieldRef(word);
                 };
             }

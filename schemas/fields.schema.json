@@ -4,28 +4,102 @@
   "title": "fields/*.yaml: every question, defined once. Keys never change",
   "type": "object",
   "minProperties": 1,
-  "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+  },
   "additionalProperties": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["label", "type"],
+    "required": [
+      "label",
+      "type"
+    ],
     "properties": {
-      "label": { "type": "string", "minLength": 1 },
-      "type": { "enum": ["text", "long_text", "number", "money", "date", "choice", "yes_no"] },
-      "help": { "type": "string" },
-      "options": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-      "retired": { "type": "boolean", "description": "Hidden from new work; old answers stay readable" },
+      "label": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": {
+        "enum": [
+          "text",
+          "long_text",
+          "number",
+          "money",
+          "date",
+          "choice",
+          "multi_choice",
+          "yes_no",
+          "file",
+          "table"
+        ]
+      },
+      "help": {
+        "type": "string"
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "description": "The choices, for choice and multi_choice fields"
+      },
+      "retired": {
+        "type": "boolean",
+        "description": "Hidden from new work; old answers stay readable"
+      },
       "rules": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "required": { "type": "boolean" },
-          "min": { "type": "number" },
-          "max": { "type": "number" },
-          "min_length": { "type": "integer", "minimum": 0 },
-          "max_length": { "type": "integer", "minimum": 1 },
-          "pattern": { "type": "string" }
+          "required": {
+            "type": "boolean"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "min_length": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_length": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "min_rows": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tables: fewest rows. multi_choice: fewest options picked"
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Tables: most rows. multi_choice: most options picked"
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "File fields: most files"
+          }
         }
+      },
+      "columns": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": "For a table (editable grid): the field keys of its columns, in order. Each column is a normal field defined in fields/"
+      },
+      "example": {
+        "description": "A sample answer: shown greyed out in the empty box, and used when the simulator fills forms (needed for text fields with a pattern)"
       }
     }
   }

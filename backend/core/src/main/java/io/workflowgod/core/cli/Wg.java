@@ -186,8 +186,8 @@ public final class Wg {
         Set<String> groups;
         String who;
         if (as == null) {
-            groups = Set.of(task.assignedGroup());
-            who = "someone in " + task.assignedGroup();
+            groups = task.assignedGroup() == null ? Set.of() : Set.of(task.assignedGroup());
+            who = task.assignedGroup() == null ? task.assigneeLabel() : "someone in " + task.assignedGroup();
         } else {
             User u = UserFile.load(dir.resolve("sample-users.yaml")).get(as);
             if (u == null) {

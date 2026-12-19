@@ -233,9 +233,13 @@ public final class AppLoader {
                 r.has("max") ? r.get("max").decimalValue() : null,
                 r.has("min_length") ? r.get("min_length").asInt() : null,
                 r.has("max_length") ? r.get("max_length").asInt() : null,
-                text(r, "pattern"));
+                text(r, "pattern"),
+                r.has("min_rows") ? r.get("min_rows").asInt() : null,
+                r.has("max_rows") ? r.get("max_rows").asInt() : null,
+                r.has("max_files") ? r.get("max_files").asInt() : null);
         return new FieldDef(key, text(n, "label"), text(n, "type"), text(n, "help"), strings(n.get("options")), rules,
-                n.path("retired").asBoolean(false), file);
+                n.path("retired").asBoolean(false), file, strings(n.get("columns")),
+                n.has("example") ? Yaml.JSON.convertValue(n.get("example"), Object.class) : null);
     }
 
     private static List<FieldPlacement> placements(JsonNode list) {
@@ -263,7 +267,8 @@ public final class AppLoader {
         List<FormSection> form = new ArrayList<>();
         for (JsonNode s : n.get("form")) {
             form.add(new FormSection(text(s, "section"), text(s, "include"), placements(s.get("fields")),
-                    s.path("read_only").asBoolean(false), strings(s.get("visible_to")), text(s, "visible_when")));
+                    s.path("read_only").asBoolean(false), strings(s.get("visible_to")), text(s, "visible_when"),
+                    text(s, "description"), s.has("columns") ? s.get("columns").asInt() : null));
         }
         JsonNode b = n.path("buttons");
         TaskDef.ReturnButton ret = null;
@@ -281,9 +286,12 @@ public final class AppLoader {
         JsonNode a = n.get("attachments");
         TaskDef.Attachments att = a == null ? TaskDef.Attachments.NONE
                 : new TaskDef.Attachments(a.path("allowed").asBoolean(false), a.path("max_files").asInt(10));
-        String group = text(n, "assigned_to").substring("group:".length());
+        String assignTo = text(n, "assigned_to");
+        String group = assignTo.startsWith("group:") ? assignTo.substring("group:".length()) : null;
+        String fallback = text(n, "fallback");
         return new TaskDef(text(n, "key"), n.has("number") ? n.get("number").asInt() : null, text(n, "title"),
-                text(n, "description"), group, form, buttons, att, file);
+                text(n, "description"), group, form, buttons, att, file, assignTo,
+                fallback == null ? null : fallback.substring("group:".length()), text(n, "due_in"));
     }
 
     private static WorkflowDef workflow(JsonNode n, String file) {
@@ -292,7 +300,9 @@ public final class AppLoader {
             JsonNode after = s.get("after");
             List<String> afterList = after == null ? List.of() : after.isTextual() ? List.of(after.asText()) : strings(after);
             String task = text(s, "task");
-            steps.add(new WorkflowDef.StepDef(task, task, afterList, text(s, "when")));
+            String subflow = text(s, "subflow");
+            steps.add(new WorkflowDef.StepDef(task != null ? task : subflow, task, afterList, text(s, "when"),
+                    subflow, text(s, "for_each"), text(s, "on_child_reject")));
         }
         return new WorkflowDef(text(n, "key"), text(n, "title"), steps, file);
     }

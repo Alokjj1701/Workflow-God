@@ -6,7 +6,6 @@ import com.networknt.schema.ValidationMessage;
 import io.workflowgod.core.engine.CaseState;
 import io.workflowgod.core.engine.Engine;
 import io.workflowgod.core.engine.EngineException;
-import io.workflowgod.core.engine.Outcome;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.core.form.Values;
 import io.workflowgod.core.load.AppLoader;
@@ -65,7 +64,8 @@ public final class ReplayRunner {
         }
         String name = root.path("name").asText(fileName);
         Engine engine = new Engine(app, Clock.systemUTC());
-        CaseState state = null;
+        MemoryCases cases = new MemoryCases(engine);
+        CaseState first = null;
         int i = 0;
         for (JsonNode step : root.get("steps")) {
             i++;
@@ -73,23 +73,30 @@ public final class ReplayRunner {
             JsonNode a = step.get(action);
             String expectedError = a.path("expect_error").asText(null);
             try {
-                Outcome out = Outcome.empty();
-                switch (action) {
-                    case "start" -> state = engine.start("test", 1, 1, user(a), out);
-                    case "submit" -> engine.submit(need(state), openRun(state, a), answers(a), user(a), out);
-                    case "return" -> engine.sendBack(need(state), openRun(state, a), a.path("to").asText(), a.path("comment").asText(null), user(a), out);
-                    case "reject" -> engine.reject(need(state), openRun(state, a), a.path("reason").asText(null), user(a), out);
-                    case "reopen" -> engine.reopen(need(state), a.path("task").asText(),
-                            "only_this".equals(a.path("mode").asText("from_here")) ? Engine.ReopenMode.ONLY_THIS : Engine.ReopenMode.FROM_HERE,
-                            a.path("keep_answers").asBoolean(true), a.path("reason").asText(null), user(a), out);
-                    case "edit" -> engine.edit(need(state), submittedRun(state, a), answers(a), a.path("reason").asText(null), user(a), out);
-                    case "expect" -> {
-                        String failure = check(need(state), a);
-                        if (failure != null) {
-                            return new Result(fileName, name, false, "Step " + i + ": " + failure);
+                if (action.equals("start")) {
+                    User u = user(a);
+                    first = cases.start(u);
+                } else {
+                    CaseState state = cases.find(need(first), a.path("in").asText(null));
+                    User u = action.equals("expect") ? null : user(a);
+                    switch (action) {
+                        case "submit" -> cases.act(state, out -> engine.submit(state, openRun(state, a), answers(a), u, out));
+                        case "return" -> cases.act(state, out -> engine.sendBack(state, openRun(state, a), a.path("to").asText(), a.path("comment").asText(null), u, out));
+                        case "reject" -> cases.act(state, out -> engine.reject(state, openRun(state, a), a.path("reason").asText(null), u, out));
+                        case "claim" -> cases.act(state, out -> engine.claim(state, openRun(state, a), u, out));
+                        case "release" -> cases.act(state, out -> engine.release(state, openRun(state, a), u, out));
+                        case "reopen" -> cases.act(state, out -> engine.reopen(state, a.path("task").asText(),
+                                "only_this".equals(a.path("mode").asText("from_here")) ? Engine.ReopenMode.ONLY_THIS : Engine.ReopenMode.FROM_HERE,
+                                a.path("keep_answers").asBoolean(true), a.path("reason").asText(null), u, out));
+                        case "edit" -> cases.act(state, out -> engine.edit(state, submittedRun(state, a), answers(a), a.path("reason").asText(null), u, out));
+                        case "expect" -> {
+                            String failure = check(state, a);
+                            if (failure != null) {
+                                return new Result(fileName, name, false, "Step " + i + ": " + failure);
+                            }
                         }
+                        default -> throw new IllegalStateException(action);
                     }
-                    default -> throw new IllegalStateException(action);
                 }
                 if (expectedError != null) {
                     return new Result(fileName, name, false, "Step " + i + " (" + action + ") should have failed with \"" + expectedError + "\" but worked");
@@ -118,6 +125,27 @@ public final class ReplayRunner {
             s.openRuns().forEach(r -> got.add(r.stepKey));
             if (!want.equals(got)) {
                 return "expected open tasks " + want + " but found " + got;
+            }
+        }
+        if (expect.has("children")) {
+            Iterator<Map.Entry<String, JsonNode>> it = expect.get("children").fields();
+            while (it.hasNext()) {
+                var e = it.next();
+                int got = s.currentChildren(e.getKey()).size();
+                if (got != e.getValue().asInt()) {
+                    return "expected " + e.getValue().asInt() + " child case(s) for " + e.getKey() + " but found " + got;
+                }
+            }
+        }
+        if (expect.has("assigned")) {
+            Iterator<Map.Entry<String, JsonNode>> it = expect.get("assigned").fields();
+            while (it.hasNext()) {
+                var e = it.next();
+                var run = s.openRunFor(e.getKey()).orElse(null);
+                String got = run == null ? null : run.assignedGroup != null ? run.assignedGroup : run.assignedUser;
+                if (!e.getValue().asText().equals(got)) {
+                    return "expected " + e.getKey() + " to be waiting for " + e.getValue().asText() + " but it is waiting for " + got;
+                }
             }
         }
         for (String status : List.of("pending", "done", "skipped")) {

@@ -4,27 +4,99 @@
   "title": "workflows/*.yaml: which tasks run, and in what order",
   "type": "object",
   "additionalProperties": false,
-  "required": ["key", "steps"],
+  "required": [
+    "key",
+    "steps"
+  ],
   "properties": {
-    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-    "title": { "type": "string" },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "title": {
+      "type": "string"
+    },
     "steps": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["task"],
         "properties": {
-          "task": { "type": "string" },
+          "task": {
+            "type": "string",
+            "description": "The task this step runs"
+          },
           "after": {
             "oneOf": [
-              { "type": "string" },
-              { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
             ]
           },
-          "when": { "type": "string", "description": "Condition. When false the step is skipped" }
-        }
+          "when": {
+            "type": "string",
+            "description": "Condition. When false the step is skipped"
+          },
+          "subflow": {
+            "type": "string",
+            "description": "Instead of a task: another workflow of this app, run as separate child cases. The step is done when they all finish"
+          },
+          "for_each": {
+            "type": "string",
+            "description": "With subflow: a table field. One child case is started for each row, with the row's answers"
+          },
+          "on_child_reject": {
+            "enum": [
+              "continue",
+              "reject_case"
+            ],
+            "description": "With subflow: whether a rejected child case rejects this case too (default continue)"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "task"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "subflow"
+                  ]
+                },
+                {
+                  "required": [
+                    "for_each"
+                  ]
+                },
+                {
+                  "required": [
+                    "on_child_reject"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "subflow"
+            ],
+            "not": {
+              "required": [
+                "task"
+              ]
+            }
+          }
+        ]
       }
     }
   }

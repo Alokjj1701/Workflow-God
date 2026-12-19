@@ -4,35 +4,92 @@
   "title": "tasks/*.yaml: one file per task",
   "type": "object",
   "additionalProperties": false,
-  "required": ["key", "title", "assigned_to", "form"],
+  "required": [
+    "key",
+    "title",
+    "assigned_to",
+    "form"
+  ],
   "properties": {
-    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-    "number": { "type": "integer", "minimum": 1, "description": "The number people call the task by, such as task 37" },
-    "title": { "type": "string", "minLength": 1 },
-    "description": { "type": "string" },
-    "assigned_to": { "type": "string", "pattern": "^group:[A-Z][A-Za-z0-9_]*$" },
-    "form": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/section" } },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The number people call the task by, such as task 37"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "assigned_to": {
+      "type": "string",
+      "pattern": "^(group:[A-Z][A-Za-z0-9_]*(\\{[a-z][a-z0-9_]*\\}[A-Za-z0-9_]*)*|starter)$",
+      "description": "group:Name, a group picked from an answer such as group:Procurement_{region}, or starter (the person who started the case)"
+    },
+    "form": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/section"
+      }
+    },
     "buttons": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "submit": {
-          "type": "object", "additionalProperties": false,
-          "properties": { "label": { "type": "string" } }
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string"
+            }
+          }
         },
         "return": {
-          "type": "object", "additionalProperties": false, "required": ["to"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
           "properties": {
-            "label": { "type": "string" },
-            "to": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-            "comment": { "enum": ["required", "optional"] }
+            "label": {
+              "type": "string"
+            },
+            "to": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "comment": {
+              "enum": [
+                "required",
+                "optional"
+              ]
+            }
           }
         },
         "reject": {
-          "type": "object", "additionalProperties": false,
+          "type": "object",
+          "additionalProperties": false,
           "properties": {
-            "label": { "type": "string" },
-            "reason": { "enum": ["required", "optional"] }
+            "label": {
+              "type": "string"
+            },
+            "reason": {
+              "enum": [
+                "required",
+                "optional"
+              ]
+            }
           }
         }
       }
@@ -41,40 +98,120 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "allowed": { "type": "boolean" },
-        "max_files": { "type": "integer", "minimum": 1 }
+        "allowed": {
+          "type": "boolean"
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
+    },
+    "fallback": {
+      "type": "string",
+      "pattern": "^group:[A-Z][A-Za-z0-9_]*$",
+      "description": "The group used when assigned_to names a field that has no answer yet"
+    },
+    "due_in": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[mhdw]$",
+      "description": "How long the task may stay open before it is overdue: 30m, 8h, 2d or 1w"
     }
   },
   "$defs": {
     "section": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["section"],
+      "required": [
+        "section"
+      ],
       "properties": {
-        "section": { "type": "string", "minLength": 1 },
-        "include": { "type": "string", "description": "Key of a question set" },
-        "fields": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
-        "read_only": { "type": "boolean" },
-        "visible_to": { "type": "array", "items": { "type": "string" } },
-        "visible_when": { "type": "string" }
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "include": {
+          "type": "string",
+          "description": "Key of a question set"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/placement"
+          }
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "visible_to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visible_when": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "A paragraph of guidance shown above the section's fields"
+        },
+        "columns": {
+          "enum": [
+            1,
+            2
+          ],
+          "description": "How many fields sit side by side on a wide screen"
+        }
       },
-      "anyOf": [ { "required": ["include"] }, { "required": ["fields"] } ]
+      "anyOf": [
+        {
+          "required": [
+            "include"
+          ]
+        },
+        {
+          "required": [
+            "fields"
+          ]
+        }
+      ]
     },
     "placement": {
       "oneOf": [
-        { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["field"],
+          "required": [
+            "field"
+          ],
           "properties": {
-            "field": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-            "required": { "type": "boolean" },
-            "required_when": { "type": "string" },
-            "visible_when": { "type": "string" },
-            "read_only": { "type": "boolean" },
-            "visible_to": { "type": "array", "items": { "type": "string" } }
+            "field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "required_when": {
+              "type": "string"
+            },
+            "visible_when": {
+              "type": "string"
+            },
+            "read_only": {
+              "type": "boolean"
+            },
+            "visible_to": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       ]

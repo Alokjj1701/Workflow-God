@@ -8,9 +8,14 @@ import java.util.List;
  */
 public record ResolvedForm(List<Section> sections) {
 
-    public record Section(String title, List<Field> fields) {
+    /** {@code description} is a paragraph of guidance; {@code columns} is 1 or 2 fields side by side. */
+    public record Section(String title, String description, int columns, List<Field> fields) {
     }
 
+    /**
+     * One field. For a table, {@code columns} describes each column (their {@code value} is unused)
+     * and {@code value} is a list of rows. {@code limits} carries the rules a screen can show as hints.
+     */
     public record Field(
             String key,
             String label,
@@ -19,7 +24,14 @@ public record ResolvedForm(List<Section> sections) {
             List<String> options,
             boolean required,
             boolean editable,
-            Object value) {
+            Object value,
+            List<Field> columns,
+            Limits limits,
+            Object example) {
+    }
+
+    public record Limits(Integer minLength, Integer maxLength, Integer minRows, Integer maxRows, Integer maxFiles,
+                         java.math.BigDecimal min, java.math.BigDecimal max) {
     }
 
     public List<Field> allFields() {
