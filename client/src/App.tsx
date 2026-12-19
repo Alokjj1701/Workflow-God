@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
-import { api, getUser, setUser, AppInfo, Person } from './api'
+import { api, whenSignedOut, Me } from './api'
 import Home from './Home'
 import CasePage from './CasePage'
 import TaskPage from './TaskPage'
 import Designer from './designer/Designer'
-import { BrandMark, Callout, Icon, PersonSwitcher, ThemeSwitch, haptic } from './ui'
+import Users from './admin/Users'
+import { ChoosePassword, SignIn } from './Login'
+import { AccountMenu, NotificationBell } from './Account'
+import { BrandMark, Callout, Icon, Skeleton, ThemeSwitch } from './ui'
 
-// Tiny hash router: #/ , #/cases/<id> , #/runs/<runId> , #/runs/<runId>/edit
+// Tiny hash router: #/ , #/cases/<id> , #/runs/<runId> , #/runs/<runId>/edit , #/design , #/admin/users
+// (#/case/<id> and #/task/<runId> are the links in notification emails.)
 function useRoute() {
   const [hash, setHash] = useState(window.location.hash || '#/')
   useEffect(() => {
@@ -26,55 +30,78 @@ export const go = (path: string) => {
 
 export default function App() {
   const route = useRoute()
-  const [people, setPeople] = useState<Person[]>([])
-  const [app, setApp] = useState<AppInfo | null>(null)
-  const [user, setUserState] = useState(getUser())
-  const [error, setError] = useState('')
+  const [me, setMe] = useState<Me | null>(null)
+  const [state, setState] = useState<'loading' | 'signed-out' | 'change-password' | 'in' | 'offline'>('loading')
+  const [bump, setBump] = useState(0)
 
-  const refresh = () =>
-    Promise.all([api.people(), api.app()])
-      .then(([p, a]) => {
-        setPeople(p)
-        setApp(a)
+  const load = () =>
+    api.me()
+      .then((m) => {
+        setMe(m)
+        setState(m.mustChangePassword ? 'change-password' : 'in')
       })
-      .catch(() => setError('Cannot reach the server. Is it running on port 8080?'))
-  useEffect(() => { refresh() }, [])
+      .catch((e) => {
+        if (e.status === 401) setState('signed-out')
+        else if (e.status === 403) setState('change-password')
+        else setState('offline')
+      })
 
   useEffect(() => {
-    document.title = app ? `${app.name} · Workflow God` : 'Workflow God'
-  }, [app])
+    whenSignedOut((code) => setState(code === 'PASSWORD_CHANGE_REQUIRED' ? 'change-password' : 'signed-out'))
+    load()
+  }, [])
 
-  const me = people.find((p) => p.id === user)
-  const switchUser = (id: string) => {
-    haptic('success')
-    setUser(id)
-    setUserState(id)
-    if (window.location.hash !== '#/design' || !people.find((p) => p.id === id)?.admin) go('/')
+  useEffect(() => {
+    document.title = 'Workflow God'
+  }, [])
+
+  const signedIn = (m: Me) => {
+    setMe(m)
+    setState(m.mustChangePassword ? 'change-password' : 'in')
+    setBump((b) => b + 1)
   }
 
+  const signOut = async () => {
+    await api.logout().catch(() => {})
+    setMe(null)
+    setState('signed-out')
+    go('/')
+  }
+
+  if (state === 'loading') return <div className="shell"><main><div className="glass card"><Skeleton title rows={3} /></div></main></div>
+  if (state === 'offline') return <div className="shell"><main><Callout kind="error">Cannot reach the server. Is it running on port 8080?</Callout></main></div>
+  if (state === 'signed-out') return <SignIn onSignedIn={signedIn} />
+  if (state === 'change-password' || !me) return <ChoosePassword me={me} onDone={signedIn} onSignOut={signOut} />
+
+  const r = route[0] === 'case' ? ['cases', route[1]] : route[0] === 'task' ? ['runs', route[1]] : route
   let page
-  if (route[0] === 'cases' && route[1]) page = <CasePage key={user + route[1]} caseId={route[1]} me={me} />
-  else if (route[0] === 'design') page = <Designer key={user} me={me} onPublished={refresh} />
-  else if (route[0] === 'runs' && route[1]) page = <TaskPage key={user + route.join('/')} runId={route[1]} edit={route[2] === 'edit'} />
-  else page = <Home key={user} me={me} app={app} />
+  if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
+  else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
+  else if (r[0] === 'admin') page = me.admin ? <Users me={me} /> : <Callout kind="error">Only admins can look after people.</Callout>
+  else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
+  else page = <Home key={bump} me={me} />
 
   return (
     <div className="shell">
       <header className="topbar glass">
         <a className="brand" href="#/" aria-label="Home">
           <BrandMark />
-          <span className="brand-name">{app ? app.name : 'Workflow God'}</span>
-          {app && <span className="chip" title={`Design version ${app.version}`}>v{app.version}</span>}
+          <span className="brand-name">Workflow God</span>
         </a>
         <div className="topbar-right">
-          {me?.admin && (
-            <a className={'nav-link' + (route[0] === 'design' ? ' on' : '')} href="#/design"><Icon.flow /> <span>Design</span></a>
+          <a className={'nav-link' + (!r[0] ? ' on' : '')} href="#/"><Icon.list /> <span>My work</span></a>
+          {me.admin && (
+            <>
+              <a className={'nav-link' + (r[0] === 'admin' ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
+              <a className={'nav-link' + (r[0] === 'design' ? ' on' : '')} href="#/design"><Icon.flow /> <span>Design</span></a>
+            </>
           )}
+          <NotificationBell />
           <ThemeSwitch />
-          <PersonSwitcher people={people} value={user} onChange={switchUser} />
+          <AccountMenu me={me} onChange={setMe} onSignOut={signOut} />
         </div>
       </header>
-      <main>{error ? <Callout kind="error">{error}</Callout> : page}</main>
+      <main>{page}</main>
     </div>
   )
 }

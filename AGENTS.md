@@ -14,7 +14,7 @@ apps/<app>/
   tasks/*.yaml           one file per task: who does it, its form, its buttons, attachments
   workflows/*.yaml       the order tasks run in, and conditions that skip them
   tests/*.yaml           saved walk-throughs the checker replays
-  sample-users.yaml      people for trying it locally (no passwords yet)
+  sample-users.yaml      people for trying it locally and for the tests (loaded as test people)
 schemas/                 JSON Schemas for every file kind (editors can use them for autocomplete)
 backend/core             the engine, form rules and checker (plain Java, no database)
 backend/server           the web server and database
@@ -24,21 +24,43 @@ client                   the screens (React); they draw whatever the server says
 ## The rules of the format
 
 - A field is defined once in `fields/` and referenced by key everywhere else. Types: `text`,
-  `long_text`, `number`, `money`, `date`, `choice` (with `options`), `yes_no`. Rules: `required`,
-  `min`, `max`, `min_length`, `max_length`, `pattern`. Retire a field with `retired: true`
-  instead of deleting it, so old cases keep their answers.
-- A task's `form` is a list of sections. A section can `include` a question set, list `fields`,
-  be `read_only`, be `visible_to` some groups, or `visible_when` a condition.
+  `long_text`, `number`, `money`, `date`, `choice` (with `options`), `multi_choice` (with
+  `options`, answer is a list), `yes_no`, `file` (answer is a list of uploaded files) and `table`.
+  Rules: `required`, `min`, `max`, `min_length`, `max_length`, `pattern`, `min_rows`, `max_rows`
+  (tables), `max_files` (files). `example` shows a hint in the empty box. Retire a field with
+  `retired: true` instead of deleting it, so old cases keep their answers.
+- A `table` field is an editable grid: `columns:` lists other field keys, one per column. Its
+  `result_columns:` are filled in later by the sub-case started for each row (see `for_each`) and are
+  read only on the form.
+- A task's `form` is a list of sections. A section has a `section` title and can have a
+  `description` (shown under the title), `columns: 2` (two-column layout; long text, several-choice
+  and table questions take the full width), `include` a question set, list `fields`, be
+  `read_only`, be `visible_to` some groups, or `visible_when` a condition.
 - A field inside a section can be just its key, or `{field, required, required_when,
   visible_when, read_only, visible_to}`.
 - Conditions are short expressions over field keys:
   `budget_amount > 500000`, `department = "Finance" and not security_signoff`,
-  `summary != empty`. Operators: `= != > >= < <=`, `and`, `or`, `not`, brackets.
+  `summary != empty`. Operators: `= != > >= < <=`, `and`, `or`, `not`, `contains`, brackets.
+  For lists (several choices, files, table rows): `services contains "Hosting"`, `line_items > 3`
+  compares the number of rows, and a list on its own is true when it isn't empty.
 - Buttons: `submit` (always), `return` (with `to:` a list of earlier steps and `comment:
   required|optional`), `reject` (with `reason: required|optional`).
 - A workflow step is `{task, after, when}`. `after` is one step or a list; a step opens once all
   of them are done or skipped. If `when` is false the step is skipped.
+- Sub-cases: a step can be `{subflow: <workflow key>, after, when}` instead of a task. It starts a
+  sub-case that runs that workflow (from another file in `workflows/`) and the main case waits for
+  it. Add `for_each: <table field>` to start one sub-case per row; the row's answers are the
+  sub-case's starting answers and its `result_columns` are copied back into the row when it
+  finishes. Add `on_child_reject: reject_case` to reject the main case when a sub-case is rejected.
+  Reopening the main case before such a step cancels its sub-cases and starts them again.
+- `assigned_to`: `group:Name` (a team queue), `group:Name_{field}` (the team is picked from an
+  answer, for example `group:Procurement_{region}`; the answer is cleaned to letters, digits and
+  `_`), or `starter` (the person who started the case). `fallback: group:Name` is used when the
+  picked team doesn't exist. `due_in: 8h` (or `30m`, `2d`, `1w`) sets when the task is due;
+  overdue tasks get one reminder.
 - Groups are written `group:Name` in `assigned_to`, and plain `Name` in lists.
+- Admin rights come from the person's role (Users screen), not from groups. `admins:` in
+  `app.yaml` lists groups whose members can see every case of that app.
 - Task `number`s are the numbers people use when they talk about tasks ("task 37").
 
 ## How to make a change
@@ -47,12 +69,16 @@ client                   the screens (React); they draw whatever the server says
 2. Run `./wg check apps/<app>`. It must print `OK` and every test must pass. Fix what it says;
    its messages name the file and the exact problem.
 3. Add or update a file in `tests/` that walks through the new behaviour (see the existing ones;
-   each step is `start`, `submit`, `return`, `reject`, `reopen`, `edit` or `expect`, and an
-   action can carry `expect_error` to prove a rule blocks it).
+   each step is `start`, `submit`, `return`, `reject`, `reopen`, `edit`, `claim`, `release` or
+   `expect`, and an action can carry `expect_error` to prove a rule blocks it). Add
+   `in: <workflow>#<n>` to act inside the n-th sub-case of that workflow. `expect` can check
+   `children: {workflow: count}` and `assigned: {task: Team}`.
 4. Copy the app folder before your change and run `./wg diff <before> apps/<app>`. Put its plain
    sentences in your summary for the person approving the change. It says whether the change
    is small (safe for cases already running), needs care, or is big (new cases only).
 5. To see a form as someone sees it: `./wg preview apps/<app> <task> --as <person>`.
+6. For bigger apps run `./wg simulate apps/<app> --cases 200`: it fills in forms with made-up
+   answers, runs that many cases to the end (sub-cases too) and lists any task that never ran.
 
 Add `--json` to any command for output a program can read. Exit codes: 0 fine, 1 problems, 2 bad command.
 

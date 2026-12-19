@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react'
+import { api, AdminPerson, GroupInfo, ImportResult, Me } from '../api'
+import { Avatar, Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+
+const PAGE = 50
+
+// Admin screen for people: find, add, edit, switch off, reset passwords and load a CSV.
+// Admins look after people and designs; everybody else just works on tasks.
+export default function Users({ me }: { me: Me }) {
+  const [people, setPeople] = useState<AdminPerson[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [groups, setGroups] = useState<GroupInfo[]>([])
+  const [q, setQ] = useState('')
+  const [group, setGroup] = useState('')
+  const [role, setRole] = useState('')
+  const [show, setShow] = useState<'active' | 'off' | 'all'>('active')
+  const [testOnly, setTestOnly] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [error, setError] = useState('')
+  const [editing, setEditing] = useState<AdminPerson | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [secret, setSecret] = useState<{ who: string; password: string } | null>(null)
+  const [bump, setBump] = useState(0)
+
+  useEffect(() => { api.groups().then(setGroups).catch(() => {}) }, [bump])
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      api.users({
+        q: q.trim() || undefined, group: group || undefined, role: role || undefined,
+        active: show === 'all' ? undefined : show === 'active', test: testOnly ? true : undefined, offset, limit: PAGE,
+      }).then((r) => { setPeople(r.people); setTotal(r.total); setError('') }).catch((e) => setError(e.message))
+    }, 200)
+    return () => window.clearTimeout(t)
+  }, [q, group, role, show, testOnly, offset, bump])
+
+  const reload = () => setBump((b) => b + 1)
+  const filter = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
+
+  const toggleActive = async (p: AdminPerson) => {
+    try {
+      await api.setUserActive(p.id, !p.active)
+      haptic('success')
+      reload()
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    }
+  }
+  const reset = async (p: AdminPerson) => {
+    if (!confirm(`Give ${p.name} a new temporary password? Their old one stops working and they are signed out.`)) return
+    try {
+      const r = await api.resetPassword(p.id)
+      setSecret({ who: p.name, password: r.temporaryPassword })
+      reload()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  const removeTest = async () => {
+    if (!confirm('Remove every person marked as test data? Real people are not touched.')) return
+    try {
+      const r = await api.deleteTestUsers()
+      setSecret(null)
+      setError('')
+      alert(`Removed ${r.deleted} test ${r.deleted === 1 ? 'person' : 'people'}.`)
+      reload()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <div className="enter">
+      <section className="hero">
+        <div className="eyebrow">Admin</div>
+        <h1 className="display">People</h1>
+        <p className="lede">Add the people who work on tasks, put them in teams, and switch off anyone who leaves. Teams decide which tasks someone sees.</p>
+        <div className="hero-meta">
+          <span><b className="mono">{total}</b> {show === 'off' ? 'switched off' : show === 'active' ? 'active' : 'in total'}</span>
+          <span><b className="mono">{groups.length}</b> teams</span>
+        </div>
+      </section>
+
+      <div className="toolbar">
+        <button className="btn primary" onClick={() => { setEditing('new'); setImporting(false) }}><Icon.plus /> Add a person</button>
+        <button className="btn" onClick={() => { setImporting(!importing); setEditing(null) }}><Icon.upload /> Load a CSV file</button>
+        <span className="spacer" />
+        <button className="btn ghost danger" onClick={removeTest}><Icon.trash /> Remove test people</button>
+      </div>
+
+      {secret && (
+        <div className="sheet glass">
+          <div className="sheet-head">
+            <span className="sheet-icon"><Icon.lock /></span>
+            <div><h3 className="h" style={{ fontSize: 20 }}>Temporary password for {secret.who}</h3><div className="muted small">Shown once. Pass it on privately; they choose their own when they first sign in.</div></div>
+          </div>
+          <div className="secret mono">{secret.password}
+            <button className="d-icon" title="Copy" onClick={() => { navigator.clipboard?.writeText(secret.password); haptic('success') }}><Icon.copy /></button>
+          </div>
+          <div className="sheet-actions"><button className="btn" onClick={() => setSecret(null)}>Done</button></div>
+        </div>
+      )}
+
+      {editing && <PersonForm person={editing === 'new' ? null : editing} groups={groups} me={me}
+        onClose={() => setEditing(null)}
+        onSaved={(temp, who) => { setEditing(null); if (temp) setSecret({ who, password: temp }); reload() }} />}
+      {importing && <ImportPanel onClose={() => setImporting(false)} onDone={reload} />}
+
+      <section className="card glass">
+        <div className="case-filters">
+          <input className="input sm" placeholder="Search by name, login or email" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search people" />
+          <select className="input sm" value={group} onChange={(e) => filter(setGroup)(e.target.value)} aria-label="Team">
+            <option value="">All teams</option>
+            {groups.map((g) => <option key={g.name} value={g.name}>{g.name} ({g.members})</option>)}
+          </select>
+          <select className="input sm" value={role} onChange={(e) => filter(setRole)(e.target.value)} aria-label="Role">
+            <option value="">Admins and workers</option>
+            <option value="admin">Admins</option>
+            <option value="worker">Workers</option>
+          </select>
+          <select className="input sm" value={show} onChange={(e) => filter(setShow)(e.target.value as 'active')} aria-label="Status">
+            <option value="active">Active</option>
+            <option value="off">Switched off</option>
+            <option value="all">Everyone</option>
+          </select>
+          <label className="toggle compact">
+            <input type="checkbox" checked={testOnly} onChange={(e) => filter(setTestOnly)(e.target.checked)} />
+            <span className="track" /><span>Test people only</span>
+          </label>
+        </div>
+        {error && <Callout kind="error">{error}</Callout>}
+        {!people ? <Skeleton rows={6} /> : people.length === 0 ? <Empty title="Nobody matches">Try another search or filter.</Empty> : (
+          <div className="rows">
+            {people.map((p, i) => (
+              <div key={p.id} className={'row-item person-row' + (p.active ? '' : ' off')}>
+                <Avatar name={p.name} index={offset + i} />
+                <span className="row-main">
+                  <div className="row-title">
+                    {p.name}
+                    {p.role === 'admin' && <span className="tag">Admin</span>}
+                    {p.test && <span className="tag test-tag">Test</span>}
+                    {!p.active && <span className="tag warn-tag">Switched off</span>}
+                    {p.locked && <span className="tag warn-tag">Locked for a while</span>}
+                  </div>
+                  <div className="row-sub">
+                    <span className="mono">{p.id}</span>{p.email && <> · {p.email}</>}
+                    {' · '}{p.lastLoginAt ? <span title={fullDate(p.lastLoginAt)}>signed in {ago(p.lastLoginAt)}</span> : 'never signed in'}
+                  </div>
+                  {p.groups.length > 0 && <div className="row-groups">{p.groups.slice(0, 6).map((g) => <span key={g} className="tag">{g}</span>)}{p.groups.length > 6 && <span className="muted small">+{p.groups.length - 6} more</span>}</div>}
+                </span>
+                <span className="row-actions">
+                  <button className="btn sm" onClick={() => { setEditing(p); setImporting(false) }}><Icon.pen /> Edit</button>
+                  <button className="btn ghost sm" onClick={() => reset(p)} disabled={!p.active}><Icon.lock /> New password</button>
+                  {p.id !== me.id && <button className={'btn ghost sm' + (p.active ? ' danger' : '')} onClick={() => toggleActive(p)}>{p.active ? 'Switch off' : 'Switch on'}</button>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {people && total > PAGE && (
+          <div className="more-row">
+            <button className="btn ghost sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}><Icon.back /> Previous</button>
+            <span className="muted small mono">{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
+            <button className="btn ghost sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next <Icon.arrow /></button>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function PersonForm({ person, groups, me, onClose, onSaved }: {
+  person: AdminPerson | null; groups: GroupInfo[]; me: Me; onClose: () => void; onSaved: (tempPassword: string | null, who: string) => void
+}) {
+  const [id, setId] = useState(person?.id || '')
+  const [name, setName] = useState(person?.name || '')
+  const [email, setEmail] = useState(person?.email || '')
+  const [role, setRole] = useState<string>(person?.role || 'worker')
+  const [picked, setPicked] = useState<string[]>(person?.groups || [])
+  const [newGroup, setNewGroup] = useState('')
+  const [find, setFind] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const all = Array.from(new Set([...groups.map((g) => g.name), ...picked])).sort()
+  const shown = all.filter((g) => !find || g.toLowerCase().includes(find.toLowerCase()))
+  const flip = (g: string) => setPicked(picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g])
+
+  const save = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      if (person) {
+        await api.updateUser(person.id, { name, email, role, groups: picked })
+        haptic('success')
+        onSaved(null, name)
+      } else {
+        const r = await api.createUser({ id: id.trim(), name: name.trim(), email: email.trim() || undefined, role, groups: picked })
+        haptic('success')
+        onSaved(r.temporaryPassword, r.person.name)
+      }
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="sheet glass">
+      <div className="sheet-head">
+        <span className="sheet-icon"><Icon.user /></span>
+        <div><h3 className="h" style={{ fontSize: 22 }}>{person ? `Edit ${person.name}` : 'Add a person'}</h3>
+          <div className="muted small">{person ? 'Changes to teams apply to the tasks they see straight away.' : 'They get a temporary password and choose their own when they first sign in.'}</div></div>
+      </div>
+      <div className="fields two">
+        <div className="field"><label htmlFor="p-id">Login</label>
+          <input id="p-id" className="input" value={id} disabled={!!person} placeholder="e.g. priya.shah" onChange={(e) => setId(e.target.value)} /></div>
+        <div className="field"><label htmlFor="p-name">Full name</label>
+          <input id="p-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field"><label htmlFor="p-email">Email <span className="muted small">(for notifications)</span></label>
+          <input id="p-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div className="field"><label>Role</label>
+          <div className="segmented" data-v={role === 'admin' ? 'false' : 'true'} role="group">
+            <span className="thumb" />
+            <button type="button" aria-pressed={role === 'worker'} onClick={() => setRole('worker')}>Worker</button>
+            <button type="button" aria-pressed={role === 'admin'} disabled={person?.id === me.id} onClick={() => setRole('admin')}>Admin</button>
+          </div>
+          <div className="help">{role === 'admin' ? 'Admins add people, change designs and reopen cases. They do not work on tasks.' : 'Workers work on the tasks for their teams.'}</div>
+        </div>
+      </div>
+      <div className="field">
+        <label>Teams <span className="muted small mono">{picked.length} picked</span></label>
+        <input className="input sm" placeholder="Find a team" value={find} onChange={(e) => setFind(e.target.value)} />
+        <div className="team-pick">
+          {shown.map((g) => (
+            <button key={g} type="button" className={'multi-opt' + (picked.includes(g) ? ' on' : '')} aria-pressed={picked.includes(g)} onClick={() => flip(g)}>
+              <span className="multi-box">{picked.includes(g) && <Icon.check />}</span>{g}
+            </button>
+          ))}
+        </div>
+        <div className="inline-add">
+          <input className="input sm" placeholder="New team name" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} />
+          <button type="button" className="btn sm" disabled={!newGroup} onClick={() => { if (!picked.includes(newGroup)) setPicked([...picked, newGroup]); setNewGroup('') }}><Icon.plus /> Add team</button>
+        </div>
+      </div>
+      {error && <Callout kind="error">{error}</Callout>}
+      <div className="sheet-actions">
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={busy || !name.trim() || (!person && !id.trim())} onClick={save}>{busy ? <Icon.spinner /> : <Icon.check />} {person ? 'Save changes' : 'Add person'}</button>
+      </div>
+    </section>
+  )
+}
+
+function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [password, setPassword] = useState('')
+  const [test, setTest] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<ImportResult | null>(null)
+  const run = async () => {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      const r = await api.importUsers(file, password, test)
+      setResult(r)
+      haptic(r.problems.length ? 'warn' : 'success')
+      if (!r.problems.length) onDone()
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="sheet glass">
+      <div className="sheet-head">
+        <span className="sheet-icon"><Icon.upload /></span>
+        <div><h3 className="h" style={{ fontSize: 22 }}>Load people from a CSV file</h3>
+          <div className="muted small">Columns: <span className="mono">id, name, email, role, groups</span>. Separate teams with <span className="mono">;</span>. If any row has a problem, nothing is loaded.</div></div>
+      </div>
+      <label className="dropzone">
+        <span className="icon-well"><Icon.upload /></span>
+        <span><div>{file ? file.name : <>Choose a <u>.csv file</u></>}</div><div className="muted small">People already there are updated, not duplicated.</div></span>
+        <input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+      </label>
+      <div className="fields two">
+        <div className="field"><label htmlFor="imp-pw">Starting password for new people <span className="muted small">(optional)</span></label>
+          <input id="imp-pw" className="input" type="text" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Leave empty to make one for each person" />
+          <div className="help">Everyone chooses their own password when they first sign in.</div></div>
+        <div className="field"><label>&nbsp;</label>
+          <label className="toggle"><input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} /><span className="track" /><span>Mark them as test people <span className="muted">(easy to remove later)</span></span></label></div>
+      </div>
+      {error && <Callout kind="error">{error}</Callout>}
+      {result && (
+        result.problems.length ? (
+          <Callout kind="error">
+            Nothing was loaded. Fix these rows and try again:
+            <ul className="problems">{result.problems.slice(0, 12).map((p, i) => <li key={i}>{p}</li>)}</ul>
+            {result.problems.length > 12 && <div>and {result.problems.length - 12} more.</div>}
+          </Callout>
+        ) : (
+          <Callout kind="info">
+            Added {result.created}, updated {result.updated}, unchanged {result.unchanged}.
+            {result.temporaryPasswords.length > 0 && (
+              <details style={{ marginTop: 8 }}>
+                <summary>Temporary passwords for {result.temporaryPasswords.length} new {result.temporaryPasswords.length === 1 ? 'person' : 'people'} (shown once)</summary>
+                <div className="secret-list mono">{result.temporaryPasswords.map((t) => <div key={t.person.id}>{t.person.id}, {t.temporaryPassword}</div>)}</div>
+              </details>
+            )}
+          </Callout>
+        )
+      )}
+      <div className="sheet-actions">
+        <button className="btn ghost" onClick={onClose}>Close</button>
+        <button className="btn primary" disabled={busy || !file} onClick={run}>{busy ? <Icon.spinner /> : <Icon.upload />} Load people</button>
+      </div>
+    </section>
+  )
+}

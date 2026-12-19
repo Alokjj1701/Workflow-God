@@ -6,15 +6,29 @@ simple text files. Change a task, add a question or a rule by editing a file, ru
 
 ## What's in the box
 
-A sample **Proposal review** app that runs start to finish:
+Three sample apps that run start to finish:
 
-1. A requester fills in the proposal (with a file attached).
-2. Technical review and, for budgets over 5 lakh, legal review happen side by side.
-3. Final approval. Any reviewer can approve, send it back with a comment, or reject it.
-4. An admin can reopen the case from any task, keeping or clearing earlier answers, or fix an
-   answer without reopening anything.
-5. Everything is recorded in a history that shows only what each person is allowed to see, and
-   can't be quietly changed.
+- **Proposal review**, small: a requester fills in a proposal, technical and legal reviews run side by
+  side, then a final approval.
+- **Vendor onboarding**, 50 tasks: a request with an editable grid of line items, region-based queues,
+  screening, a security assessment and a bank-detail check that run as **sub-cases**, one review
+  sub-case per line item, approvals by spend, then setup in the finance system.
+- **Loan origination**, 50 tasks: application, credit, fraud investigation (sub-case), one valuation
+  sub-case per collateral item and one check per guarantor, approvals by amount, documents and
+  disbursement (sub-case).
+
+What every app gets:
+
+- **Sign-in and two roles.** Admins add people, put them in teams, build and change workflows and
+  reopen cases. Workers only work on tasks.
+- **Team queues and claiming.** A task goes to a team (or to the person who started the case). Anyone
+  in the team can take it, give it back, or an admin can hand it to one person.
+- **Long forms.** Sections with descriptions and two-column layout, paragraph questions, several-choice
+  questions, file questions, and editable grids (tables) whose rows can each start a sub-case.
+- **Notifications.** An in-app inbox (the bell), and email when a task arrives, is sent back, is
+  reopened or goes past its due time. Email is logged to the console until you set an SMTP server.
+- Reopen any task keeping or clearing answers, fix an answer without reopening, and a history that
+  shows only what each person may see and can't be quietly changed.
 
 ## Run it
 
@@ -24,18 +38,49 @@ You need Java 21, Maven, Node 20+ and Docker.
 # 1. Start the database
 docker compose up -d
 
-# 2. Start the server (port 8080)
+# 2. Start the server (port 8080). It runs every app in apps/.
 cd backend && mvn -q install -DskipTests && cd server && mvn spring-boot:run
 
 # 3. In a second terminal, start the screens (port 5173)
 cd client && npm install && npm run dev
 ```
 
-Open http://localhost:5173. Use the "Working as" menu at the top to switch between the sample
-people: Asha (requester), Priya (reviewer), Lena (legal), Vikram (approver), Meera (admin).
+Open http://localhost:5173 and sign in.
 
-After you change the app's files, restart the server. New cases use the new design; cases
-already running keep the design they started with.
+- **First admin:** user `admin`, password `Admin-Change-Me-1`. You must choose a new password the
+  first time. Set `WG_ADMIN_PASSWORD` to start with a different one.
+- **Sample people** from each app's `sample-users.yaml` (for example `asha`, `priya`, `meera` in
+  Proposal review) are loaded as test people with the password `Workflow-God-1`, so you can try each
+  role. Turn this off on a real server with `WG_SEED_SAMPLE_USERS=false`.
+
+### 500 test users
+
+```bash
+scripts/load-test-users.sh            # asks the running server to load test-data/test-users.csv
+```
+
+It signs in as an admin (`ADMIN_USER`, default `admin`; it asks for the password, or reads
+`ADMIN_PASSWORD`; `WG_URL` if the server isn't on localhost:8080) and loads 500 people spread over every team of both 50-task apps, all marked as test data with
+the password `Test-User-2027` (`TEST_PASSWORD` to change it). Running it again changes nothing.
+Remove them any time from **Users → Remove test people**. `test-data/make-test-users.py` makes the file.
+
+### Settings
+
+| Setting | What it does |
+| --- | --- |
+| `WG_APPS_DIR` | Folder of apps to run (default `apps`). `WG_APP_DIR` runs a single app instead. |
+| `WG_SMTP_HOST`, `WG_SMTP_PORT`, `WG_SMTP_USERNAME`, `WG_SMTP_PASSWORD`, `WG_MAIL_FROM` | Send real email. Without a host, emails are written to the server log. |
+| `WG_EMAIL_GROUP_TASKS` | Email the whole team when a task lands in its queue (default on). |
+| `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
+| `WG_SESSION_HOURS` | How long a sign-in lasts (default 12). |
+
+Security notes: passwords are stored as PBKDF2 hashes, sign-ins are random tokens stored hashed,
+ten wrong passwords lock an account for 15 minutes, and every page and API call checks the person's
+role and teams. Email, Teams or Slack can be added as another notification channel without touching
+the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
+
+After you change an app's files, restart the server or publish from the designer. New cases use the
+new design; cases already running keep the design they started with.
 
 ## Change the design by chatting with Claude
 
@@ -53,6 +98,7 @@ publishes: you review the change in the designer and click **Review & publish** 
 
 ```bash
 ./wg check apps/proposal-review
+./wg simulate apps/vendor-onboarding --cases 200   # run 200 made-up cases through the whole app
 ```
 
 It checks every file, every reference and every condition, then replays the saved walk-throughs

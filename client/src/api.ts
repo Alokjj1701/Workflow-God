@@ -1,32 +1,64 @@
 // Everything the screens know comes from the server. These types mirror its answers.
 
-export type Person = { id: string; name: string; groups: string[]; admin: boolean; canStart: boolean }
-export type AppInfo = { name: string; description: string; version: number; fingerprint: string }
-export type CaseSummary = { id: string; number: number; title: string; status: string; startedBy: string; startedAt: string; updatedAt: string }
-export type InboxItem = { runId: string; caseId: string; caseNumber: number; caseTitle: string; taskTitle: string; taskNumber: number; group: string; openedAt: string }
-export type Step = { key: string; number: number; title: string; group: string; status: string | null }
+export type AppRef = { key: string; name: string; description: string | null; canStart: boolean }
+export type Me = {
+  id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
+  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]
+}
+/** @deprecated kept so older screens compile: the signed-in person. */
+export type Person = Me
+export type AppInfo = { key: string; name: string; description: string; version: number; fingerprint: string }
+export type CaseSummary = {
+  id: string; number: number; appKey: string; appName: string; title: string; status: string; startedBy: string
+  startedAt: string; updatedAt: string; parentId: string | null; parentNumber: number | null; openTasks: number
+}
+export type InboxItem = {
+  runId: string; caseId: string; caseNumber: number; caseTitle: string; appKey: string; appName: string; taskTitle: string
+  taskNumber: number | null; group: string | null; assignee: string | null; claimedBy: string | null; mine: boolean; canClaim: boolean
+  openedAt: string; dueAt: string | null; overdue: boolean; reason: string; subCase: boolean
+}
+export type Counts = { mine: number; queue: number; overdue: number; unreadNotifications: number }
+export type Step = { key: string; number: number | null; title: string; group: string; status: string | null; kind: 'task' | 'subflow' }
 export type FileInfo = { id: string; name: string; size: number; runId: string }
 export type Run = {
-  id: string; stepKey: string; taskNumber: number; taskTitle: string; group: string; status: string
-  openedAt: string; openedNote: string | null; closedAt: string | null; closedBy: string | null; closedNote: string | null
-  canWork: boolean; canEdit: boolean; files: FileInfo[]
+  id: string; stepKey: string; taskNumber: number; taskTitle: string; group: string | null; assignee: string | null; status: string
+  reason: string; openedAt: string; openedNote: string | null; dueAt: string | null; overdue: boolean; claimedBy: string | null
+  closedAt: string | null; closedBy: string | null; closedNote: string | null
+  canWork: boolean; canEdit: boolean; canClaim: boolean; canRelease: boolean; canAssign: boolean; files: FileInfo[]
 }
-export type Answer = { key: string; label: string; display: string; value: unknown }
+export type Column = { key: string; label: string; type: string }
+export type Answer = { key: string; label: string; display: string; value: unknown; type: string; columns: Column[] }
 export type AuditEvent = { at: string; actor: string; summary: string; changes: string[]; note: string | null; hiddenChanges: number }
+export type CaseRef = { id: string; number: number; title: string }
+export type Child = { id: string; number: number; title: string; status: string; stepKey: string; stepTitle: string; item: number | null; openTasks: number }
 export type CaseView = {
-  id: string; number: number; title: string; status: string; appVersion: number; currentAppVersion: number
+  id: string; number: number; appKey: string; appName: string; title: string; status: string; appVersion: number; currentAppVersion: number
   startedBy: string; startedAt: string; steps: Step[]; runs: Run[]; answers: Answer[]; events: AuditEvent[]
-  auditTrailIntact: boolean; canReopen: boolean
+  auditTrailIntact: boolean; canReopen: boolean; parent: CaseRef | null; children: Child[]
 }
-export type Field = { key: string; label: string; type: string; help: string | null; options: string[]; required: boolean; editable: boolean; value: unknown }
-export type Section = { title: string; fields: Field[] }
+export type Limits = { minLength: number | null; maxLength: number | null; minRows: number | null; maxRows: number | null; maxFiles: number | null; min: number | null; max: number | null }
+export type Field = {
+  key: string; label: string; type: string; help: string | null; options: string[]; required: boolean; editable: boolean; value: unknown
+  columns: Field[]; limits: Limits | null; example: unknown
+}
+export type Section = { title: string; description: string | null; columns: number; fields: Field[] }
 export type FormView = {
-  runId: string; caseId: string; caseNumber: number; caseTitle: string; status: string; taskNumber: number
+  runId: string; caseId: string; caseNumber: number; caseTitle: string; appName: string; status: string; taskNumber: number
   taskTitle: string; taskDescription: string | null; openedNote: string | null; canWork: boolean; editMode: boolean
+  assignee: string | null; claimedBy: string | null; canClaim: boolean; canRelease: boolean; dueAt: string | null; overdue: boolean
   sections: Section[]
   buttons: { submit: string; sendBack: { label: string; to: Step[]; commentRequired: boolean } | null; reject: { label: string; reasonRequired: boolean } | null }
   attachments: { allowed: boolean; maxFiles: number; files: FileInfo[] }
+  parent: CaseRef | null
 }
+export type Notice = { id: number; kind: string; title: string; body: string | null; caseId: string | null; runId: string | null; createdAt: string; readAt: string | null }
+export type AdminPerson = {
+  id: string; name: string; email: string | null; role: 'admin' | 'worker'; active: boolean; test: boolean; groups: string[]
+  mustChangePassword: boolean; locked: boolean; lastLoginAt: string | null; createdAt: string
+}
+export type GroupInfo = { name: string; apps: string[]; members: number }
+export type ImportResult = { created: number; updated: number; unchanged: number; problems: string[]; temporaryPasswords: { person: AdminPerson; temporaryPassword: string }[] }
+export type DesignApp = { key: string; name: string; selected: boolean }
 
 export type DesignFile = { path: string; content: string }
 export type DesignView = { appName: string; version: number; files: DesignFile[] }
@@ -58,34 +90,77 @@ export class ApiError extends Error {
   }
 }
 
-let currentUser = localStorage.getItem('wg-user') || 'asha'
-export const getUser = () => currentUser
-export const setUser = (id: string) => {
-  currentUser = id
-  localStorage.setItem('wg-user', id)
-}
+/** Called when the server says nobody is signed in (or the sign-in ran out), so the app can show the sign-in screen. */
+let onSignedOut: (code: string) => void = () => {}
+export const whenSignedOut = (fn: (code: string) => void) => { onSignedOut = fn }
+
+// Every change carries this header. A page on another site can make a browser send our cookie,
+// but it can't add a header, so the server can tell real requests from forged ones.
+const CSRF = { 'X-WG-Request': '1' }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'X-User': currentUser }
+  const headers: Record<string, string> = { ...CSRF }
   let payload: BodyInit | undefined
   if (body instanceof FormData) payload = body
   else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch('/api' + path, { method, headers, body: payload })
+  const res = await fetch('/api' + path, { method, headers, body: payload, credentials: 'same-origin' })
   const text = await res.text()
-  const data = text ? JSON.parse(text) : null
+  let data: any = null
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
+  if (res.status === 401 || data?.code === 'PASSWORD_CHANGE_REQUIRED') onSignedOut(data?.code || 'SIGN_IN')
   if (!res.ok) throw new ApiError(data?.message || `Something went wrong (${res.status})`, data?.fieldErrors || {}, res.status)
   return data as T
 }
 
+const qs = (o: Record<string, unknown>) => {
+  const p = Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+  return p.length ? '?' + p.join('&') : ''
+}
+
 export const api = {
-  people: () => call<Person[]>('GET', '/people'),
-  app: () => call<AppInfo>('GET', '/app'),
-  inbox: () => call<InboxItem[]>('GET', '/inbox'),
-  cases: () => call<CaseSummary[]>('GET', '/cases'),
-  start: () => call<CaseView>('POST', '/cases'),
+  login: (login: string, password: string) => call<{ me: Me; token: string }>('POST', '/auth/login', { login, password }),
+  logout: () => call<null>('POST', '/auth/logout'),
+  changePassword: (current: string, password: string) => call<Me>('POST', '/auth/password', { current, password }),
+  me: () => call<Me>('GET', '/me'),
+  preferences: (emailNotifications: boolean) => call<Me>('PUT', '/me/preferences', { emailNotifications }),
+  app: (key?: string) => call<AppInfo>('GET', '/app' + qs({ key })),
+  inbox: (o: { includeTaken?: boolean; app?: string } = {}) => call<InboxItem[]>('GET', '/inbox' + qs(o)),
+  counts: () => call<Counts>('GET', '/counts'),
+  cases: (o: { app?: string; status?: string; q?: string; children?: boolean; offset?: number; limit?: number } = {}) =>
+    call<CaseSummary[]>('GET', '/cases' + qs(o)),
+  start: (app: string) => call<CaseView>('POST', '/cases', { app }),
+  claim: (runId: string) => call<FormView>('POST', `/runs/${runId}/claim`),
+  release: (runId: string) => call<FormView>('POST', `/runs/${runId}/release`),
+  assign: (runId: string, to: string, note: string) => call<CaseView>('POST', `/runs/${runId}/assign`, { to, note }),
+  uploadTo: (runId: string, field: string, file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return call<FileInfo>('POST', `/runs/${runId}/files?field=${encodeURIComponent(field)}`, fd)
+  },
+  notifications: (unread = false) => call<Notice[]>('GET', '/notifications' + qs({ unread, limit: 40 })),
+  readNotice: (id: number) => call<null>('POST', `/notifications/${id}/read`),
+  readAllNotices: () => call<null>('POST', '/notifications/read-all'),
+  users: (o: { q?: string; group?: string; role?: string; active?: boolean; test?: boolean; offset?: number; limit?: number }) =>
+    call<{ people: AdminPerson[]; total: number }>('GET', '/admin/users' + qs(o)),
+  createUser: (p: { id: string; name: string; email?: string; role: string; groups: string[]; password?: string }) =>
+    call<{ person: AdminPerson; temporaryPassword: string | null }>('POST', '/admin/users', p),
+  updateUser: (id: string, p: { name?: string; email?: string; role?: string; groups?: string[] }) => call<AdminPerson>('PUT', `/admin/users/${id}`, p),
+  setUserActive: (id: string, active: boolean) => call<AdminPerson>('PUT', `/admin/users/${id}/active`, { active }),
+  resetPassword: (id: string) => call<{ temporaryPassword: string }>('POST', `/admin/users/${id}/reset-password`),
+  importUsers: (file: File, defaultPassword: string, test: boolean) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (defaultPassword) fd.append('defaultPassword', defaultPassword)
+    fd.append('test', String(test))
+    return call<ImportResult>('POST', '/admin/users/import', fd)
+  },
+  deleteTestUsers: () => call<{ deleted: number }>('DELETE', '/admin/users/test'),
+  groups: () => call<GroupInfo[]>('GET', '/admin/groups'),
+  designApps: () => call<DesignApp[]>('GET', '/design/apps'),
+  selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   case: (id: string) => call<CaseView>('GET', `/cases/${id}`),
   reopenPreview: (id: string, step: string, mode: string) => call<Step[]>('POST', `/cases/${id}/reopen/preview`, { step, mode }),
   reopen: (id: string, step: string, mode: string, keepAnswers: boolean, reason: string) =>
@@ -122,7 +197,8 @@ export const api = {
   sendChat: async (text: string, model: string, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) => {
     const res = await fetch('/api/assistant/chat', {
       method: 'POST',
-      headers: { 'X-User': currentUser, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      headers: { ...CSRF, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      credentials: 'same-origin',
       body: JSON.stringify({ text, model }),
       signal,
     })
@@ -151,7 +227,7 @@ export const api = {
       }
     }
   },
-  fileUrl: (id: string) => `/api/files/${id}?as=${encodeURIComponent(currentUser)}`,
+  fileUrl: (id: string) => `/api/files/${id}`,
 }
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')

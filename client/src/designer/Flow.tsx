@@ -71,6 +71,29 @@ export default function Flow({ m, w, selected, onSelect, onAdd, problemsByTask }
 
         {w.steps.map((s) => {
           const p = pos.get(s.task)!
+          if (s.isSubflow) {
+            const sw = m.workflows[s.task]
+            const issues = problemsByTask[s.task] || 0
+            return (
+              <Fragment key={s.task}>
+                <button className={'node subflow' + (selected === s.task ? ' selected' : '') + (sw ? '' : ' missing') + (issues ? ' has-issues' : '')}
+                  style={{ left: p.x, top: p.y, width: W, height: H }} onClick={() => onSelect(s.task)}>
+                  <div className="node-top">
+                    <span className="node-num"><Icon.layers /></span>
+                    <span className="node-group">{s.for_each ? 'one per row' : 'sub-case'}</span>
+                  </div>
+                  <div className="node-title">{sw?.title || s.task}</div>
+                  <div className="node-meta">
+                    {s.when ? <span className="node-cond" title={'Runs only if ' + s.when}><Icon.branch /> {s.when}</span>
+                      : <span title={(sw?.steps.length || 0) + ' steps inside'}><Icon.flow /> {sw?.steps.length || 0} steps</span>}
+                    {issues > 0 && <span className="node-issues" title={issues + ' problem(s)'}><Icon.alert /> {issues}</span>}
+                  </div>
+                </button>
+                <button className="node-add" style={{ left: p.x + W - 13, top: p.y + H / 2 - 13 }} title={`Add a step after ${sw?.title || s.task}`}
+                  aria-label={`Add a step after ${sw?.title || s.task}`} onClick={() => onAdd(s.task)}><Icon.plus /></button>
+              </Fragment>
+            )
+          }
           const t = m.tasks[s.task]
           const fieldCount = t ? new Set(t.form.flatMap((sec) => [
             ...(sec.include ? (m.questionSets[sec.include]?.fields || []) : []), ...(sec.fields || []),
