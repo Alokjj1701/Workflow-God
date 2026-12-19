@@ -9,6 +9,14 @@ spring:
     multipart:
       max-file-size: 25MB
       max-request-size: 30MB
+  mail:
+    host: ${WG_SMTP_HOST:}
+    port: ${WG_SMTP_PORT:587}
+    username: ${WG_SMTP_USER:}
+    password: ${WG_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${WG_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${WG_SMTP_STARTTLS:true}
   jackson:
     deserialization:
       use-big-decimal-for-floats: true
@@ -19,8 +27,26 @@ server:
   port: ${WG_PORT:8080}
 
 workflow-god:
-  # The app folder to run. Relative paths are from where the server starts (backend/server with mvn spring-boot:run).
-  app-dir: ${WG_APP_DIR:../../apps/proposal-review}
+  # The folder of apps to run, one sub-folder each. Relative paths are from where the server starts
+  # (backend/server with mvn spring-boot:run).
+  apps-dir: ${WG_APPS_DIR:../../apps}
+  # Set to run a single app folder instead of every app in apps-dir.
+  app-dir: ${WG_APP_DIR:}
+  # On start, add every app's sample-users.yaml people to the user directory (as test users who sign in
+  # with sample-password). Turn this off on a real server.
+  seed-sample-users: ${WG_SEED_SAMPLE_USERS:true}
+  sample-password: ${WG_SAMPLE_PASSWORD:Workflow-God-1}
+  # The first admin (user id "admin") is made on first start with this password, and must change it.
+  admin-password: ${WG_ADMIN_PASSWORD:Admin-Change-Me-1}
+  # How long a sign-in lasts without being used.
+  session-hours: ${WG_SESSION_HOURS:12}
+  # Set to true when the server is reached over HTTPS, so the sign-in cookie is never sent in clear.
+  secure-cookies: ${WG_SECURE_COOKIES:false}
+  # Email everyone in a group when a task lands in its queue. In-app notifications are always made.
+  email-group-tasks: ${WG_EMAIL_GROUP_TASKS:true}
+  # Who notification emails come from. Emails are sent through spring.mail (WG_SMTP_HOST etc.);
+  # with no SMTP host they are written to the server log instead.
+  mail-from: ${WG_MAIL_FROM:workflow-god@localhost}
   # Where attachments are kept.
   file-dir: ${WG_FILE_DIR:../../data/files}
   # Encrypts admins' Claude API keys. 32 bytes, base64. If empty, one is made in data/secret.key.

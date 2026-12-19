@@ -2,7 +2,7 @@ key: loan_application
 number: 1
 title: Enter the loan application
 description: Enter the customer's application in full, with documents.
-assigned_to: group:RelationshipManagers
+assigned_to: starter
 due_in: 3d
 form:
 - section: Borrower

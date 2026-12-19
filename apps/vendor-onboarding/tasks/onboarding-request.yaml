@@ -2,7 +2,7 @@ key: onboarding_request
 number: 1
 title: Request a new vendor
 description: Tell us who the vendor is, what you are buying and why.
-assigned_to: group:Requesters
+assigned_to: starter
 due_in: 3d
 form:
 - section: About the vendor

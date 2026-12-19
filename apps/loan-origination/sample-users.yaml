@@ -138,6 +138,6 @@ lendingadmins:
 rm2:
   name: Bhavna Joshi
   groups: [RelationshipManagers]
-admin:
+lending.admin:
   name: Chetan Malhotra
   groups: [LendingAdmins]

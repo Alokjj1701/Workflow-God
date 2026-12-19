@@ -50,10 +50,12 @@ public class CaseRepository {
 
     public void insert(CaseState s, Outcome out) {
         jdbc.update("""
-                insert into cases (id, number, app_key, app_version, title, status, started_by, state, created_at, updated_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""",
+                insert into cases (id, number, app_key, app_version, title, status, started_by, state, created_at, updated_at,
+                                   workflow, parent_id, parent_step, item)
+                values (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)""",
                 UUID.fromString(s.id), s.number, s.appKey, s.appVersion, s.title, s.status.name(), s.startedBy, json(s),
-                Timestamp.from(s.startedAt), Timestamp.from(s.updatedAt));
+                Timestamp.from(s.startedAt), Timestamp.from(s.updatedAt), s.workflow,
+                s.parentId == null ? null : UUID.fromString(s.parentId), s.parentStep, s.item);
         afterChange(s, out);
     }
 
@@ -71,14 +73,16 @@ public class CaseRepository {
 
     private void afterChange(CaseState s, Outcome out) {
         UUID caseId = UUID.fromString(s.id);
+        List<Object[]> rows = new java.util.ArrayList<>();
         for (TaskRun r : s.runs) {
-            jdbc.update("""
-                    insert into task_runs (id, case_id, step_key, task_key, assigned_group, status, opened_at, closed_at)
-                    values (?, ?, ?, ?, ?, ?, ?, ?)
-                    on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at""",
-                    r.id, caseId, r.stepKey, r.taskKey, r.assignedGroup, r.status.name(), Timestamp.from(r.openedAt),
-                    r.closedAt == null ? null : Timestamp.from(r.closedAt));
+            rows.add(new Object[]{r.id, caseId, r.stepKey, r.taskKey, r.assignedGroup, r.assignedUser, r.claimedBy, r.status.name(),
+                    Timestamp.from(r.openedAt), r.closedAt == null ? null : Timestamp.from(r.closedAt),
+                    r.dueAt == null ? null : Timestamp.from(r.dueAt), r.reason == null ? "FLOW" : r.reason.name()});
         }
+        jdbc.batchUpdate("""
+                insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by""", rows);
         for (Submission sub : out.submissions()) {
             jdbc.update("""
                     insert into submissions (case_id, run_id, step_key, kind, actor_id, answers, note, created_at)
@@ -139,45 +143,143 @@ public class CaseRepository {
         return true;
     }
 
-    public record Summary(UUID id, long number, String title, String status, String startedBy, java.time.Instant startedAt, java.time.Instant updatedAt) {
+    public record Summary(UUID id, long number, String appKey, String title, String status, String startedBy, java.time.Instant startedAt,
+                          java.time.Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
     }
 
-    /** Cases this person may see: ones they started, ones with a task for their groups, or every case for admins. */
-    public List<Summary> visibleCases(String userId, Set<String> groups, boolean admin) {
-        String[] g = groups.toArray(String[]::new);
-        return jdbc.query("""
-                select c.id, c.number, c.title, c.status, c.started_by, c.created_at, c.updated_at from cases c
-                where ? or c.started_by = ? or exists (select 1 from task_runs r where r.case_id = c.id and r.assigned_group = any (?))
-                order by c.updated_at desc limit 200""",
-                (rs, i) -> new Summary(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                        rs.getTimestamp(6).toInstant(), rs.getTimestamp(7).toInstant()),
-                admin, userId, g);
+    /** Who may see a case: admins every case; others the ones they started or have (had) a task in. */
+    private static final String VISIBLE = """
+            (? or c.started_by = ? or exists (select 1 from task_runs r where r.case_id = c.id
+               and (r.assigned_group = any (?) or r.assigned_user = ? or r.claimed_by = ?)))""";
+
+    /** Cases this person may see, newest change first, with optional filters. */
+    public List<Summary> visibleCases(String userId, Set<String> groups, boolean admin, String app, String status, String q,
+                                      boolean includeChildren, int offset, int limit) {
+        StringBuilder sql = new StringBuilder("""
+                select c.id, c.number, c.app_key, c.title, c.status, c.started_by, c.created_at, c.updated_at, c.parent_id, p.number,
+                       (select count(*) from task_runs r where r.case_id = c.id and r.status = 'OPEN')
+                from cases c left join cases p on p.id = c.parent_id where """).append(VISIBLE);
+        List<Object> args = new java.util.ArrayList<>(List.of(admin, userId, groups.toArray(String[]::new), userId, userId));
+        if (app != null && !app.isBlank()) {
+            sql.append(" and c.app_key = ?");
+            args.add(app);
+        }
+        if (status != null && !status.isBlank()) {
+            sql.append(" and c.status = ?");
+            args.add(status.toUpperCase());
+        }
+        if (!includeChildren) {
+            sql.append(" and c.parent_id is null");
+        }
+        if (q != null && !q.isBlank()) {
+            String t = q.strip();
+            if (t.matches("[0-9]{1,18}")) {
+                sql.append(" and c.number = ?");
+                args.add(Long.parseLong(t));
+            } else {
+                sql.append(" and c.title ilike ?");
+                args.add("%" + t.replace("%", "\\%") + "%");
+            }
+        }
+        sql.append(" order by c.updated_at desc limit ? offset ?");
+        args.add(Math.max(1, Math.min(limit, 500)));
+        args.add(Math.max(0, offset));
+        return jdbc.query(sql.toString(), (rs, i) -> new Summary(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4),
+                rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getTimestamp(8).toInstant(), rs.getObject(9, UUID.class),
+                (Long) rs.getObject(10), rs.getInt(11)), args.toArray());
     }
 
-    public record InboxItem(String runId, UUID caseId, long caseNumber, String caseTitle, String taskKey, String assignedGroup, java.time.Instant openedAt) {
+    public record InboxItem(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, int appVersion, String taskKey,
+                            String assignedGroup, String assignedUser, String claimedBy, java.time.Instant openedAt, java.time.Instant dueAt,
+                            String reason, UUID parentId) {
     }
 
-    public List<InboxItem> inbox(Set<String> groups) {
-        String[] g = groups.toArray(String[]::new);
-        return jdbc.query("""
-                select r.id, c.id, c.number, c.title, r.task_key, r.assigned_group, r.opened_at
+    /**
+     * Open runs for this person: taken by them, assigned to them, or waiting in one of their groups'
+     * queues (taken by someone else too, when {@code includeTaken}).
+     */
+    public List<InboxItem> inbox(String userId, Set<String> groups, boolean includeTaken, String app, int limit) {
+        String sql = """
+                select r.id, c.id, c.number, c.title, c.app_key, c.app_version, r.task_key, r.assigned_group, r.assigned_user, r.claimed_by,
+                       r.opened_at, r.due_at, r.reason, c.parent_id
                 from task_runs r join cases c on c.id = r.case_id
-                where r.status = 'OPEN' and r.assigned_group = any (?)
-                order by r.opened_at""",
-                (rs, i) -> new InboxItem(rs.getString(1), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5),
-                        rs.getString(6), rs.getTimestamp(7).toInstant()),
-                (Object) g);
+                where r.status = 'OPEN'
+                  and (r.claimed_by = ? or r.assigned_user = ? or (r.assigned_group = any (?) and (? or r.claimed_by is null)))
+                  and (? or c.app_key = ?)
+                order by (r.claimed_by = ? or r.assigned_user = ?) desc nulls last, r.due_at nulls last, r.opened_at
+                limit ?""";
+        boolean anyApp = app == null || app.isBlank();
+        return jdbc.query(sql, (rs, i) -> new InboxItem(rs.getString(1), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5),
+                        rs.getInt(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getTimestamp(11).toInstant(),
+                        rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getObject(14, UUID.class)),
+                userId, userId, groups.toArray(String[]::new), includeTaken, anyApp, anyApp ? "" : app, userId, userId, Math.max(1, Math.min(limit, 1000)));
+    }
+
+    public record Counts(int mine, int queue, int overdue) {
+    }
+
+    public Counts counts(String userId, Set<String> groups) {
+        return jdbc.queryForObject("""
+                select count(*) filter (where r.claimed_by = ? or r.assigned_user = ?),
+                       count(*) filter (where r.claimed_by is null and r.assigned_group = any (?)),
+                       count(*) filter (where r.due_at < now())
+                from task_runs r
+                where r.status = 'OPEN' and (r.claimed_by = ? or r.assigned_user = ? or (r.assigned_group = any (?) and r.claimed_by is null))""",
+                (rs, i) -> new Counts(rs.getInt(1), rs.getInt(2), rs.getInt(3)),
+                userId, userId, groups.toArray(String[]::new), userId, userId, groups.toArray(String[]::new));
     }
 
     public boolean canSee(UUID caseId, String userId, Set<String> groups, boolean admin) {
         if (admin) {
             return true;
         }
-        Boolean ok = jdbc.queryForObject("""
-                select exists (select 1 from cases c where c.id = ? and (c.started_by = ?
-                  or exists (select 1 from task_runs r where r.case_id = c.id and r.assigned_group = any (?))))""",
-                Boolean.class, caseId, userId, groups.toArray(String[]::new));
+        Boolean ok = jdbc.queryForObject("select exists (select 1 from cases c where c.id = ? and " + VISIBLE + ")",
+                Boolean.class, caseId, false, userId, groups.toArray(String[]::new), userId, userId);
         return Boolean.TRUE.equals(ok);
+    }
+
+    public record ChildRow(UUID id, long number, String title, String status, String parentStep, Integer item, int openTasks) {
+    }
+
+    public List<ChildRow> children(UUID parentId) {
+        return jdbc.query("""
+                select c.id, c.number, c.title, c.status, c.parent_step, c.item,
+                       (select count(*) from task_runs r where r.case_id = c.id and r.status = 'OPEN')
+                from cases c where c.parent_id = ? order by c.number""",
+                (rs, i) -> new ChildRow(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        (Integer) rs.getObject(6), rs.getInt(7)), parentId);
+    }
+
+    public record CaseRef(UUID id, long number, String title) {
+    }
+
+    public Optional<CaseRef> ref(UUID id) {
+        return jdbc.query("select id, number, title from cases where id = ?",
+                rs -> rs.next() ? Optional.of(new CaseRef(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3))) : Optional.empty(), id);
+    }
+
+    /** Open runs past their due time that nobody has been told about yet. */
+    public record Overdue(String runId, UUID caseId, String appKey, int appVersion, String caseTitle, String taskKey, String assignedGroup,
+                          String assignedUser, String claimedBy, java.time.Instant dueAt) {
+    }
+
+    public List<Overdue> overdueToNotify(int limit) {
+        return jdbc.query("""
+                select r.id, c.id, c.app_key, c.app_version, c.title, r.task_key, r.assigned_group, r.assigned_user, r.claimed_by, r.due_at
+                from task_runs r join cases c on c.id = r.case_id
+                where r.status = 'OPEN' and r.due_at < now() and r.overdue_notified_at is null
+                order by r.due_at limit ? for update of r skip locked""",
+                (rs, i) -> new Overdue(rs.getString(1), rs.getObject(2, UUID.class), rs.getString(3), rs.getInt(4), rs.getString(5), rs.getString(6),
+                        rs.getString(7), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant()), limit);
+    }
+
+    public void markOverdueNotified(String runId) {
+        jdbc.update("update task_runs set overdue_notified_at = now() where id = ?", runId);
+    }
+
+    /** File ids that really belong to a case, so answers can only point at the case's own uploads. */
+    public Set<UUID> fileIdsOfCase(UUID caseId) {
+        return new java.util.HashSet<>(jdbc.queryForList("select id from files where case_id = ?", UUID.class, caseId));
     }
 
     // ---------------------------------------------------------------- files

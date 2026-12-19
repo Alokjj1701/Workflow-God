@@ -87,6 +87,11 @@ public final class Autopilot {
     }
 
     private Object value(ResolvedForm.Field f) {
+        return sample(f, overrides, random);
+    }
+
+    /** A believable answer for one field that passes its rules (see the class comment for where it comes from). */
+    public static Object sample(ResolvedForm.Field f, Map<String, Object> overrides, Random random) {
         if (overrides.containsKey(f.key())) {
             return overrides.get(f.key());
         }
@@ -126,7 +131,9 @@ public final class Autopilot {
                 for (int i = 0; i < count; i++) {
                     Map<String, Object> row = new HashMap<>();
                     for (ResolvedForm.Field c : f.columns()) {
-                        row.put(c.key(), value(c));
+                        if (c.editable()) {
+                            row.put(c.key(), sample(c, overrides, random));
+                        }
                     }
                     rows.add(row);
                 }

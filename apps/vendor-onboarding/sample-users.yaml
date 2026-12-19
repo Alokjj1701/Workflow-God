@@ -159,6 +159,6 @@ onboardingadmins:
 requester2:
   name: Bhavna Joshi
   groups: [Requesters]
-admin:
+onboarding.admin:
   name: Chetan Malhotra
   groups: [OnboardingAdmins]

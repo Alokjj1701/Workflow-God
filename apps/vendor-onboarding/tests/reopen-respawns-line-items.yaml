@@ -91,7 +91,7 @@ steps:
       line_item_review: 2
 - reopen:
     task: onboarding_request
-    as: admin
+    as: onboarding.admin
     mode: from_here
     keep_answers: true
     reason: Requester added a line item

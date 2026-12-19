@@ -1,7 +1,6 @@
 package io.workflowgod.server.api;
 
 import io.workflowgod.core.engine.User;
-import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import io.workflowgod.server.design.DesignService.DesignFile;
 import org.springframework.http.ResponseEntity;
@@ -10,7 +9,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,7 +19,6 @@ import java.util.List;
 @RequestMapping("/api/design")
 public class DesignController {
 
-    private static final String USER = "X-User";
 
     public record DraftBody(List<DesignFile> files) {
     }
@@ -29,23 +26,43 @@ public class DesignController {
     public record PublishBody(List<DesignFile> files, boolean acceptFailingTests, String note) {
     }
 
-    private final CaseService cases;
     private final DesignService design;
+    private final io.workflowgod.server.app.AppRegistry registry;
 
-    public DesignController(CaseService cases, DesignService design) {
-        this.cases = cases;
+    public DesignController(DesignService design, io.workflowgod.server.app.AppRegistry registry) {
         this.design = design;
+        this.registry = registry;
     }
 
     @GetMapping
-    public DesignService.DesignView read(@RequestHeader(value = USER, required = false) String user) {
-        design.requireAdmin(cases.user(user));
-        return design.read();
+    public DesignService.DesignView read(User me) {
+        design.requireAdmin(me);
+        return design.read(me);
+    }
+
+    public record AppChoice(String key, String name, boolean selected) {
+    }
+
+    /** The apps an admin can design, and which one the designer, chat and Claude are working on. */
+    @GetMapping("/apps")
+    public java.util.List<AppChoice> apps(User me) {
+        design.requireAdmin(me);
+        String current = design.app(me).key();
+        return registry.slots().stream().map(s -> new AppChoice(s.key(), s.current().app().name(), s.key().equals(current))).toList();
+    }
+
+    public record SelectBody(String app) {
+    }
+
+    @PutMapping("/app")
+    public java.util.List<AppChoice> select(User me, @RequestBody SelectBody body) {
+        design.selectApp(me, body.app());
+        return apps(me);
     }
 
     @PostMapping("/check")
-    public DesignService.CheckView check(@RequestHeader(value = USER, required = false) String user, @RequestBody DraftBody body) {
-        User u = cases.user(user);
+    public DesignService.CheckView check(User me, @RequestBody DraftBody body) {
+        User u = me;
         design.requireAdmin(u);
         return design.check(body.files(), u);
     }
@@ -55,31 +72,31 @@ public class DesignController {
 
     /** The admin's unpublished draft, shared by the designer, the chat and Claude; empty when there is none. */
     @GetMapping("/draft")
-    public ResponseEntity<DesignService.DraftView> draft(@RequestHeader(value = USER, required = false) String user) {
-        User u = cases.user(user);
+    public ResponseEntity<DesignService.DraftView> draft(User me) {
+        User u = me;
         design.requireAdmin(u);
         DesignService.DraftView d = design.draft(u);
         return d == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(d);
     }
 
     @PutMapping("/draft")
-    public DesignService.DraftView saveDraft(@RequestHeader(value = USER, required = false) String user, @RequestBody SaveDraftBody body) {
-        User u = cases.user(user);
+    public DesignService.DraftView saveDraft(User me, @RequestBody SaveDraftBody body) {
+        User u = me;
         design.requireAdmin(u);
         return design.saveDraft(u, body.baseVersion(), body.revision(), body.files(), "designer");
     }
 
     @DeleteMapping("/draft")
-    public ResponseEntity<Void> discardDraft(@RequestHeader(value = USER, required = false) String user) {
-        User u = cases.user(user);
+    public ResponseEntity<Void> discardDraft(User me) {
+        User u = me;
         design.requireAdmin(u);
         design.discardDraft(u);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/publish")
-    public DesignService.PublishView publish(@RequestHeader(value = USER, required = false) String user, @RequestBody PublishBody body) {
-        User u = cases.user(user);
+    public DesignService.PublishView publish(User me, @RequestBody PublishBody body) {
+        User u = me;
         design.requireAdmin(u);
         return design.publish(body.files(), body.acceptFailingTests(), body.note(), u);
     }

@@ -73,23 +73,51 @@ public class DesignService {
     private final AppRegistry registry;
     private final DraftStore drafts;
     private final Path historyDir;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props) {
+    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.registry = registry;
         this.drafts = drafts;
+        this.jdbc = jdbc;
         this.historyDir = props.filePath().getParent().resolve("design-history");
     }
 
+    /** Designing is for people with the admin role. */
     public void requireAdmin(User user) {
-        if (!registry.engine().isAdmin(user)) {
+        if (!user.admin()) {
             throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can change the design");
         }
     }
 
+    // ---------------------------------------------------------- which app
+
+    /**
+     * The app an admin is designing. The designer, the chat and Claude over MCP all work on this
+     * one; it is remembered per admin and starts as the first app.
+     */
+    public AppRegistry.Slot app(User user) {
+        String key = jdbc.query("select app_key from designer_selection where user_id = ?", rs -> rs.next() ? rs.getString(1) : null, user.id());
+        return key != null && registry.has(key) ? registry.slot(key) : registry.first();
+    }
+
+    public AppRegistry.Slot selectApp(User user, String key) {
+        requireAdmin(user);
+        AppRegistry.Slot slot = registry.slot(key);
+        jdbc.update("insert into designer_selection (user_id, app_key) values (?, ?) on conflict (user_id) do update set app_key = excluded.app_key",
+                user.id(), slot.key());
+        return slot;
+    }
+
+    /** Drafts are kept per admin and per app. */
+    private String draftKey(User user) {
+        return user.id() + "@" + app(user).key();
+    }
+
     // ------------------------------------------------------------------ read
 
-    public DesignView read() {
-        return new DesignView(registry.current().app().name(), registry.currentVersion(), files(registry.appPath()));
+    public DesignView read(User user) {
+        AppRegistry.Slot slot = app(user);
+        return new DesignView(slot.current().app().name(), slot.version(), files(slot.path()));
     }
 
     private static List<DesignFile> files(Path dir) {
@@ -125,35 +153,36 @@ public class DesignService {
 
     /** The admin's saved draft, or null when they have none. */
     public DraftView draft(User user) {
-        return drafts.find(user.id()).map(d -> new DraftView(d.baseVersion(), registry.currentVersion(), d.revision(), d.files(), d.updatedVia(), d.updatedAt()))
+        int live = app(user).version();
+        return drafts.find(draftKey(user)).map(d -> new DraftView(d.baseVersion(), live, d.revision(), d.files(), d.updatedVia(), d.updatedAt()))
                 .orElse(null);
     }
 
     /** Saves a whole draft. {@code via} says where it came from: designer, chat or mcp. */
     public DraftView saveDraft(User user, int baseVersion, int expectedRevision, List<DesignFile> draft, String via) {
-        List<DesignFile> files = complete(draft);
-        drafts.save(user.id(), baseVersion, expectedRevision, files, via);
+        List<DesignFile> files = complete(user, draft);
+        drafts.save(draftKey(user), baseVersion, expectedRevision, files, via);
         return draft(user);
     }
 
     public void discardDraft(User user) {
-        drafts.delete(user.id());
+        drafts.delete(draftKey(user));
     }
 
     // ------------------------------------------------- for the assistant tools
 
-    /** The live design files, people included. */
-    public List<DesignFile> liveFiles() {
-        return files(registry.appPath());
+    /** The live design files of the app this admin is designing, people included. */
+    public List<DesignFile> liveFiles(User user) {
+        return files(app(user).path());
     }
 
-    public int liveVersion() {
-        return registry.currentVersion();
+    public int liveVersion(User user) {
+        return app(user).version();
     }
 
     /** Reads a draft the way the server would, without running walk-throughs or comparing. */
-    public LoadResult load(List<DesignFile> draft) {
-        return withDraft(draft, Checker::check);
+    public LoadResult load(User user, List<DesignFile> draft) {
+        return withDraft(user, draft, Checker::check);
     }
 
     /** Throws unless {@code path} is a file the design may contain. */
@@ -165,12 +194,13 @@ public class DesignService {
 
     /** {@code by} is the admin who would publish it: the lock-out rule keeps them an admin. */
     public CheckView check(List<DesignFile> draft, User by) {
-        return withDraft(draft, dir -> evaluate(dir, by)).view();
+        return withDraft(by, draft, dir -> evaluate(dir, by)).view();
     }
 
-    private static final String PEOPLE_ADVICE = "People changes apply to every case straight away, old and new.";
+    private static final String PEOPLE_ADVICE = "The sample people are for trying the app and its saved walk-throughs; who can sign in is managed under Users.";
 
     private Evaluation evaluate(Path dir, User by) {
+        AppRegistry.Slot slot = app(by);
         LoadResult r = Checker.check(dir);
         List<ProblemView> problems = new ArrayList<>(r.problems().stream()
                 .map(p -> new ProblemView(p.severity().name(), p.file(), p.where(), p.message())).toList());
@@ -182,9 +212,7 @@ public class DesignService {
         }
         People.Parsed people = People.parse(peopleText, r.ok() ? r.app().groups().keySet() : null);
         problems.addAll(people.problems());
-        if (r.ok() && people.ok()) {
-            problems.addAll(People.safety(people.people(), r.app().app().admins(), by));
-        }
+
         boolean valid = r.ok() && problems.stream().noneMatch(p -> p.severity().equals("ERROR"));
         if (!valid) {
             return new Evaluation(r, new CheckView(false, false, problems, List.of(), List.of(), null, null));
@@ -196,9 +224,9 @@ public class DesignService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        AppDiff.Result diff = AppDiff.compare(registry.current(), r.app());
+        AppDiff.Result diff = AppDiff.compare(slot.current(), r.app());
         List<ChangeView> changes = new ArrayList<>(diff.changes().stream().map(c -> new ChangeView(c.kind().name(), c.sentence())).toList());
-        List<ChangeView> peopleChanges = People.diff(registry.users(), people.people(), registry.current().app().admins(), r.app().app().admins());
+        List<ChangeView> peopleChanges = People.diff(slot.sampleUsers(), people.people(), slot.current().app().admins(), r.app().app().admins());
         changes.addAll(peopleChanges);
         boolean testsPass = tests.stream().allMatch(TestView::passed);
         String overall = null, advice = null;
@@ -213,8 +241,8 @@ public class DesignService {
     }
 
     /** Writes the draft into a scratch copy of the app folder, runs {@code work} on it, then removes it. */
-    private <T> T withDraft(List<DesignFile> draft, java.util.function.Function<Path, T> work) {
-        List<DesignFile> files = complete(draft);
+    private <T> T withDraft(User user, List<DesignFile> draft, java.util.function.Function<Path, T> work) {
+        List<DesignFile> files = complete(user, draft);
         Path tmp = null;
         try {
             tmp = Files.createTempDirectory("wg-design-");
@@ -232,27 +260,28 @@ public class DesignService {
     // --------------------------------------------------------------- publish
 
     public synchronized PublishView publish(List<DesignFile> draft, boolean acceptFailingTests, String note, User by) {
-        List<DesignFile> files = complete(draft);
-        Evaluation ev = withDraft(files, dir -> evaluate(dir, by));
+        AppRegistry.Slot slot = app(by);
+        List<DesignFile> files = complete(by, draft);
+        Evaluation ev = withDraft(by, files, dir -> evaluate(dir, by));
         CheckView check = ev.view();
         if (!check.valid()) {
             throw new EngineException(EngineException.Kind.INVALID, "The design has problems. Fix them before publishing: "
                     + check.problems().stream().filter(p -> p.severity().equals("ERROR")).map(ProblemView::message).findFirst().orElse(""));
         }
-        if (!ev.loaded().app().app().key().equals(registry.current().app().key())) {
+        if (!ev.loaded().app().app().key().equals(slot.key())) {
             throw new EngineException(EngineException.Kind.INVALID, "The app's key can't change: running cases are filed under it");
         }
         if (!check.testsPass() && !acceptFailingTests) {
             throw new EngineException(EngineException.Kind.CONFLICT, "Some saved walk-throughs no longer pass. Fix them, or publish anyway");
         }
-        Path app = registry.appPath();
+        Path app = slot.path();
         if (new HashSet<>(files(app)).equals(new HashSet<>(files))) {
-            drafts.delete(by.id());
-            return new PublishView(registry.currentVersion(), false, check);
+            drafts.delete(draftKey(by));
+            return new PublishView(slot.version(), false, check);
         }
 
-        int before = registry.currentVersion();
-        Path backup = historyDir.resolve("v" + before + "-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC).format(Instant.now()));
+        int before = slot.version();
+        Path backup = historyDir.resolve(slot.key()).resolve("v" + before + "-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC).format(Instant.now()));
         try {
             Files.createDirectories(backup);
             write(backup, files(app));
@@ -263,15 +292,15 @@ public class DesignService {
         }
         try {
             replaceDesignFiles(app, files);
-            int version = registry.reload();
-            drafts.delete(by.id());
+            int version = registry.reload(slot.key());
+            drafts.delete(draftKey(by));
             log.info("{} published the design: version {} (was {}). Old files kept in {}", by.id(), version, before, backup);
             return new PublishView(version, true, check);
         } catch (RuntimeException | IOException e) {
             log.error("Publishing failed; putting the previous files back from {}", backup, e);
             try {
                 replaceDesignFiles(app, files(backup));
-                registry.reload();
+                registry.reload(slot.key());
             } catch (Exception restore) {
                 log.error("Could not restore the previous design from {}", backup, restore);
             }
@@ -289,13 +318,13 @@ public class DesignService {
     // ----------------------------------------------------------------- files
 
     /** Fills in the live people file for a draft made before people were part of the design. */
-    List<DesignFile> complete(List<DesignFile> draft) {
+    List<DesignFile> complete(User user, List<DesignFile> draft) {
         validate(draft);
         if (draft.stream().anyMatch(f -> People.FILE.equals(f.path()))) {
             return draft;
         }
         List<DesignFile> out = new ArrayList<>(draft);
-        files(registry.appPath()).stream().filter(f -> People.FILE.equals(f.path())).forEach(out::add);
+        files(app(user).path()).stream().filter(f -> People.FILE.equals(f.path())).forEach(out::add);
         return out;
     }
 
