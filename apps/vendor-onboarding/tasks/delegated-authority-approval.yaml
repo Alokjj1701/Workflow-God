@@ -1,0 +1,28 @@
+key: delegated_authority_approval
+number: 27
+title: Delegated authority approval
+description: Contracts of 50 lakh a year or more need finance approval.
+assigned_to: group:FinanceApprovers
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Contract
+  fields:
+  - liability_cap
+  - redlined_contract
+  read_only: true
+- section: Approval
+  fields:
+  - doa_approval_notes
+buttons:
+  submit:
+    label: Approve
+  return:
+    label: Send back
+    to: [contract_approval]
+    comment: required
+  reject:
+    label: Reject
+    reason: required

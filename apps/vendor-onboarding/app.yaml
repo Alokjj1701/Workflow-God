@@ -1,0 +1,8 @@
+key: vendor_onboarding_app
+name: Vendor onboarding
+description: A new supplier is requested, checked by every control function, contracted and set up for payment.
+  Line items, security and bank checks run as their own sub-workflows.
+start: vendor_onboarding
+case_title: '{vendor_name} onboarding'
+who_can_start: [Requesters]
+admins: [OnboardingAdmins]

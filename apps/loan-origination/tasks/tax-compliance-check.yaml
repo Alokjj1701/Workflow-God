@@ -1,0 +1,18 @@
+key: tax_compliance_check
+number: 14
+title: Tax compliance check
+description: Check GST and income tax filings.
+assigned_to: group:TaxDesk
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Tax
+  columns: 2
+  fields:
+  - tax_filings_current
+  - tax_dues
+buttons:
+  submit:
+    label: Checked

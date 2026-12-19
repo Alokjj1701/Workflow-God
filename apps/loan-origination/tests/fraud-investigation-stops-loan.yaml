@@ -1,0 +1,104 @@
+name: A high fraud score starts an investigation; stopping it there declines the loan and cancels the open valuations
+steps:
+- start:
+    as: relationshipmanagers
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: AABCS1234K
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: North
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 15000000
+      loan_tenure_months: 60
+      loan_secured: true
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral:
+      - collateral_type: Property
+        collateral_description: Factory, Surat
+        collateral_declared_value: 40000000
+      - collateral_type: Deposits
+        collateral_description: Fixed deposit
+        collateral_declared_value: 2000000
+      guarantors:
+      - guarantor_name: Ramesh Shah
+        guarantor_relationship: Promoter
+        guarantor_pan: ABCPS1234K
+        guarantor_net_worth: 80000000
+      application_documents:
+      - app_doc_type: Audited financials
+        app_doc_file:
+        - id: a1
+          name: fin.pdf
+      - app_doc_type: Bank statements
+        app_doc_file:
+        - id: a2
+          name: bank.pdf
+- submit:
+    task: application_screening
+    as: branchops.north
+    answers:
+      screening_complete: true
+- submit:
+    task: negative_list_check
+    as: complianceofficers
+    answers:
+      negative_list_hit: false
+- submit:
+    task: customer_consent
+    as: relationshipmanagers
+    answers:
+      consent_form:
+      - id: consent
+        name: consent.pdf
+      consent_date: '2027-01-05'
+- submit:
+    task: kyc_verification
+    as: kycops
+    answers:
+      kyc_status: Verified
+- submit:
+    task: fraud_screening
+    as: fraudcontrol
+    answers:
+      fraud_score: 85
+      fraud_indicators: [Circular trading]
+- expect:
+    children:
+      fraud_investigation: 1
+      collateral_valuation: 2
+- submit:
+    in: fraud_investigation
+    task: fraud_case_triage
+    as: fraudcontrol
+    answers:
+      fraud_triage_notes: Check sales invoices.
+- submit:
+    in: fraud_investigation
+    task: fraud_field_investigation
+    as: fraudinvestigators
+    answers:
+      fraud_field_findings: Invoices to related shell companies, no goods moved.
+- reject:
+    in: fraud_investigation
+    task: fraud_decision
+    as: fraudleads
+    reason: Circular trading confirmed
+- expect:
+    status: REJECTED
+    open: []
+- expect:
+    in: collateral_valuation#1
+    status: CANCELLED
+    open: []

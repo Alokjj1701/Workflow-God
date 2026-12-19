@@ -1,0 +1,26 @@
+key: deviation_approval
+number: 19
+title: Approve the pricing deviation
+description: The rate is below the grid and needs approval.
+assigned_to: group:DeviationApprovers
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Pricing
+  fields:
+  - interest_rate
+  - processing_fee
+  - pricing_notes
+  read_only: true
+- section: Approval
+  fields:
+  - deviation_justification
+buttons:
+  submit:
+    label: Approve deviation
+  return:
+    label: Send back
+    to: [pricing_proposal]
+    comment: required

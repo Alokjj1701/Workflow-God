@@ -1,0 +1,35 @@
+key: contract_approval
+number: 26
+title: Approve the contract
+description: Approve the negotiated contract.
+assigned_to: group:ProcurementLeads
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Contract
+  fields:
+  - contract_type
+  - liability_cap
+  - redlined_contract
+  - negotiation_log
+  read_only: true
+- section: Risk
+  fields:
+  - overall_risk_rating
+  - risk_summary
+  read_only: true
+- section: Approval
+  fields:
+  - contract_approval_notes
+buttons:
+  submit:
+    label: Approve contract
+  return:
+    label: Send back
+    to: [contract_drafting, contract_negotiation]
+    comment: required
+  reject:
+    label: Reject
+    reason: required

@@ -1,0 +1,16 @@
+key: guarantor_kyc
+number: 44
+title: Verify the guarantor
+description: Verify the guarantor's identity.
+assigned_to: group:KYCOps
+due_in: 2d
+form:
+- section: Guarantor
+  include: guarantor_item
+  read_only: true
+- section: KYC
+  fields:
+  - guarantor_kyc_status
+buttons:
+  submit:
+    label: KYC done

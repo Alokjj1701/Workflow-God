@@ -1,0 +1,21 @@
+key: tax_review
+number: 18
+title: Tax review
+description: Check withholding tax and tax residency.
+assigned_to: group:Tax_{region}
+fallback: group:FinanceRisk
+due_in: 3d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Tax
+  fields:
+  - withholding_tax
+  - field: tax_residency_certificate
+    visible_when: withholding_tax
+    required_when: withholding_tax
+  - tax_notes
+buttons:
+  submit:
+    label: Tax review done

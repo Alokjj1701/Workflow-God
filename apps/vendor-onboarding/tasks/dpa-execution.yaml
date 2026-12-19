@@ -1,0 +1,20 @@
+key: dpa_execution
+number: 25
+title: Sign the data processing agreement
+description: Put the data processing agreement in place.
+assigned_to: group:DataPrivacy
+due_in: 5d
+form:
+- section: Privacy review
+  fields:
+  - privacy_risk
+  - cross_border_mechanism
+  - privacy_notes
+  read_only: true
+- section: Agreement
+  fields:
+  - dpa_signed_copy
+  - dpa_effective_date
+buttons:
+  submit:
+    label: Agreement in place

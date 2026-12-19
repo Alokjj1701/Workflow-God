@@ -109,7 +109,7 @@ public final class Values {
      * Reads a table (editable grid): a list of rows, each a map from column field key to value.
      * Each cell is converted to its column's type. Rows with every cell empty are dropped.
      */
-    public static List<Map<String, Object>> coerceTable(FieldDef table, Map<String, FieldDef> columns, Object raw, List<CellProblem> problems) {
+    public static List<Map<String, Object>> coerceTable(FieldDef table, Map<String, FieldDef> columns, Object raw, Object currentRows, List<CellProblem> problems) {
         if (raw == null) {
             return null;
         }
@@ -138,6 +138,15 @@ public final class Values {
                 }
             }
             if (any) {
+                // Result columns are filled by child cases, never by the person: keep what the row had.
+                if (!table.resultColumns().isEmpty() && currentRows instanceof List<?> before && out.size() < before.size()
+                        && before.get(out.size()) instanceof Map<?, ?> old) {
+                    for (String rc : table.resultColumns()) {
+                        if (old.get(rc) != null) {
+                            row.put(rc, old.get(rc));
+                        }
+                    }
+                }
                 out.add(row);
             }
         }

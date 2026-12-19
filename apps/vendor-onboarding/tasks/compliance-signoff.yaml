@@ -1,0 +1,35 @@
+key: compliance_signoff
+number: 21
+title: Compliance sign-off
+description: Approve the vendor from a compliance point of view.
+assigned_to: group:Compliance
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Due diligence results
+  include: risk_inputs
+  read_only: true
+- section: Risk
+  fields:
+  - overall_risk_rating
+  - risk_summary
+  - risk_conditions
+  read_only: true
+- section: Decision
+  fields:
+  - compliance_decision
+  - field: compliance_conditions
+    visible_when: compliance_decision = "Approved with conditions"
+    required_when: compliance_decision = "Approved with conditions"
+buttons:
+  submit:
+    label: Sign off
+  return:
+    label: Send back
+    to: [risk_consolidation]
+    comment: required
+  reject:
+    label: Reject vendor
+    reason: required

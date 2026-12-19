@@ -1,0 +1,19 @@
+key: adverse_media_check
+number: 12
+title: Adverse media check
+description: Search the news for problems with the vendor or its owners.
+assigned_to: group:ComplianceScreening
+due_in: 2d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Result
+  fields:
+  - adverse_media_found
+  - field: adverse_media_summary
+    visible_when: adverse_media_found
+    required_when: adverse_media_found
+buttons:
+  submit:
+    label: Check done

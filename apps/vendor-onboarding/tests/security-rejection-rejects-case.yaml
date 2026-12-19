@@ -1,0 +1,164 @@
+name: A vendor with customer data gets a full security assessment; rejecting it there rejects the onboarding
+steps:
+- start:
+    as: requesters
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: CRM licences
+        item_category: Software
+        item_quantity: 100
+        item_unit_price: 5000
+      data_access: Customer data
+      system_access: true
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+      personal_data_types: [Names, Financial details]
+      offshore_processing: true
+- submit:
+    task: request_triage
+    as: procurement.india
+    answers:
+      duplicate_check: No match
+      sourcing_method: Competitive tender
+      country_risk: Medium
+- submit:
+    task: conflict_of_interest
+    as: requesters
+    answers:
+      coi_exists: false
+- submit:
+    task: budget_owner_approval
+    as: budgetowners
+    answers:
+      budget_code: CC-2041
+      budget_available: true
+- submit:
+    task: vendor_invitation
+    as: procurement.india
+    answers:
+      invitation_sent_on: '2027-01-10'
+      portal_reference: SUP-2
+- submit:
+    task: vendor_profile
+    as: vendorliaison
+    answers:
+      legal_entity_name: Cloudly Pvt Ltd
+      registration_number: U9
+      incorporation_date: '2015-01-01'
+      registered_address: Bengaluru
+      tax_id: 29AA
+      company_size: Under 50 staff
+      years_in_business: 8
+      ownership_table:
+      - owner_name: Founders
+        owner_country: India
+        owner_percent: 100
+- submit:
+    task: vendor_documents
+    as: vendorliaison
+    answers:
+      vendor_documents:
+      - doc_type: Certificate of incorporation
+        doc_file:
+        - id: f1
+          name: coi.pdf
+      - doc_type: Tax registration
+        doc_file:
+        - id: f2
+          name: gst.pdf
+- submit:
+    task: data_quality_check
+    as: vendormasterdata
+    answers:
+      dq_result: Clean
+- expect:
+    children:
+      security_assessment: 1
+      line_item_review: 1
+    open: [sanctions_screening, kyc_review, beneficial_ownership, adverse_media_check, insurance_verification, tax_review,
+      data_privacy_review]
+- submit:
+    in: security_assessment
+    task: security_questionnaire
+    as: vendorliaison
+    answers:
+      sec_policy_owner: CISO
+      sec_policies: Reviewed yearly.
+      sec_access_control: Role based.
+      sec_encryption: AES-256.
+      sec_incident_response: Within 24 hours.
+      sec_vulnerability_mgmt: Monthly scans.
+      sec_bcp: Two regions.
+- submit:
+    in: security_assessment
+    task: infosec_triage
+    as: infosec
+    answers:
+      security_risk: High
+      security_triage_notes: No MFA for admins.
+- expect:
+    in: security_assessment
+    open: [pentest_review, architecture_review, continuity_review]
+- submit:
+    in: security_assessment
+    task: pentest_review
+    as: infosec
+    answers:
+      pentest_date: '2026-10-01'
+      pentest_findings_open: 3
+      pentest_report:
+      - id: p1
+        name: pentest.pdf
+- submit:
+    in: security_assessment
+    task: architecture_review
+    as: enterprisearchitecture
+    answers:
+      architecture_pattern: API
+      architecture_notes: Uses our API gateway.
+- submit:
+    in: security_assessment
+    task: continuity_review
+    as: riskinsurance
+    answers:
+      continuity_rto_hours: 4
+      continuity_tested: true
+- expect:
+    in: security_assessment
+    open: [remediation_plan]
+- submit:
+    in: security_assessment
+    task: remediation_plan
+    as: vendorliaison
+    answers:
+      remediation_actions:
+      - remediation_action: Enable MFA
+        remediation_due: '2027-02-01'
+        remediation_owner: Vendor
+- reject:
+    in: security_assessment
+    task: infosec_signoff
+    as: infosecleads
+    reason: Too many open findings
+- expect:
+    in: security_assessment
+    status: REJECTED
+- expect:
+    status: REJECTED
+    open: []
+- expect:
+    in: line_item_review#1
+    status: CANCELLED

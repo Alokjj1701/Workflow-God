@@ -96,9 +96,22 @@ public final class Autopilot {
         ResolvedForm.Limits l = f.limits();
         return switch (f.type()) {
             case "number", "money" -> {
-                BigDecimal v = l != null && l.min() != null ? l.min().max(BigDecimal.ONE) : BigDecimal.valueOf(1000 + random.nextInt(9000));
-                if (l != null && l.max() != null && v.compareTo(l.max()) > 0) {
-                    v = l.max();
+                BigDecimal lo = l != null && l.min() != null ? l.min() : null;
+                BigDecimal hi = l != null && l.max() != null ? l.max() : null;
+                BigDecimal v;
+                if (lo != null && hi != null) {
+                    v = lo.add(BigDecimal.valueOf(random.nextInt(hi.subtract(lo).intValue() + 1)));
+                } else if ("money".equals(f.type())) {
+                    long[] sizes = {50_000, 800_000, 3_000_000, 7_000_000, 15_000_000, 60_000_000, 300_000_000};
+                    v = BigDecimal.valueOf(sizes[random.nextInt(sizes.length)]);
+                } else {
+                    v = BigDecimal.valueOf(1 + random.nextInt(50));
+                }
+                if (lo != null && v.compareTo(lo) < 0) {
+                    v = lo;
+                }
+                if (hi != null && v.compareTo(hi) > 0) {
+                    v = hi;
                 }
                 yield v;
             }

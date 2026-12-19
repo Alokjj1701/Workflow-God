@@ -1,0 +1,28 @@
+key: request_triage
+number: 2
+title: Triage the request
+description: Check for duplicates, pick how we will source it and rate the country risk.
+assigned_to: group:Procurement_{region}
+fallback: group:ProcurementLeads
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Triage
+  columns: 2
+  fields:
+  - duplicate_check
+  - sourcing_method
+  - country_risk
+  - triage_notes
+buttons:
+  submit:
+    label: Accept request
+  return:
+    label: Send back
+    to: [onboarding_request]
+    comment: required
+  reject:
+    label: Reject request
+    reason: required

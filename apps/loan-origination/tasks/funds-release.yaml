@@ -1,0 +1,20 @@
+key: funds_release
+number: 49
+title: Release the funds
+description: Release the money and record the payment reference.
+assigned_to: group:Treasury
+due_in: 1d
+form:
+- section: Request
+  fields:
+  - disbursement_amount
+  - beneficiary_account
+  read_only: true
+- section: Release
+  columns: 2
+  fields:
+  - utr_number
+  - funds_released_on
+buttons:
+  submit:
+    label: Funds released

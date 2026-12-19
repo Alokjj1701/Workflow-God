@@ -1,0 +1,24 @@
+key: disbursement_request
+number: 47
+title: Request the disbursement
+description: Say how much to release and where to.
+assigned_to: group:BranchOps_{branch_region}
+fallback: group:LoanOps
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Account
+  fields:
+  - loan_account_number
+  - sanctioned_amount
+  read_only: true
+- section: Request
+  columns: 2
+  fields:
+  - disbursement_amount
+  - beneficiary_account
+buttons:
+  submit:
+    label: Request sent

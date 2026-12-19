@@ -1,0 +1,29 @@
+key: collateral_approval
+number: 43
+title: Accept the collateral
+description: Accept the collateral and set the haircut.
+assigned_to: group:CollateralManagement
+due_in: 2d
+form:
+- section: Collateral item
+  include: collateral_item
+  read_only: true
+- section: Valuation
+  fields:
+  - collateral_value
+  - valuation_method
+  - title_clear
+  read_only: true
+- section: Decision
+  fields:
+  - field: collateral_status
+    required: true
+  - haircut_percent
+  - collateral_notes
+buttons:
+  submit:
+    label: Record decision
+  return:
+    label: Send back
+    to: [valuation_report]
+    comment: required

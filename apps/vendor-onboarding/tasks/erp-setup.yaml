@@ -1,0 +1,22 @@
+key: erp_setup
+number: 31
+title: Set up the vendor in the ERP
+description: Create the vendor site and ledger in the ERP.
+assigned_to: group:AP_{region}
+fallback: group:VendorMasterData
+due_in: 2d
+form:
+- section: Vendor record
+  fields:
+  - vendor_id
+  - payment_currency
+  - legal_entity_name
+  read_only: true
+- section: ERP
+  columns: 2
+  fields:
+  - erp_vendor_site
+  - ap_ledger
+buttons:
+  submit:
+    label: ERP set up

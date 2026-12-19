@@ -1,0 +1,19 @@
+key: security_creation
+number: 27
+title: Create the security
+description: Register the charge over the collateral.
+assigned_to: group:LegalVerification
+due_in: 5d
+form:
+- section: Collateral
+  fields:
+  - collateral
+  read_only: true
+- section: Charge
+  columns: 2
+  fields:
+  - charge_id
+  - charge_registered_on
+buttons:
+  submit:
+    label: Security created

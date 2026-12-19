@@ -1,0 +1,27 @@
+key: final_review
+number: 36
+title: Final review
+description: Check every step is done and close the onboarding.
+assigned_to: group:ProcurementLeads
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Setup
+  fields:
+  - vendor_id
+  - erp_vendor_site
+  - payment_terms
+  read_only: true
+- section: Close
+  fields:
+  - final_decision
+  - final_notes
+buttons:
+  submit:
+    label: Close onboarding
+  return:
+    label: Send back
+    to: [onboarding_kickoff, performance_kpis]
+    comment: required

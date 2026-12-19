@@ -1,0 +1,25 @@
+key: data_quality_check
+number: 8
+title: Check data quality
+description: Check the profile and documents agree before the reviews start.
+assigned_to: group:VendorMasterData
+due_in: 2d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Documents
+  fields:
+  - vendor_documents
+  read_only: true
+- section: Result
+  fields:
+  - dq_result
+  - dq_notes
+buttons:
+  submit:
+    label: Data is good
+  return:
+    label: Send back
+    to: [vendor_profile, vendor_documents]
+    comment: required

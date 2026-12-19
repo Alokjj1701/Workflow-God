@@ -83,7 +83,7 @@ public record AppDefinition(
                     keys.add(pf.placement().field());
                     FieldDef f = fields.get(pf.placement().field());
                     if (f != null) {
-                        keys.addAll(f.columns());
+                        keys.addAll(f.allColumns());
                     }
                 }
             }

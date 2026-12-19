@@ -1,0 +1,124 @@
+legal_entity_name:
+  label: Legal entity name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Acme Industrial Supplies Private Limited
+registration_number:
+  label: Company registration number
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: U74999MH2010PTC123456
+incorporation_date:
+  label: Date of incorporation
+  type: date
+  rules:
+    required: true
+registered_address:
+  label: Registered address
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+tax_id:
+  label: Tax ID
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: 27AABCA1234B1Z5
+company_size:
+  label: Company size
+  type: choice
+  options: [Under 50 staff, 50 to 250 staff, 250 to 1000 staff, Over 1000 staff]
+  rules:
+    required: true
+years_in_business:
+  label: Years in business
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 300
+parent_company:
+  label: Parent company
+  type: text
+  rules:
+    max_length: 200
+ownership_table:
+  label: Owners
+  type: table
+  columns: [owner_name, owner_country, owner_percent]
+  rules:
+    min_rows: 1
+    max_rows: 15
+    required: true
+owner_name:
+  label: Owner
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Acme Holdings Ltd
+owner_country:
+  label: Country
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: India
+owner_percent:
+  label: Share (%)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+key_clients:
+  label: Three key clients and what you do for them
+  type: long_text
+  rules:
+    max_length: 4000
+certifications:
+  label: Certifications held
+  type: multi_choice
+  options: [ISO 9001, ISO 27001, SOC 2, ISO 14001, PCI DSS, None]
+vendor_documents:
+  label: Vendor documents
+  type: table
+  help: Upload each document in its own row
+  columns: [doc_type, doc_file, doc_expiry]
+  rules:
+    required: true
+    min_rows: 2
+    max_rows: 12
+doc_type:
+  label: Document
+  type: choice
+  options: [Certificate of incorporation, Tax registration, Audited financials, Insurance certificate, ISO certificate,
+    Bank letter, Other]
+  rules:
+    required: true
+doc_file:
+  label: File
+  type: file
+  rules:
+    required: true
+    max_files: 1
+doc_expiry:
+  label: Expires on
+  type: date
+dq_result:
+  label: Data quality result
+  type: choice
+  options: [Clean, Corrected, Incomplete]
+  rules:
+    required: true
+dq_notes:
+  label: What was corrected or is missing
+  type: long_text
+  rules:
+    max_length: 4000

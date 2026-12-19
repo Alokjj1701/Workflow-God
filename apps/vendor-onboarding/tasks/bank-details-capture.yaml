@@ -1,0 +1,24 @@
+key: bank_details_capture
+number: 48
+title: Capture bank details
+description: Enter the bank details from the vendor's bank letter.
+assigned_to: group:VendorLiaison
+due_in: 3d
+form:
+- section: Vendor
+  fields:
+  - vendor_name
+  - vendor_contact_name
+  - vendor_contact_email
+  read_only: true
+- section: Bank account
+  columns: 2
+  fields:
+  - bank_name
+  - bank_account_name
+  - bank_account_number
+  - bank_code
+  - bank_letter
+buttons:
+  submit:
+    label: Details captured

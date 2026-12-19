@@ -1,0 +1,31 @@
+key: senior_underwriter_review
+number: 21
+title: Senior underwriter review
+description: Loans of 2 crore or more need a senior underwriter.
+assigned_to: group:SeniorUnderwriters
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Underwriter
+  fields:
+  - underwriter_decision
+  - underwriter_notes
+  read_only: true
+- section: Review
+  fields:
+  - senior_uw_notes
+buttons:
+  submit:
+    label: Recommend
+  return:
+    label: Send back
+    to: [underwriter_review]
+    comment: required
+  reject:
+    label: Decline loan
+    reason: required

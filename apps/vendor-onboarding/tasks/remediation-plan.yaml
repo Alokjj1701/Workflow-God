@@ -1,0 +1,18 @@
+key: remediation_plan
+number: 42
+title: Agree a remediation plan
+description: 'High security risk: agree the fixes and dates with the vendor.'
+assigned_to: group:VendorLiaison
+due_in: 1w
+form:
+- section: Triage
+  fields:
+  - security_risk
+  - security_triage_notes
+  read_only: true
+- section: Plan
+  fields:
+  - remediation_actions
+buttons:
+  submit:
+    label: Plan agreed

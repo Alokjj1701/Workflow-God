@@ -1,0 +1,107 @@
+avg_monthly_balance:
+  label: Average monthly balance (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+cheque_bounces:
+  label: Cheque bounces in 12 months
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 1000
+statement_observations:
+  label: Observations
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+ratios:
+  label: Key ratios
+  type: table
+  columns: [ratio_name, ratio_value, ratio_benchmark]
+  rules:
+    required: true
+    min_rows: 3
+    max_rows: 15
+ratio_name:
+  label: Ratio
+  type: choice
+  options: [Current ratio, Debt to equity, Interest cover, DSCR, Net profit margin, Inventory days, Debtor days]
+  rules:
+    required: true
+ratio_value:
+  label: Value
+  type: number
+  rules:
+    required: true
+ratio_benchmark:
+  label: Benchmark
+  type: number
+spreading_notes:
+  label: Spreading notes
+  type: long_text
+  rules:
+    max_length: 4000
+industry_outlook:
+  label: Industry outlook
+  type: choice
+  options: [Positive, Stable, Negative]
+  rules:
+    required: true
+industry_notes:
+  label: Industry risk notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+visit_date:
+  label: Visit date
+  type: date
+  rules:
+    required: true
+visit_observations:
+  label: What we saw at the premises
+  type: long_text
+  rules:
+    required: true
+    min_length: 30
+    max_length: 4000
+visit_photos:
+  label: Photos
+  type: file
+  rules:
+    max_files: 10
+visit_satisfactory:
+  label: Was the visit satisfactory?
+  type: yes_no
+legal_opinion:
+  label: Legal opinion
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+legal_clear:
+  label: Are there no legal objections?
+  type: yes_no
+tax_filings_current:
+  label: Are tax filings up to date?
+  type: yes_no
+tax_dues:
+  label: Outstanding tax dues (INR)
+  type: money
+  rules:
+    min: 0
+esg_category:
+  label: Environmental and social category
+  type: choice
+  options: ['A: high', 'B: medium', 'C: low']
+  rules:
+    required: true
+esg_mitigation:
+  label: Mitigation required
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000

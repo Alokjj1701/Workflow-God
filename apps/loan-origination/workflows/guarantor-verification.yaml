@@ -1,0 +1,7 @@
+key: guarantor_verification
+title: Guarantor verification
+steps:
+- task: guarantor_kyc
+- task: guarantor_credit_check
+- task: guarantor_consent
+  after: [guarantor_kyc, guarantor_credit_check]

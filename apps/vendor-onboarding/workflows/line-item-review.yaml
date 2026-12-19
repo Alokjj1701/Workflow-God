@@ -1,0 +1,11 @@
+key: line_item_review
+title: Line item review
+steps:
+- task: item_category_review
+- task: item_pricing_review
+  after: item_category_review
+- task: item_technical_evaluation
+  after: item_category_review
+  when: item_category = "Hardware" or item_category = "Software"
+- task: item_approval
+  after: [item_pricing_review, item_technical_evaluation]

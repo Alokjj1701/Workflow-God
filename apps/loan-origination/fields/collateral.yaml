@@ -1,0 +1,85 @@
+valuer_assigned:
+  label: Valuer firm assigned
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Knight Frank
+valuation_due:
+  label: Report due
+  type: date
+  rules:
+    required: true
+inspection_date:
+  label: Inspection date
+  type: date
+  rules:
+    required: true
+inspection_observations:
+  label: Inspection observations
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+inspection_photos:
+  label: Photos
+  type: file
+  rules:
+    max_files: 10
+valuation_method:
+  label: Valuation method
+  type: choice
+  options: [Market comparison, Cost, Income, Book value]
+  rules:
+    required: true
+valuation_report:
+  label: Valuation report
+  type: file
+  rules:
+    required: true
+    max_files: 1
+title_clear:
+  label: Is the title clear?
+  type: yes_no
+encumbrances:
+  label: Encumbrances found
+  type: long_text
+  rules:
+    max_length: 4000
+title_search_report:
+  label: Title search report
+  type: file
+  rules:
+    required: true
+    max_files: 1
+haircut_percent:
+  label: Haircut (%)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+collateral_notes:
+  label: Collateral desk notes
+  type: long_text
+  rules:
+    max_length: 4000
+guarantor_kyc_status:
+  label: Guarantor KYC
+  type: choice
+  options: [Verified, Not verified]
+  rules:
+    required: true
+guarantor_score:
+  label: Guarantor bureau score
+  type: number
+  rules:
+    required: true
+    min: 300
+    max: 900
+guarantor_consent_form:
+  label: Signed guarantee consent
+  type: file
+  rules:
+    required: true
+    max_files: 1

@@ -1,0 +1,95 @@
+key: loan_origination
+title: Business loan origination
+steps:
+- task: loan_application
+- task: application_screening
+  after: loan_application
+- task: negative_list_check
+  after: application_screening
+- task: customer_consent
+  after: application_screening
+- task: kyc_verification
+  after: [negative_list_check, customer_consent]
+- task: aml_screening
+  after: [negative_list_check, customer_consent]
+- task: credit_bureau_check
+  after: [negative_list_check, customer_consent]
+- task: fraud_screening
+  after: [negative_list_check, customer_consent]
+- subflow: fraud_investigation
+  on_child_reject: reject_case
+  after: fraud_screening
+  when: fraud_score >= 70
+- task: bank_statement_analysis
+  after: kyc_verification
+- task: financial_spreading
+  after: kyc_verification
+- task: industry_risk_assessment
+  after: kyc_verification
+- task: business_site_visit
+  after: kyc_verification
+- subflow: collateral_valuation
+  for_each: collateral
+  after: kyc_verification
+  when: loan_secured
+- subflow: guarantor_verification
+  for_each: guarantors
+  on_child_reject: reject_case
+  after: kyc_verification
+- task: legal_due_diligence
+  after: kyc_verification
+- task: tax_compliance_check
+  after: kyc_verification
+- task: environmental_social_review
+  after: kyc_verification
+  when: loan_amount >= 50000000 or borrower_industry = "Mining" or borrower_industry = "Construction"
+- task: credit_memo
+  after: [kyc_verification, aml_screening, credit_bureau_check, fraud_screening, fraud_investigation, bank_statement_analysis,
+    financial_spreading, industry_risk_assessment, business_site_visit, collateral_valuation, guarantor_verification,
+    legal_due_diligence, tax_compliance_check, environmental_social_review]
+- task: risk_rating
+  after: credit_memo
+- task: pricing_proposal
+  after: risk_rating
+- task: deviation_approval
+  after: pricing_proposal
+  when: rate_deviation
+- task: underwriter_review
+  after: [pricing_proposal, deviation_approval]
+- task: senior_underwriter_review
+  after: underwriter_review
+  when: loan_amount >= 20000000
+- task: credit_committee
+  after: senior_underwriter_review
+  when: loan_amount >= 50000000
+- task: board_credit_approval
+  after: credit_committee
+  when: loan_amount >= 250000000
+- task: sanction_letter
+  after: [senior_underwriter_review, credit_committee, board_credit_approval]
+- task: customer_acceptance
+  after: sanction_letter
+- task: loan_documentation
+  after: customer_acceptance
+- task: security_creation
+  after: customer_acceptance
+  when: loan_secured
+- task: insurance_assignment
+  after: customer_acceptance
+  when: loan_secured
+- task: compliance_final_check
+  after: [loan_documentation, security_creation, insurance_assignment]
+- task: loan_account_setup
+  after: compliance_final_check
+- subflow: disbursement
+  after: loan_account_setup
+- task: post_disbursement_review
+  after: disbursement
+- task: covenant_setup
+  after: disbursement
+- task: welcome_call
+  after: disbursement
+- task: file_audit
+  after: [post_disbursement_review, covenant_setup]
+- task: portfolio_handover
+  after: [file_audit, welcome_call]

@@ -1,0 +1,40 @@
+request_summary:
+  label: Request summary
+  fields:
+  - vendor_name
+  - region
+  - spend_category
+  - estimated_annual_spend
+  - data_access
+  - system_access
+  - line_items
+vendor_summary:
+  label: Vendor summary
+  fields:
+  - legal_entity_name
+  - registration_number
+  - tax_id
+  - company_size
+  - certifications
+item_summary:
+  label: Line item
+  fields:
+  - vendor_name
+  - item_description
+  - item_category
+  - item_quantity
+  - item_unit_price
+  - item_justification
+risk_inputs:
+  label: Due diligence results
+  fields:
+  - sanctions_result
+  - kyc_risk_rating
+  - adverse_media_found
+  - abc_risk
+  - financial_rating
+  - insurance_types
+  - esg_score
+  - privacy_risk
+  - security_risk
+  - withholding_tax

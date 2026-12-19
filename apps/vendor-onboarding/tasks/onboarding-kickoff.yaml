@@ -1,0 +1,24 @@
+key: onboarding_kickoff
+number: 35
+title: Hold the kick-off
+description: Meet the vendor and confirm everything is ready.
+assigned_to: starter
+due_in: 1w
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Setup
+  fields:
+  - vendor_id
+  - payment_terms
+  - kpi_table
+  read_only: true
+- section: Kick-off
+  fields:
+  - kickoff_date
+  - kickoff_attendees
+  - requester_satisfied
+buttons:
+  submit:
+    label: Kick-off done

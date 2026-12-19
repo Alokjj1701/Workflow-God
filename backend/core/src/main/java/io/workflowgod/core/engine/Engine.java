@@ -196,7 +196,7 @@ public final class Engine {
         @SuppressWarnings("unchecked")
         Map<String, Object> row = (Map<String, Object>) copy.get(item);
         boolean changed = false;
-        for (String col : table.columns()) {
+        for (String col : table.allColumns()) {
             if (child.answers.containsKey(col) && !Values.same(row.get(col), child.answers.get(col))) {
                 row.put(col, child.answers.get(col));
                 changed = true;

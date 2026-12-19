@@ -1,0 +1,19 @@
+key: security_assessment
+title: Security assessment
+steps:
+- task: security_questionnaire
+- task: infosec_triage
+  after: security_questionnaire
+- task: pentest_review
+  after: infosec_triage
+  when: data_access = "Customer data"
+- task: architecture_review
+  after: infosec_triage
+  when: system_access
+- task: continuity_review
+  after: infosec_triage
+- task: remediation_plan
+  after: [pentest_review, architecture_review, continuity_review]
+  when: security_risk = "High"
+- task: infosec_signoff
+  after: remediation_plan

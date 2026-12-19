@@ -1,0 +1,17 @@
+key: environmental_social_review
+number: 15
+title: Environmental and social review
+description: Needed for large loans and high-impact industries.
+assigned_to: group:ESGRisk
+due_in: 5d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Review
+  fields:
+  - esg_category
+  - esg_mitigation
+buttons:
+  submit:
+    label: Review done

@@ -1,0 +1,27 @@
+key: infosec_triage
+number: 38
+title: Security triage
+description: Rate the security risk from the questionnaire.
+assigned_to: group:InfoSec
+due_in: 3d
+form:
+- section: Answers
+  fields:
+  - sec_policies
+  - sec_access_control
+  - sec_encryption
+  - sec_incident_response
+  - sec_subprocessors
+  - sec_evidence
+  read_only: true
+- section: Triage
+  fields:
+  - security_risk
+  - security_triage_notes
+buttons:
+  submit:
+    label: Triage done
+  return:
+    label: Send back
+    to: [security_questionnaire]
+    comment: required

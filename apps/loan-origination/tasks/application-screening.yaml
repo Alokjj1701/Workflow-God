@@ -1,0 +1,27 @@
+key: application_screening
+number: 2
+title: Screen the application
+description: Check the application is complete.
+assigned_to: group:BranchOps_{branch_region}
+fallback: group:CreditAdmin
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Documents
+  fields:
+  - application_documents
+  read_only: true
+- section: Screening
+  fields:
+  - screening_complete
+  - field: screening_gaps
+    required_when: not screening_complete
+buttons:
+  submit:
+    label: Complete
+  return:
+    label: Send back
+    to: [loan_application]
+    comment: required

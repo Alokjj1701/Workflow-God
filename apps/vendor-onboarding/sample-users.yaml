@@ -1,0 +1,164 @@
+# People for trying the app locally and for the saved test cases in tests/.
+# On a server, people come from the user directory (Admin > Users), not this file.
+requesters:
+  name: Asha Rao
+  groups: [Requesters]
+budgetowners:
+  name: Ravi Iyer
+  groups: [BudgetOwners]
+procurement.india:
+  name: Meera Shah
+  groups: [Procurement_India]
+procurement.emea:
+  name: Arjun Menon
+  groups: [Procurement_EMEA]
+procurement.americas:
+  name: Kavya Kapoor
+  groups: [Procurement_Americas]
+procurement.apac:
+  name: Rohan Das
+  groups: [Procurement_APAC]
+procurementleads:
+  name: Neha Nair
+  groups: [ProcurementLeads]
+procurementanalysts:
+  name: Vikram Singh
+  groups: [ProcurementAnalysts]
+vendorliaison:
+  name: Ananya Gupta
+  groups: [VendorLiaison]
+vendormasterdata:
+  name: Karan Khan
+  groups: [VendorMasterData]
+compliancescreening:
+  name: Isha Pillai
+  groups: [ComplianceScreening]
+kyc.india:
+  name: Dev Verma
+  groups: [KYC_India]
+kyc.emea:
+  name: Pooja Joshi
+  groups: [KYC_EMEA]
+kyc.americas:
+  name: Sameer Bose
+  groups: [KYC_Americas]
+kyc.apac:
+  name: Tara Reddy
+  groups: [KYC_APAC]
+compliance:
+  name: Nikhil Malhotra
+  groups: [Compliance]
+financerisk:
+  name: Zara Rao
+  groups: [FinanceRisk]
+riskinsurance:
+  name: Aditya Iyer
+  groups: [RiskInsurance]
+sustainability:
+  name: Riya Shah
+  groups: [Sustainability]
+infosec:
+  name: Manish Menon
+  groups: [InfoSec]
+infosecleads:
+  name: Leela Kapoor
+  groups: [InfoSecLeads]
+enterprisearchitecture:
+  name: Omar Das
+  groups: [EnterpriseArchitecture]
+dataprivacy:
+  name: Sana Nair
+  groups: [DataPrivacy]
+thirdpartyrisk:
+  name: Farhan Singh
+  groups: [ThirdPartyRisk]
+tax.india:
+  name: Diya Gupta
+  groups: [Tax_India]
+tax.emea:
+  name: Yusuf Khan
+  groups: [Tax_EMEA]
+tax.americas:
+  name: Nisha Pillai
+  groups: [Tax_Americas]
+tax.apac:
+  name: Varun Verma
+  groups: [Tax_APAC]
+legal.india:
+  name: Aisha Joshi
+  groups: [Legal_India]
+legal.emea:
+  name: Kabir Bose
+  groups: [Legal_EMEA]
+legal.americas:
+  name: Mira Reddy
+  groups: [Legal_Americas]
+legal.apac:
+  name: Raj Malhotra
+  groups: [Legal_APAC]
+legalops:
+  name: Simran Rao
+  groups: [LegalOps]
+financeapprovers:
+  name: Tanvi Iyer
+  groups: [FinanceApprovers]
+cfooffice:
+  name: Hari Shah
+  groups: [CFOOffice]
+ap.india:
+  name: Gauri Menon
+  groups: [AP_India]
+ap.emea:
+  name: Imran Kapoor
+  groups: [AP_EMEA]
+ap.americas:
+  name: Jaya Das
+  groups: [AP_Americas]
+ap.apac:
+  name: Kunal Nair
+  groups: [AP_APAC]
+itaccess:
+  name: Lata Singh
+  groups: [ITAccess]
+vendormanagement:
+  name: Mohan Gupta
+  groups: [VendorManagement]
+technicalevaluators:
+  name: Naina Khan
+  groups: [TechnicalEvaluators]
+categoryleads:
+  name: Pranav Pillai
+  groups: [CategoryLeads]
+category.hardware:
+  name: Rekha Verma
+  groups: [Category_Hardware]
+category.software:
+  name: Sunil Joshi
+  groups: [Category_Software]
+category.services:
+  name: Uma Bose
+  groups: [Category_Services]
+category.facilities:
+  name: Vivek Reddy
+  groups: [Category_Facilities]
+category.marketing:
+  name: Wasim Malhotra
+  groups: [Category_Marketing]
+category.logistics:
+  name: Yamini Rao
+  groups: [Category_Logistics]
+treasuryoperations:
+  name: Zubin Iyer
+  groups: [TreasuryOperations]
+treasuryapprovers:
+  name: Amit Shah
+  groups: [TreasuryApprovers]
+onboardingadmins:
+  name: Bhavna Menon
+  groups: [OnboardingAdmins]
+requester2:
+  name: Bhavna Joshi
+  groups: [Requesters]
+admin:
+  name: Chetan Malhotra
+  groups: [OnboardingAdmins]

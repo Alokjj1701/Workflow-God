@@ -1,0 +1,19 @@
+key: disbursement_confirmation
+number: 50
+title: Confirm with the customer
+description: Confirm the customer received the money.
+assigned_to: starter
+due_in: 3d
+form:
+- section: Release
+  fields:
+  - disbursement_amount
+  - utr_number
+  - funds_released_on
+  read_only: true
+- section: Confirmation
+  fields:
+  - customer_confirmed_receipt
+buttons:
+  submit:
+    label: Confirmed

@@ -1,0 +1,19 @@
+key: item_category_review
+number: 44
+title: Category review of a line item
+description: The category team checks the item fits the category plan.
+assigned_to: group:Category_{item_category}
+fallback: group:CategoryLeads
+due_in: 3d
+form:
+- section: Line item
+  include: item_summary
+  read_only: true
+- section: Review
+  fields:
+  - category_fit
+  - category_preferred_supplier
+  - category_notes
+buttons:
+  submit:
+    label: Review done

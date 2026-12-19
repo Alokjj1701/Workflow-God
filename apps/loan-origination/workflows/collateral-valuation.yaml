@@ -1,0 +1,14 @@
+key: collateral_valuation
+title: Collateral valuation
+steps:
+- task: valuation_assignment
+- task: collateral_inspection
+  after: valuation_assignment
+  when: collateral_type = "Property" or collateral_type = "Machinery"
+- task: valuation_report
+  after: collateral_inspection
+- task: title_search
+  after: valuation_assignment
+  when: collateral_type = "Property"
+- task: collateral_approval
+  after: [valuation_report, title_search]

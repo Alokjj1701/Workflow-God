@@ -1,0 +1,51 @@
+key: credit_memo
+number: 16
+title: Write the credit memo
+description: Bring everything together into the credit memo the approvers read.
+assigned_to: group:CreditAnalysts_{branch_region}
+fallback: group:Underwriters
+due_in: 5d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Checks so far
+  columns: 2
+  fields:
+  - kyc_status
+  - aml_result
+  - bureau_score
+  - fraud_score
+  - industry_outlook
+  - visit_satisfactory
+  - legal_clear
+  - tax_filings_current
+  read_only: true
+- section: Collateral
+  fields:
+  - collateral
+  - guarantors
+  read_only: true
+- section: Summary
+  description: Write for a reader who has ten minutes. Lead with the recommendation.
+  fields:
+  - memo_executive_summary
+- section: Business and financials
+  fields:
+  - memo_business_model
+  - memo_financial_analysis
+  - memo_repayment_capacity
+- section: Security
+  fields:
+  - memo_security_analysis
+- section: Risks
+  fields:
+  - memo_risks_mitigants
+- section: Recommendation
+  fields:
+  - memo_recommendation
+  - field: memo_conditions
+    required_when: memo_recommendation = "Approve with conditions"
+buttons:
+  submit:
+    label: Memo ready

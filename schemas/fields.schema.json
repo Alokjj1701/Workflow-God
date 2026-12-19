@@ -100,6 +100,14 @@
       },
       "example": {
         "description": "A sample answer: shown greyed out in the empty box, and used when the simulator fills forms (needed for text fields with a pattern)"
+      },
+      "result_columns": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": "For a table used by a sub-workflow's for_each: columns shown read only in the grid and filled in from each row's child case when it finishes"
       }
     }
   }

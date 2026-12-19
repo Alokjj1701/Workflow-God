@@ -34,6 +34,7 @@ public final class Wg {
               wg check <app-folder>                    validate, then test (use this before proposing a change)
               wg diff <old-app-folder> <new-app-folder> describe the change in plain words, and what it means for running cases
               wg preview <app-folder> <task> --as <person>   show a task's form as that person sees it
+              wg simulate <app-folder> [--cases 50]    run cases start to finish with made-up answers, to prove every path can finish
 
             Add --json to any command for machine-readable output.
             Exit code is 0 when everything passes, 1 when something needs fixing, 2 for a usage mistake.
@@ -55,9 +56,12 @@ public final class Wg {
         List<String> rest = new ArrayList<>();
         boolean json = false;
         String as = null;
+        int count = 50;
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--json")) {
                 json = true;
+            } else if (args[i].equals("--cases") && i + 1 < args.length) {
+                count = Integer.parseInt(args[++i]);
             } else if (args[i].equals("--as") && i + 1 < args.length) {
                 as = args[++i];
             } else {
@@ -79,6 +83,7 @@ public final class Wg {
                 }
                 case "diff" -> wg.diff(path(rest, 1), path(rest, 2));
                 case "preview" -> wg.preview(path(rest, 1), arg(rest, 2), as);
+                case "simulate" -> wg.simulate(path(rest, 1), count);
                 default -> {
                     out.println("Unknown command '" + rest.get(0) + "'.");
                     out.print(HELP);
@@ -211,6 +216,45 @@ public final class Wg {
                 out.println("    - " + f.label() + " (" + f.type().replace('_', ' ') + ")"
                         + (f.required() ? ", required" : "") + (f.editable() ? "" : ", read only"));
             }
+        }
+        return 0;
+    }
+
+    private int simulate(Path dir, int count) throws Exception {
+        LoadResult r = Checker.check(dir);
+        if (!r.ok()) {
+            return validate(dir, true);
+        }
+        Map<String, User> users = UserFile.load(dir.resolve("sample-users.yaml"));
+        User starter = users.values().stream()
+                .filter(u -> r.app().app().whoCanStart().isEmpty() || u.inAny(r.app().app().whoCanStart())).findFirst()
+                .orElseThrow(() -> new UsageException("Nobody in sample-users.yaml can start a case"));
+        io.workflowgod.core.replay.MemoryCases cases = new io.workflowgod.core.replay.MemoryCases(
+                new io.workflowgod.core.engine.Engine(r.app(), java.time.Clock.systemUTC()));
+        long t0 = System.nanoTime();
+        for (int i = 0; i < count; i++) {
+            cases.start(starter);
+        }
+        io.workflowgod.core.replay.Autopilot pilot = new io.workflowgod.core.replay.Autopilot(cases, users, Map.of(), 1);
+        String stuck = pilot.run(count * 500);
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        long finished = cases.all().stream().filter(c -> c.parentId == null && c.finished()).count();
+        long children = cases.all().stream().filter(c -> c.parentId != null).count();
+        Set<String> touched = new java.util.HashSet<>(pilot.worked());
+        if (json) {
+            out.println(Yaml.JSON.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of("ok", stuck == null, "cases", count, "finished", finished,
+                    "childCases", children, "submissions", pilot.worked().size(), "tasksUsed", touched.size(), "tasks", r.app().tasks().size(), "problem", stuck == null ? "" : stuck)));
+            return stuck == null ? 0 : 1;
+        }
+        out.println("Ran " + count + " cases (" + children + " child cases, " + pilot.worked().size() + " tasks submitted) in " + ms + " ms.");
+        out.println(finished + " of " + count + " finished. " + touched.size() + " of " + r.app().tasks().size() + " tasks were used.");
+        if (stuck != null) {
+            out.println("Stuck: " + stuck);
+            return 1;
+        }
+        List<String> unused = r.app().tasks().keySet().stream().filter(k -> !touched.contains(k)).toList();
+        if (!unused.isEmpty()) {
+            out.println("Never reached with made-up answers (their conditions need specific answers): " + String.join(", ", unused));
         }
         return 0;
     }

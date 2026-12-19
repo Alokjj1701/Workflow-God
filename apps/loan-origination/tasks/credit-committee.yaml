@@ -1,0 +1,27 @@
+key: credit_committee
+number: 22
+title: Credit committee
+description: Loans of 5 crore or more go to committee. Record each vote.
+assigned_to: group:CreditCommittee
+due_in: 1w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Votes
+  fields:
+  - committee_votes
+  - committee_minutes
+buttons:
+  submit:
+    label: Approved by committee
+  return:
+    label: Send back
+    to: [credit_memo]
+    comment: required
+  reject:
+    label: Declined by committee
+    reason: required

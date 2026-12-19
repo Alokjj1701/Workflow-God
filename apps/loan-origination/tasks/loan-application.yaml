@@ -1,0 +1,48 @@
+key: loan_application
+number: 1
+title: Enter the loan application
+description: Enter the customer's application in full, with documents.
+assigned_to: group:RelationshipManagers
+due_in: 3d
+form:
+- section: Borrower
+  columns: 2
+  fields:
+  - borrower_name
+  - borrower_constitution
+  - borrower_pan
+  - borrower_industry
+  - years_in_operation
+  - branch_region
+- section: Business
+  fields:
+  - business_address
+  - promoter_background
+- section: Loan asked for
+  columns: 2
+  fields:
+  - loan_product
+  - loan_amount
+  - loan_tenure_months
+  - loan_secured
+  - loan_purpose
+  - repayment_source
+- section: Financial summary
+  fields:
+  - financials
+- section: Collateral
+  description: Each item will be valued separately.
+  fields:
+  - field: collateral
+    required_when: loan_secured
+    visible_when: loan_secured
+- section: Guarantors
+  fields:
+  - guarantors
+- section: Documents
+  description: At least audited financials and twelve months of bank statements.
+  fields:
+  - application_documents
+buttons:
+  submit:
+    label: Submit application

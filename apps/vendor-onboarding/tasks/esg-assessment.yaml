@@ -1,0 +1,19 @@
+key: esg_assessment
+number: 16
+title: ESG assessment
+description: Environmental, social and governance check for larger vendors.
+assigned_to: group:Sustainability
+due_in: 5d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Assessment
+  fields:
+  - esg_score
+  - esg_policies
+  - modern_slavery_statement
+  - esg_notes
+buttons:
+  submit:
+    label: Assessment done

@@ -1,0 +1,61 @@
+bank_name:
+  label: Bank name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: State Bank of India
+bank_account_name:
+  label: Account holder name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Acme Industrial Supplies Pvt Ltd
+bank_account_number:
+  label: Account number
+  type: text
+  rules:
+    required: true
+    pattern: '[0-9]{9,18}'
+  example: '123456789012'
+bank_code:
+  label: IFSC or SWIFT code
+  type: text
+  rules:
+    required: true
+    pattern: '[A-Z0-9]{8,11}'
+  example: SBIN0001234
+bank_letter:
+  label: Bank letter or cancelled cheque
+  type: file
+  rules:
+    required: true
+    max_files: 1
+callback_number:
+  label: Number called (from an independent source)
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: +91 22 5555 0101
+callback_person:
+  label: Person who confirmed the details
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Branch manager
+callback_confirmed:
+  label: Were the details confirmed on the call?
+  type: yes_no
+callback_notes:
+  label: Call notes
+  type: long_text
+  rules:
+    max_length: 4000
+bank_approval_notes:
+  label: Approval notes
+  type: long_text
+  rules:
+    max_length: 4000

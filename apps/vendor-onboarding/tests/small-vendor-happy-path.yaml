@@ -1,0 +1,350 @@
+name: A small hardware vendor with no data access goes through every needed check and is onboarded
+steps:
+- start:
+    as: requesters
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+- expect:
+    open: [request_triage]
+    assigned:
+      request_triage: Procurement_India
+- claim:
+    task: request_triage
+    as: procurement.india
+- submit:
+    task: request_triage
+    as: procurement.india
+    answers:
+      duplicate_check: No match
+      sourcing_method: Direct award
+      country_risk: Low
+- expect:
+    open: [budget_owner_approval, conflict_of_interest]
+    assigned:
+      conflict_of_interest: requesters
+- submit:
+    task: conflict_of_interest
+    as: requesters
+    answers:
+      coi_exists: false
+- submit:
+    task: budget_owner_approval
+    as: budgetowners
+    answers:
+      budget_code: CC-2041
+      budget_available: true
+- submit:
+    task: vendor_invitation
+    as: procurement.india
+    answers:
+      invitation_sent_on: '2027-01-10'
+      portal_reference: SUP-1
+- submit:
+    task: vendor_profile
+    as: vendorliaison
+    answers:
+      legal_entity_name: Acme Pvt Ltd
+      registration_number: U123
+      incorporation_date: '2010-04-01'
+      registered_address: 12 Marine Drive, Mumbai
+      tax_id: 27AAB
+      company_size: 50 to 250 staff
+      years_in_business: 15
+      ownership_table:
+      - owner_name: Acme Holdings
+        owner_country: India
+        owner_percent: 100
+      certifications: [ISO 9001]
+- submit:
+    task: vendor_documents
+    as: vendorliaison
+    answers:
+      vendor_documents:
+      - doc_type: Certificate of incorporation
+        doc_file:
+        - id: f1
+          name: coi.pdf
+      - doc_type: Tax registration
+        doc_file:
+        - id: f2
+          name: gst.pdf
+- submit:
+    task: data_quality_check
+    as: vendormasterdata
+    answers:
+      dq_result: Clean
+- expect:
+    open: [sanctions_screening, kyc_review, beneficial_ownership, adverse_media_check, insurance_verification, tax_review]
+    skipped: [anti_bribery_review, financial_health_review, esg_assessment, security_assessment, data_privacy_review]
+    children:
+      line_item_review: 2
+      bank_verification: 1
+- expect:
+    in: line_item_review#1
+    open: [item_category_review]
+    assigned:
+      item_category_review: Category_Hardware
+- expect:
+    in: line_item_review#2
+    assigned:
+      item_category_review: Category_Services
+- submit:
+    in: line_item_review#1
+    task: item_category_review
+    as: category.hardware
+    answers:
+      category_fit: 'Yes'
+      category_preferred_supplier: false
+- expect:
+    in: line_item_review#1
+    open: [item_pricing_review, item_technical_evaluation]
+- submit:
+    in: line_item_review#1
+    task: item_pricing_review
+    as: procurementanalysts
+    answers:
+      benchmark_price: 80000
+      item_agreed_price: 82000
+- submit:
+    in: line_item_review#1
+    task: item_technical_evaluation
+    as: technicalevaluators
+    answers:
+      technical_fit: Meets requirements
+- submit:
+    in: line_item_review#1
+    task: item_approval
+    as: categoryleads
+    answers:
+      item_decision: Approved with changes
+- expect:
+    in: line_item_review#1
+    status: COMPLETED
+- submit:
+    in: line_item_review#2
+    task: item_category_review
+    as: category.services
+    answers:
+      category_fit: 'Yes'
+      category_preferred_supplier: true
+- expect:
+    in: line_item_review#2
+    open: [item_pricing_review]
+    skipped: [item_technical_evaluation]
+- submit:
+    in: line_item_review#2
+    task: item_pricing_review
+    as: procurementanalysts
+    answers:
+      benchmark_price: 120000
+- submit:
+    in: line_item_review#2
+    task: item_approval
+    as: categoryleads
+    answers:
+      item_decision: Approved
+- expect:
+    done: [line_item_review]
+    answers:
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+        item_decision: Approved with changes
+        item_agreed_price: 82000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+        item_decision: Approved
+- submit:
+    in: bank_verification
+    task: bank_details_capture
+    as: vendorliaison
+    answers:
+      bank_name: SBI
+      bank_account_name: Acme
+      bank_account_number: '123456789012'
+      bank_code: SBIN0001234
+      bank_letter:
+      - id: f3
+        name: cheque.pdf
+- submit:
+    in: bank_verification
+    task: bank_callback_verification
+    as: treasuryoperations
+    answers:
+      callback_number: +91 22 5555 0101
+      callback_person: Rahul
+      callback_confirmed: true
+- submit:
+    in: bank_verification
+    task: bank_details_approval
+    as: treasuryapprovers
+    answers: {}
+- expect:
+    done: [bank_verification]
+- submit:
+    task: sanctions_screening
+    as: compliancescreening
+    answers:
+      sanctions_result: No hits
+      screening_reference: SCR-1
+- submit:
+    task: kyc_review
+    as: kyc.india
+    answers:
+      kyc_risk_rating: Low
+      kyc_documents_verified: true
+      kyc_notes: All verified.
+- submit:
+    task: beneficial_ownership
+    as: kyc.india
+    answers:
+      ubo_table:
+      - ubo_name: Anita Desai
+        ubo_nationality: Indian
+        ubo_percent: 100
+        ubo_pep: false
+      ubo_verified: true
+- submit:
+    task: adverse_media_check
+    as: compliancescreening
+    answers:
+      adverse_media_found: false
+- submit:
+    task: insurance_verification
+    as: riskinsurance
+    answers:
+      insurance_types: [General liability]
+      insurance_cover_amount: 5000000
+      insurance_expiry: '2027-12-31'
+- submit:
+    task: tax_review
+    as: tax.india
+    answers:
+      withholding_tax: false
+- expect:
+    open: [risk_consolidation]
+- submit:
+    task: risk_consolidation
+    as: thirdpartyrisk
+    answers:
+      overall_risk_rating: Low
+      risk_summary: Low risk hardware supplier with clean screening and verified ownership.
+- expect:
+    skipped: [exit_plan]
+    open: [compliance_signoff]
+- submit:
+    task: compliance_signoff
+    as: compliance
+    answers:
+      compliance_decision: Approved
+- submit:
+    task: contract_drafting
+    as: legal.india
+    answers:
+      contract_type: Purchase agreement
+      governing_law: India
+      liability_cap: 1000000
+      contract_draft:
+      - id: f4
+        name: draft.docx
+- submit:
+    task: contract_negotiation
+    as: legal.india
+    answers:
+      negotiation_log:
+      - clause: 12 Liability
+        vendor_position: 6 months
+        our_position: 12 months
+        clause_agreed: true
+      redlined_contract:
+      - id: f5
+        name: redline.docx
+- submit:
+    task: contract_approval
+    as: procurementleads
+    answers: {}
+- expect:
+    skipped: [dpa_execution, site_visit, delegated_authority_approval, cfo_approval]
+    open: [contract_signature]
+- submit:
+    task: contract_signature
+    as: legalops
+    answers:
+      signed_contract:
+      - id: f6
+        name: signed.pdf
+      signature_date: '2027-02-20'
+      signatory_name: Head of Procurement
+- submit:
+    task: vendor_master_creation
+    as: vendormasterdata
+    answers:
+      vendor_id: V104233
+      payment_currency: INR
+- submit:
+    task: performance_kpis
+    as: vendormanagement
+    answers:
+      kpi_table:
+      - kpi_name: On-time delivery
+        kpi_target: 98%
+        kpi_frequency: Monthly
+      review_cadence: Quarterly
+- submit:
+    task: erp_setup
+    as: ap.india
+    answers:
+      erp_vendor_site: ACME-MUM-01
+      ap_ledger: Domestic
+- submit:
+    task: payment_terms_setup
+    as: ap.india
+    answers:
+      payment_terms: Net 45
+      early_payment_discount: false
+- expect:
+    skipped: [it_access_provisioning]
+    open: [onboarding_kickoff]
+- submit:
+    task: onboarding_kickoff
+    as: requesters
+    answers:
+      kickoff_date: '2027-03-01'
+      kickoff_attendees: Requester, vendor account manager
+      requester_satisfied: true
+- submit:
+    task: final_review
+    as: procurementleads
+    answers:
+      final_decision: Onboarding complete
+- expect:
+    status: COMPLETED

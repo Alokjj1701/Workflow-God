@@ -1,0 +1,8 @@
+key: fraud_investigation
+title: Fraud investigation
+steps:
+- task: fraud_case_triage
+- task: fraud_field_investigation
+  after: fraud_case_triage
+- task: fraud_decision
+  after: fraud_field_investigation

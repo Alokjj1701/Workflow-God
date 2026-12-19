@@ -1,0 +1,52 @@
+key: onboarding_request
+number: 1
+title: Request a new vendor
+description: Tell us who the vendor is, what you are buying and why.
+assigned_to: group:Requesters
+due_in: 3d
+form:
+- section: About the vendor
+  description: Use the legal or trading name the vendor uses on its invoices. The region decides which regional
+    teams handle the request.
+  columns: 2
+  fields:
+  - vendor_name
+  - vendor_country
+  - region
+  - vendor_website
+  - vendor_contact_name
+  - vendor_contact_email
+- section: What you're buying
+  columns: 2
+  fields:
+  - spend_category
+  - estimated_annual_spend
+  - contract_start_date
+  - contract_term_months
+  - line_items
+- section: Data and access
+  description: 'Answer carefully: these answers decide whether security and privacy reviews run.'
+  fields:
+  - data_access
+  - system_access
+  - field: personal_data_types
+    required_when: data_access = "Personal data" or data_access = "Customer data"
+    visible_when: data_access = "Personal data" or data_access = "Customer data"
+  - field: offshore_processing
+    visible_when: data_access != "None"
+- section: Business case
+  fields:
+  - business_need
+  - alternatives_considered
+  - expected_benefits
+  - sole_source
+  - field: sole_source_justification
+    visible_when: sole_source
+    required_when: sole_source
+- section: Supporting documents
+  description: Quotes, proposals or emails from the vendor.
+  fields:
+  - request_documents
+buttons:
+  submit:
+    label: Send request

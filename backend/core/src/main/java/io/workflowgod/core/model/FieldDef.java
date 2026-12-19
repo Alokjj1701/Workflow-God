@@ -19,7 +19,8 @@ public record FieldDef(
         boolean retired,
         String file,
         List<String> columns,
-        Object example) {
+        Object example,
+        List<String> resultColumns) {
 
     public static final List<String> TYPES = List.of("text", "long_text", "number", "money", "date", "choice", "multi_choice",
             "yes_no", "file", "table");
@@ -27,6 +28,14 @@ public record FieldDef(
     public FieldDef {
         options = options == null ? List.of() : options;
         columns = columns == null ? List.of() : columns;
+        resultColumns = resultColumns == null ? List.of() : resultColumns;
+    }
+
+    /** Every column of a table: the ones people fill in, then the ones child cases fill in. */
+    public List<String> allColumns() {
+        List<String> all = new java.util.ArrayList<>(columns);
+        all.addAll(resultColumns);
+        return all;
     }
 
     public boolean requiredByRule() {

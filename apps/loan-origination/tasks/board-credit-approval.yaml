@@ -1,0 +1,27 @@
+key: board_credit_approval
+number: 23
+title: Board credit approval
+description: Loans of 25 crore or more need the board.
+assigned_to: group:BoardCreditCommittee
+due_in: 2w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Committee
+  fields:
+  - committee_votes
+  read_only: true
+- section: Board
+  fields:
+  - board_resolution
+  - board_notes
+buttons:
+  submit:
+    label: Approved by board
+  reject:
+    label: Declined by board
+    reason: required

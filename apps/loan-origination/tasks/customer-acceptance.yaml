@@ -1,0 +1,23 @@
+key: customer_acceptance
+number: 25
+title: Get the customer's acceptance
+description: Upload the sanction letter signed by the customer.
+assigned_to: starter
+due_in: 1w
+form:
+- section: Sanction
+  fields:
+  - sanctioned_amount
+  - interest_rate
+  - sanction_letter
+  read_only: true
+- section: Acceptance
+  fields:
+  - acceptance_copy
+  - acceptance_date
+buttons:
+  submit:
+    label: Accepted
+  reject:
+    label: Customer declined
+    reason: required

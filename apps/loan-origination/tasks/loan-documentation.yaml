@@ -1,0 +1,16 @@
+key: loan_documentation
+number: 26
+title: Execute the loan documents
+description: Prepare and execute every loan document, one per row.
+assigned_to: group:DocumentationTeam
+due_in: 5d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Documents
+  fields:
+  - loan_documents
+buttons:
+  submit:
+    label: Documents executed

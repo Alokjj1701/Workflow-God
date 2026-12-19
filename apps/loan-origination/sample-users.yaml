@@ -1,0 +1,143 @@
+# People for trying the app locally and for the saved test cases in tests/.
+# On a server, people come from the user directory (Admin > Users), not this file.
+relationshipmanagers:
+  name: Asha Rao
+  groups: [RelationshipManagers]
+branchops.north:
+  name: Vikram Menon
+  groups: [BranchOps_North]
+branchops.south:
+  name: Tara Nair
+  groups: [BranchOps_South]
+branchops.east:
+  name: Omar Khan
+  groups: [BranchOps_East]
+branchops.west:
+  name: Aisha Joshi
+  groups: [BranchOps_West]
+kycops:
+  name: Gauri Malhotra
+  groups: [KYCOps]
+amlcompliance:
+  name: Pranav Shah
+  groups: [AMLCompliance]
+creditbureau:
+  name: Zubin Das
+  groups: [CreditBureau]
+fraudcontrol:
+  name: Arjun Gupta
+  groups: [FraudControl]
+fraudinvestigators:
+  name: Isha Verma
+  groups: [FraudInvestigators]
+fraudleads:
+  name: Aditya Reddy
+  groups: [FraudLeads]
+creditanalysts.north:
+  name: Diya Iyer
+  groups: [CreditAnalysts_North]
+creditanalysts.south:
+  name: Raj Kapoor
+  groups: [CreditAnalysts_South]
+creditanalysts.east:
+  name: Kunal Singh
+  groups: [CreditAnalysts_East]
+creditanalysts.west:
+  name: Uma Pillai
+  groups: [CreditAnalysts_West]
+industryrisk:
+  name: Chetan Bose
+  groups: [IndustryRisk]
+fieldverification:
+  name: Neha Rao
+  groups: [FieldVerification]
+collateralmanagement:
+  name: Sameer Menon
+  groups: [CollateralManagement]
+valuers.property:
+  name: Leela Nair
+  groups: [Valuers_Property]
+valuers.vehicle:
+  name: Varun Khan
+  groups: [Valuers_Vehicle]
+valuers.machinery:
+  name: Hari Joshi
+  groups: [Valuers_Machinery]
+valuers.receivables:
+  name: Naina Malhotra
+  groups: [Valuers_Receivables]
+valuers.deposits:
+  name: Yamini Shah
+  groups: [Valuers_Deposits]
+legalverification:
+  name: Meera Das
+  groups: [LegalVerification]
+taxdesk:
+  name: Karan Gupta
+  groups: [TaxDesk]
+esgrisk:
+  name: Zara Verma
+  groups: [ESGRisk]
+riskofficers:
+  name: Farhan Reddy
+  groups: [RiskOfficers]
+pricingdesk:
+  name: Mira Iyer
+  groups: [PricingDesk]
+deviationapprovers:
+  name: Jaya Kapoor
+  groups: [DeviationApprovers]
+underwriters:
+  name: Sunil Singh
+  groups: [Underwriters]
+seniorunderwriters:
+  name: Bhavna Pillai
+  groups: [SeniorUnderwriters]
+creditcommittee:
+  name: Rohan Bose
+  groups: [CreditCommittee]
+boardcreditcommittee:
+  name: Pooja Rao
+  groups: [BoardCreditCommittee]
+creditadmin:
+  name: Manish Menon
+  groups: [CreditAdmin]
+documentationteam:
+  name: Nisha Nair
+  groups: [DocumentationTeam]
+insurancedesk:
+  name: Tanvi Khan
+  groups: [InsuranceDesk]
+complianceofficers:
+  name: Mohan Joshi
+  groups: [ComplianceOfficers]
+loanops:
+  name: Wasim Malhotra
+  groups: [LoanOps]
+disbursementops:
+  name: Ravi Shah
+  groups: [DisbursementOps]
+treasury:
+  name: Ananya Das
+  groups: [Treasury]
+creditmonitoring:
+  name: Nikhil Gupta
+  groups: [CreditMonitoring]
+loanaudit:
+  name: Sana Verma
+  groups: [LoanAudit]
+customerservice:
+  name: Kabir Reddy
+  groups: [CustomerService]
+portfoliomanagement:
+  name: Imran Iyer
+  groups: [PortfolioManagement]
+lendingadmins:
+  name: Rekha Kapoor
+  groups: [LendingAdmins]
+rm2:
+  name: Bhavna Joshi
+  groups: [RelationshipManagers]
+admin:
+  name: Chetan Malhotra
+  groups: [LendingAdmins]

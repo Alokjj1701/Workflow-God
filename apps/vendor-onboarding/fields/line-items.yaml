@@ -1,0 +1,85 @@
+item_description:
+  label: Item
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Laptops, 14 inch
+item_category:
+  label: Category
+  type: choice
+  options: [Hardware, Software, Services, Facilities, Marketing, Logistics]
+  rules:
+    required: true
+item_quantity:
+  label: Quantity
+  type: number
+  rules:
+    required: true
+    min: 1
+item_unit_price:
+  label: Unit price (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+item_justification:
+  label: Why it is needed
+  type: text
+  rules:
+    max_length: 200
+item_decision:
+  label: Decision
+  type: choice
+  options: [Approved, Approved with changes, Not approved]
+item_agreed_price:
+  label: Agreed unit price (INR)
+  type: money
+  rules:
+    min: 0
+category_fit:
+  label: Does the item fit the category strategy?
+  type: choice
+  options: ['Yes', Partly, 'No']
+  rules:
+    required: true
+category_preferred_supplier:
+  label: Is there already a preferred supplier for this item?
+  type: yes_no
+category_notes:
+  label: Category manager notes
+  type: long_text
+  rules:
+    max_length: 4000
+benchmark_price:
+  label: Benchmark unit price (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+price_variance_reason:
+  label: Why the price differs from the benchmark
+  type: long_text
+  rules:
+    max_length: 4000
+technical_fit:
+  label: Technical fit
+  type: choice
+  options: [Meets requirements, Meets with gaps, Does not meet]
+  rules:
+    required: true
+technical_gaps:
+  label: Gaps and how they will be handled
+  type: long_text
+  rules:
+    max_length: 4000
+technical_test_report:
+  label: Test or proof-of-concept report
+  type: file
+  rules:
+    max_files: 3
+item_approval_notes:
+  label: Approval notes
+  type: long_text
+  rules:
+    max_length: 4000

@@ -1,0 +1,21 @@
+key: payment_terms_setup
+number: 32
+title: Set payment terms
+description: Set the agreed payment terms.
+assigned_to: group:AP_{region}
+fallback: group:VendorMasterData
+due_in: 2d
+form:
+- section: Vendor record
+  fields:
+  - vendor_id
+  - erp_vendor_site
+  read_only: true
+- section: Terms
+  columns: 2
+  fields:
+  - payment_terms
+  - early_payment_discount
+buttons:
+  submit:
+    label: Terms set

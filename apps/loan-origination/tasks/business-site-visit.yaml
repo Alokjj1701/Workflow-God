@@ -1,0 +1,24 @@
+key: business_site_visit
+number: 12
+title: Visit the business
+description: Visit the premises and record what you saw.
+assigned_to: group:FieldVerification
+due_in: 5d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Business
+  fields:
+  - business_address
+  - promoter_background
+  read_only: true
+- section: Visit
+  fields:
+  - visit_date
+  - visit_satisfactory
+  - visit_observations
+  - visit_photos
+buttons:
+  submit:
+    label: Visit done

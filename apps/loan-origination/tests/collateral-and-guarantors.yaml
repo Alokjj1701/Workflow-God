@@ -1,0 +1,207 @@
+name: A secured loan values each collateral and checks each guarantor in its own child case, and the results flow
+  back into the grids
+steps:
+- start:
+    as: relationshipmanagers
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: AABCS1234K
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: West
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 15000000
+      loan_tenure_months: 60
+      loan_secured: true
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral:
+      - collateral_type: Property
+        collateral_description: Factory, Surat
+        collateral_declared_value: 40000000
+      - collateral_type: Deposits
+        collateral_description: Fixed deposit
+        collateral_declared_value: 2000000
+      guarantors:
+      - guarantor_name: Ramesh Shah
+        guarantor_relationship: Promoter
+        guarantor_pan: ABCPS1234K
+        guarantor_net_worth: 80000000
+      application_documents:
+      - app_doc_type: Audited financials
+        app_doc_file:
+        - id: a1
+          name: fin.pdf
+      - app_doc_type: Bank statements
+        app_doc_file:
+        - id: a2
+          name: bank.pdf
+- expect:
+    assigned:
+      application_screening: BranchOps_West
+- submit:
+    task: application_screening
+    as: branchops.west
+    answers:
+      screening_complete: true
+- submit:
+    task: negative_list_check
+    as: complianceofficers
+    answers:
+      negative_list_hit: false
+- submit:
+    task: customer_consent
+    as: relationshipmanagers
+    answers:
+      consent_form:
+      - id: consent
+        name: consent.pdf
+      consent_date: '2027-01-05'
+- submit:
+    task: fraud_screening
+    as: fraudcontrol
+    answers:
+      fraud_score: 20
+- expect:
+    skipped: [fraud_investigation]
+- submit:
+    task: kyc_verification
+    as: kycops
+    answers:
+      kyc_status: Verified
+- expect:
+    children:
+      collateral_valuation: 2
+      guarantor_verification: 1
+- expect:
+    in: collateral_valuation#1
+    open: [valuation_assignment]
+- submit:
+    in: collateral_valuation#1
+    task: valuation_assignment
+    as: collateralmanagement
+    answers:
+      valuer_assigned: Knight Frank
+      valuation_due: '2027-01-20'
+- expect:
+    in: collateral_valuation#1
+    open: [collateral_inspection, title_search]
+    assigned:
+      collateral_inspection: Valuers_Property
+- submit:
+    in: collateral_valuation#1
+    task: collateral_inspection
+    as: valuers.property
+    answers:
+      inspection_date: '2027-01-12'
+      inspection_observations: Well kept.
+- submit:
+    in: collateral_valuation#1
+    task: valuation_report
+    as: valuers.property
+    answers:
+      valuation_method: Market comparison
+      collateral_value: 36000000
+      valuation_report:
+      - id: val
+        name: val.pdf
+- submit:
+    in: collateral_valuation#1
+    task: title_search
+    as: legalverification
+    answers:
+      title_clear: true
+      title_search_report:
+      - id: title
+        name: title.pdf
+- submit:
+    in: collateral_valuation#1
+    task: collateral_approval
+    as: collateralmanagement
+    answers:
+      collateral_status: Accepted with haircut
+      haircut_percent: 25
+- expect:
+    in: collateral_valuation#2
+    open: [valuation_assignment]
+- submit:
+    in: collateral_valuation#2
+    task: valuation_assignment
+    as: collateralmanagement
+    answers:
+      valuer_assigned: In-house
+      valuation_due: '2027-01-15'
+- expect:
+    in: collateral_valuation#2
+    skipped: [collateral_inspection, title_search]
+    open: [valuation_report]
+    assigned:
+      valuation_report: Valuers_Deposits
+- submit:
+    in: collateral_valuation#2
+    task: valuation_report
+    as: valuers.deposits
+    answers:
+      valuation_method: Book value
+      collateral_value: 2000000
+      valuation_report:
+      - id: fd
+        name: fd.pdf
+- submit:
+    in: collateral_valuation#2
+    task: collateral_approval
+    as: collateralmanagement
+    answers:
+      collateral_status: Accepted
+      haircut_percent: 0
+- expect:
+    done: [collateral_valuation]
+    answers:
+      collateral:
+      - collateral_type: Property
+        collateral_description: Factory, Surat
+        collateral_declared_value: 40000000
+        collateral_value: 36000000
+        collateral_status: Accepted with haircut
+      - collateral_type: Deposits
+        collateral_description: Fixed deposit
+        collateral_declared_value: 2000000
+        collateral_value: 2000000
+        collateral_status: Accepted
+- submit:
+    in: guarantor_verification
+    task: guarantor_kyc
+    as: kycops
+    answers:
+      guarantor_kyc_status: Verified
+- submit:
+    in: guarantor_verification
+    task: guarantor_credit_check
+    as: creditbureau
+    answers:
+      guarantor_score: 780
+- expect:
+    in: guarantor_verification
+    assigned:
+      guarantor_consent: relationshipmanagers
+- submit:
+    in: guarantor_verification
+    task: guarantor_consent
+    as: relationshipmanagers
+    answers:
+      guarantor_consent_form:
+      - id: g
+        name: g.pdf
+      guarantor_status: Verified
+- expect:
+    done: [guarantor_verification]

@@ -1,0 +1,20 @@
+key: financial_health_review
+number: 14
+title: Financial health review
+description: Check the vendor can deliver a contract of this size.
+assigned_to: group:FinanceRisk
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Assessment
+  columns: 2
+  fields:
+  - credit_score
+  - financial_rating
+  - financial_statements
+  - financial_notes
+buttons:
+  submit:
+    label: Review done

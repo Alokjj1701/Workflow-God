@@ -1,0 +1,31 @@
+key: bank_callback_verification
+number: 49
+title: Verify bank details by phone
+description: Call the vendor on a number from an independent source, never one from the bank letter.
+assigned_to: group:TreasuryOperations
+due_in: 2d
+form:
+- section: Bank account
+  fields:
+  - bank_name
+  - bank_account_name
+  - bank_account_number
+  - bank_code
+  - bank_letter
+  read_only: true
+- section: Call-back
+  description: Fraudsters often send fake bank letters. Only use a phone number from the vendor's website or an
+    earlier contract.
+  columns: 2
+  fields:
+  - callback_number
+  - callback_person
+  - callback_confirmed
+  - callback_notes
+buttons:
+  submit:
+    label: Details confirmed
+  return:
+    label: Send back
+    to: [bank_details_capture]
+    comment: required

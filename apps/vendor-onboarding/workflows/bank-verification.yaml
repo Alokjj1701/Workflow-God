@@ -1,0 +1,8 @@
+key: bank_verification
+title: Bank verification
+steps:
+- task: bank_details_capture
+- task: bank_callback_verification
+  after: bank_details_capture
+- task: bank_details_approval
+  after: bank_callback_verification

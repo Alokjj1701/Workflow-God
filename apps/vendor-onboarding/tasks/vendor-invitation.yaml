@@ -1,0 +1,19 @@
+key: vendor_invitation
+number: 5
+title: Invite the vendor
+description: Send the vendor a supplier portal invitation.
+assigned_to: group:Procurement_{region}
+fallback: group:ProcurementLeads
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Invitation
+  columns: 2
+  fields:
+  - invitation_sent_on
+  - portal_reference
+buttons:
+  submit:
+    label: Invitation sent

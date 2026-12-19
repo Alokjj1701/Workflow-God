@@ -61,10 +61,11 @@ public final class FormResolver {
         List<ResolvedForm.Field> columns = List.of();
         if (f.isTable()) {
             columns = new ArrayList<>();
-            for (String c : f.columns()) {
+            for (String c : f.allColumns()) {
                 FieldDef col = app.field(c);
                 if (col != null) {
-                    columns.add(field(col, col.requiredByRule(), editable, null));
+                    boolean result = f.resultColumns().contains(c);
+                    columns.add(field(col, !result && col.requiredByRule(), editable && !result, null));
                 }
             }
         }
@@ -114,7 +115,7 @@ public final class FormResolver {
             try {
                 if (f.isTable()) {
                     List<Values.CellProblem> cells = new ArrayList<>();
-                    typed.put(key, Values.coerceTable(f, app.fields(), submitted.get(key), cells));
+                    typed.put(key, Values.coerceTable(f, app.fields(), submitted.get(key), current.get(key), cells));
                     if (!cells.isEmpty()) {
                         errors.put(key, cellMessage(f, cells.get(0)));
                     }

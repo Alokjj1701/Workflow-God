@@ -95,7 +95,7 @@ public final class Checker {
                 if (f.columns().isEmpty()) {
                     error(f.file(), where, "A table needs columns: the keys of the fields in each row");
                 }
-                for (String c : f.columns()) {
+                for (String c : f.allColumns()) {
                     FieldDef col = app.field(c);
                     if (col == null) {
                         error(f.file(), where + ".columns", "There is no field called '" + c + "'");
@@ -103,7 +103,7 @@ public final class Checker {
                         error(f.file(), where + ".columns", "'" + c + "' is a table; a table can't hold another table");
                     }
                 }
-            } else if (!f.columns().isEmpty()) {
+            } else if (!f.columns().isEmpty() || !f.resultColumns().isEmpty()) {
                 warning(f.file(), where, "Columns are only used by table fields");
             }
             if (f.rules() != null) {
@@ -338,7 +338,7 @@ public final class Checker {
             used.add(pf.placement().field());
             FieldDef f = app.field(pf.placement().field());
             if (f != null) {
-                used.addAll(f.columns());
+                used.addAll(f.allColumns());
             }
         }));
         for (FieldDef f : app.fields().values()) {

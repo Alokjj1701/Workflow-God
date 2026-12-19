@@ -1,0 +1,140 @@
+contract_type:
+  label: Contract type
+  type: choice
+  options: [Master services agreement, Statement of work, Purchase agreement, Software licence]
+  rules:
+    required: true
+contract_draft:
+  label: Draft contract
+  type: file
+  rules:
+    required: true
+    max_files: 3
+liability_cap:
+  label: Liability cap (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+governing_law:
+  label: Governing law
+  type: choice
+  options: [India, England and Wales, New York, Singapore]
+  rules:
+    required: true
+negotiation_log:
+  label: Negotiation log
+  type: table
+  columns: [clause, vendor_position, our_position, clause_agreed]
+  rules:
+    required: true
+    min_rows: 1
+    max_rows: 30
+clause:
+  label: Clause
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: 12.3 Limitation of liability
+vendor_position:
+  label: Vendor position
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Cap at 6 months of fees
+our_position:
+  label: Our position
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Cap at 12 months of fees
+clause_agreed:
+  label: Agreed?
+  type: yes_no
+redlined_contract:
+  label: Redlined contract
+  type: file
+  rules:
+    required: true
+    max_files: 3
+dpa_signed_copy:
+  label: Signed data processing agreement
+  type: file
+  rules:
+    required: true
+    max_files: 1
+dpa_effective_date:
+  label: Data processing agreement effective from
+  type: date
+  rules:
+    required: true
+contract_approval_notes:
+  label: Approval notes
+  type: long_text
+  rules:
+    max_length: 4000
+doa_approval_notes:
+  label: Delegated authority notes
+  type: long_text
+  rules:
+    max_length: 4000
+cfo_notes:
+  label: CFO notes
+  type: long_text
+  rules:
+    max_length: 4000
+signed_contract:
+  label: Signed contract
+  type: file
+  rules:
+    required: true
+    max_files: 3
+signature_date:
+  label: Signed on
+  type: date
+  rules:
+    required: true
+signatory_name:
+  label: Signed for us by
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Head of Procurement
+site_visit_date:
+  label: Visit date
+  type: date
+  rules:
+    required: true
+site_visit_attendees:
+  label: Who attended
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+site_visit_findings:
+  label: What we saw
+  type: long_text
+  rules:
+    required: true
+    min_length: 40
+    max_length: 4000
+site_visit_concerns:
+  label: Concerns and follow-ups
+  type: long_text
+  rules:
+    max_length: 4000
+site_visit_photos:
+  label: Photos
+  type: file
+  rules:
+    max_files: 10
+site_visit_rating:
+  label: Site rating
+  type: choice
+  options: [Good, Acceptable, Poor]
+  rules:
+    required: true

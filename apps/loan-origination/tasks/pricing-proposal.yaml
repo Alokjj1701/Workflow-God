@@ -1,0 +1,25 @@
+key: pricing_proposal
+number: 18
+title: Price the loan
+description: Set the rate and fees from the pricing grid.
+assigned_to: group:PricingDesk
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Rating
+  fields:
+  - internal_rating
+  - probability_of_default
+  read_only: true
+- section: Pricing
+  columns: 2
+  fields:
+  - interest_rate
+  - processing_fee
+  - rate_deviation
+  - pricing_notes
+buttons:
+  submit:
+    label: Pricing done

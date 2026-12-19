@@ -1,0 +1,19 @@
+key: credit_bureau_check
+number: 7
+title: Credit bureau check
+description: Pull and read the bureau report.
+assigned_to: group:CreditBureau
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Bureau
+  columns: 2
+  fields:
+  - bureau_score
+  - bureau_overdues
+  - bureau_report
+buttons:
+  submit:
+    label: Bureau check done

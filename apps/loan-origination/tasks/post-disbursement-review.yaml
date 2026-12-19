@@ -1,0 +1,23 @@
+key: post_disbursement_review
+number: 31
+title: Post-disbursement review
+description: Check the money went where it should.
+assigned_to: group:CreditAdmin
+due_in: 2w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Disbursement
+  fields:
+  - disbursement_amount
+  - utr_number
+  - funds_released_on
+  read_only: true
+- section: Review
+  fields:
+  - end_use_verified
+  - post_disbursement_notes
+buttons:
+  submit:
+    label: Review done

@@ -1,0 +1,20 @@
+key: insurance_assignment
+number: 28
+title: Insure the collateral
+description: Make sure the collateral is insured with the bank as loss payee.
+assigned_to: group:InsuranceDesk
+due_in: 5d
+form:
+- section: Collateral
+  fields:
+  - collateral
+  read_only: true
+- section: Insurance
+  columns: 2
+  fields:
+  - insurance_policy_number
+  - insurance_sum_insured
+  - bank_clause_added
+buttons:
+  submit:
+    label: Insurance in place

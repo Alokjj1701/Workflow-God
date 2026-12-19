@@ -1,0 +1,19 @@
+key: insurance_verification
+number: 15
+title: Verify insurance
+description: Check the vendor has the insurance the contract needs.
+assigned_to: group:RiskInsurance
+due_in: 3d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Insurance
+  columns: 2
+  fields:
+  - insurance_types
+  - insurance_cover_amount
+  - insurance_expiry
+buttons:
+  submit:
+    label: Insurance verified

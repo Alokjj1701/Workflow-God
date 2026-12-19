@@ -1,0 +1,201 @@
+sanction_letter:
+  label: Sanction letter
+  type: file
+  rules:
+    required: true
+    max_files: 1
+sanction_date:
+  label: Sanctioned on
+  type: date
+  rules:
+    required: true
+sanctioned_amount:
+  label: Sanctioned amount (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+acceptance_copy:
+  label: Sanction letter signed by the customer
+  type: file
+  rules:
+    required: true
+    max_files: 1
+acceptance_date:
+  label: Accepted on
+  type: date
+  rules:
+    required: true
+loan_documents:
+  label: Loan documents
+  type: table
+  columns: [loan_doc_type, loan_doc_file, loan_doc_executed]
+  rules:
+    required: true
+    min_rows: 2
+loan_doc_type:
+  label: Document
+  type: choice
+  options: [Loan agreement, Hypothecation deed, Mortgage deed, Guarantee deed, Promissory note, Board resolution]
+  rules:
+    required: true
+loan_doc_file:
+  label: File
+  type: file
+  rules:
+    required: true
+    max_files: 1
+loan_doc_executed:
+  label: Executed?
+  type: yes_no
+charge_id:
+  label: Charge registration ID
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: CHG-100234
+charge_registered_on:
+  label: Charge registered on
+  type: date
+  rules:
+    required: true
+insurance_policy_number:
+  label: Policy number
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: POL-889123
+insurance_sum_insured:
+  label: Sum insured (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+bank_clause_added:
+  label: Is the bank named as loss payee?
+  type: yes_no
+compliance_cleared:
+  label: Are all compliance conditions met?
+  type: yes_no
+compliance_notes:
+  label: Compliance notes
+  type: long_text
+  rules:
+    max_length: 4000
+loan_account_number:
+  label: Loan account number
+  type: text
+  rules:
+    required: true
+    pattern: LN[0-9]{8}
+  example: LN20270001
+repayment_schedule:
+  label: Repayment schedule
+  type: file
+  rules:
+    required: true
+    max_files: 1
+disbursement_amount:
+  label: Amount to release (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+beneficiary_account:
+  label: Pay into account
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Shakti Textiles current account
+disbursement_checklist:
+  label: Checks done
+  type: multi_choice
+  options: [Documents executed, Charge registered, Insurance in place, Margin money received, End-use plan received]
+  rules:
+    required: true
+utr_number:
+  label: Payment reference (UTR)
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: UTR2027011500123
+funds_released_on:
+  label: Released on
+  type: date
+  rules:
+    required: true
+customer_confirmed_receipt:
+  label: Has the customer confirmed they received the money?
+  type: yes_no
+end_use_verified:
+  label: Was the money used for the stated purpose?
+  type: yes_no
+post_disbursement_notes:
+  label: Notes
+  type: long_text
+  rules:
+    max_length: 4000
+covenants:
+  label: Covenants
+  type: table
+  columns: [covenant_name, covenant_threshold, covenant_frequency]
+  rules:
+    required: true
+    min_rows: 1
+covenant_name:
+  label: Covenant
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: DSCR
+covenant_threshold:
+  label: Threshold
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: at least 1.25
+covenant_frequency:
+  label: Tested
+  type: choice
+  options: [Monthly, Quarterly, Yearly]
+  rules:
+    required: true
+audit_findings:
+  label: Audit findings
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+audit_rating:
+  label: File rating
+  type: choice
+  options: [Satisfactory, Needs improvement, Unsatisfactory]
+  rules:
+    required: true
+welcome_call_done:
+  label: Did the welcome call happen?
+  type: yes_no
+welcome_call_notes:
+  label: Call notes
+  type: long_text
+  rules:
+    max_length: 4000
+portfolio_manager:
+  label: Portfolio manager
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Kiran Bedi
+review_frequency:
+  label: Account reviews
+  type: choice
+  options: [Monthly, Quarterly, Yearly]
+  rules:
+    required: true

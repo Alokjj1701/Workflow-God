@@ -1,0 +1,195 @@
+name: Sending the case back to the request after the line items started cancels them and starts a fresh set
+steps:
+- start:
+    as: requesters
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+- submit:
+    task: request_triage
+    as: procurement.india
+    answers:
+      duplicate_check: No match
+      sourcing_method: Direct award
+      country_risk: Low
+- submit:
+    task: conflict_of_interest
+    as: requesters
+    answers:
+      coi_exists: false
+- submit:
+    task: budget_owner_approval
+    as: budgetowners
+    answers:
+      budget_code: CC-2041
+      budget_available: true
+- submit:
+    task: vendor_invitation
+    as: procurement.india
+    answers:
+      invitation_sent_on: '2027-01-10'
+      portal_reference: SUP-3
+- submit:
+    task: vendor_profile
+    as: vendorliaison
+    answers:
+      legal_entity_name: Acme
+      registration_number: U1
+      incorporation_date: '2010-01-01'
+      registered_address: Pune
+      tax_id: 27A
+      company_size: Under 50 staff
+      years_in_business: 3
+      ownership_table:
+      - owner_name: A
+        owner_country: India
+        owner_percent: 100
+- submit:
+    task: vendor_documents
+    as: vendorliaison
+    answers:
+      vendor_documents:
+      - doc_type: Certificate of incorporation
+        doc_file:
+        - id: f1
+          name: a.pdf
+      - doc_type: Tax registration
+        doc_file:
+        - id: f2
+          name: b.pdf
+- submit:
+    task: data_quality_check
+    as: vendormasterdata
+    answers:
+      dq_result: Clean
+- expect:
+    children:
+      line_item_review: 2
+- reopen:
+    task: onboarding_request
+    as: admin
+    mode: from_here
+    keep_answers: true
+    reason: Requester added a line item
+- expect:
+    open: [onboarding_request]
+    pending: [line_item_review, bank_verification]
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Docking stations
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 9000
+      - item_description: Delivery
+        item_category: Logistics
+        item_quantity: 1
+        item_unit_price: 15000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+- submit:
+    task: request_triage
+    as: procurement.india
+    answers:
+      duplicate_check: No match
+      sourcing_method: Direct award
+      country_risk: Low
+- submit:
+    task: conflict_of_interest
+    as: requesters
+    answers:
+      coi_exists: false
+- submit:
+    task: budget_owner_approval
+    as: budgetowners
+    answers:
+      budget_code: CC-2041
+      budget_available: true
+- submit:
+    task: vendor_invitation
+    as: procurement.india
+    answers:
+      invitation_sent_on: '2027-01-12'
+      portal_reference: SUP-3
+- submit:
+    task: vendor_profile
+    as: vendorliaison
+    answers:
+      legal_entity_name: Acme
+      registration_number: U1
+      incorporation_date: '2010-01-01'
+      registered_address: Pune
+      tax_id: 27A
+      company_size: Under 50 staff
+      years_in_business: 3
+      ownership_table:
+      - owner_name: A
+        owner_country: India
+        owner_percent: 100
+- submit:
+    task: vendor_documents
+    as: vendorliaison
+    answers:
+      vendor_documents:
+      - doc_type: Certificate of incorporation
+        doc_file:
+        - id: f1
+          name: a.pdf
+      - doc_type: Tax registration
+        doc_file:
+        - id: f2
+          name: b.pdf
+- submit:
+    task: data_quality_check
+    as: vendormasterdata
+    answers:
+      dq_result: Clean
+- expect:
+    children:
+      line_item_review: 3
+- expect:
+    in: line_item_review#3
+    assigned:
+      item_category_review: Category_Logistics

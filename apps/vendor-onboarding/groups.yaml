@@ -1,0 +1,104 @@
+Requesters:
+  description: Business staff who ask for a new vendor
+BudgetOwners:
+  description: Cost centre owners who confirm the budget
+Procurement_India:
+  description: Procurement team for India
+Procurement_EMEA:
+  description: Procurement team for EMEA
+Procurement_Americas:
+  description: Procurement team for Americas
+Procurement_APAC:
+  description: Procurement team for APAC
+ProcurementLeads:
+  description: Heads of procurement who approve contracts
+ProcurementAnalysts:
+  description: Analysts who benchmark prices
+VendorLiaison:
+  description: Team that collects information from vendors
+VendorMasterData:
+  description: Keeps the vendor master clean
+ComplianceScreening:
+  description: Sanctions and adverse media screening
+KYC_India:
+  description: Know-your-supplier checks for India
+KYC_EMEA:
+  description: Know-your-supplier checks for EMEA
+KYC_Americas:
+  description: Know-your-supplier checks for Americas
+KYC_APAC:
+  description: Know-your-supplier checks for APAC
+Compliance:
+  description: Compliance officers
+FinanceRisk:
+  description: Financial health and credit checks
+RiskInsurance:
+  description: Insurance and business continuity
+Sustainability:
+  description: ESG and modern slavery checks
+InfoSec:
+  description: Information security analysts
+InfoSecLeads:
+  description: Information security sign-off
+EnterpriseArchitecture:
+  description: Architecture review of integrations
+DataPrivacy:
+  description: Data protection office
+ThirdPartyRisk:
+  description: Consolidates third-party risk
+Tax_India:
+  description: Tax team for India
+Tax_EMEA:
+  description: Tax team for EMEA
+Tax_Americas:
+  description: Tax team for Americas
+Tax_APAC:
+  description: Tax team for APAC
+Legal_India:
+  description: Commercial lawyers for India
+Legal_EMEA:
+  description: Commercial lawyers for EMEA
+Legal_Americas:
+  description: Commercial lawyers for Americas
+Legal_APAC:
+  description: Commercial lawyers for APAC
+LegalOps:
+  description: Contract execution and storage
+FinanceApprovers:
+  description: Delegated financial authority
+CFOOffice:
+  description: Chief Financial Officer and staff
+AP_India:
+  description: Accounts payable for India
+AP_EMEA:
+  description: Accounts payable for EMEA
+AP_Americas:
+  description: Accounts payable for Americas
+AP_APAC:
+  description: Accounts payable for APAC
+ITAccess:
+  description: Grants vendor access to systems
+VendorManagement:
+  description: Manages vendor performance after onboarding
+TechnicalEvaluators:
+  description: Evaluate hardware and software items
+CategoryLeads:
+  description: Approve purchases per category
+Category_Hardware:
+  description: Category managers for hardware
+Category_Software:
+  description: Category managers for software
+Category_Services:
+  description: Category managers for services
+Category_Facilities:
+  description: Category managers for facilities
+Category_Marketing:
+  description: Category managers for marketing
+Category_Logistics:
+  description: Category managers for logistics
+TreasuryOperations:
+  description: Verify bank details by call-back
+TreasuryApprovers:
+  description: Approve bank details
+OnboardingAdmins:
+  description: 'Run the vendor onboarding process: reopen, fix answers, reassign'

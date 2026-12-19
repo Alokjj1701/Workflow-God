@@ -239,7 +239,7 @@ public final class AppLoader {
                 r.has("max_files") ? r.get("max_files").asInt() : null);
         return new FieldDef(key, text(n, "label"), text(n, "type"), text(n, "help"), strings(n.get("options")), rules,
                 n.path("retired").asBoolean(false), file, strings(n.get("columns")),
-                n.has("example") ? Yaml.JSON.convertValue(n.get("example"), Object.class) : null);
+                n.has("example") ? Yaml.JSON.convertValue(n.get("example"), Object.class) : null, strings(n.get("result_columns")));
     }
 
     private static List<FieldPlacement> placements(JsonNode list) {

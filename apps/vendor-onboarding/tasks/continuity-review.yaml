@@ -1,0 +1,19 @@
+key: continuity_review
+number: 41
+title: Business continuity review
+description: Check the vendor can keep running through an outage.
+assigned_to: group:RiskInsurance
+due_in: 3d
+form:
+- section: Vendor answers
+  fields:
+  - sec_bcp
+  read_only: true
+- section: Review
+  fields:
+  - continuity_rto_hours
+  - continuity_tested
+  - continuity_notes
+buttons:
+  submit:
+    label: Review done

@@ -1,0 +1,32 @@
+key: item_approval
+number: 47
+title: Approve a line item
+description: Approve, change or decline this line item.
+assigned_to: group:CategoryLeads
+due_in: 2d
+form:
+- section: Line item
+  include: item_summary
+  read_only: true
+- section: Reviews
+  fields:
+  - category_fit
+  - benchmark_price
+  - item_agreed_price
+  - technical_fit
+  read_only: true
+- section: Decision
+  fields:
+  - field: item_decision
+    required: true
+  - item_approval_notes
+buttons:
+  submit:
+    label: Record decision
+  return:
+    label: Send back
+    to: [item_pricing_review]
+    comment: required
+  reject:
+    label: Decline item
+    reason: required

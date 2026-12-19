@@ -1,0 +1,22 @@
+key: financial_spreading
+number: 10
+title: Spread the financials
+description: Work out the key ratios.
+assigned_to: group:CreditAnalysts_{branch_region}
+fallback: group:Underwriters
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Financial summary
+  fields:
+  - financials
+  read_only: true
+- section: Ratios
+  fields:
+  - ratios
+  - spreading_notes
+buttons:
+  submit:
+    label: Spreading done

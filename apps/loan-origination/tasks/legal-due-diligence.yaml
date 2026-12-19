@@ -1,0 +1,21 @@
+key: legal_due_diligence
+number: 13
+title: Legal due diligence
+description: Check incorporation, litigation and authority to borrow.
+assigned_to: group:LegalVerification
+due_in: 5d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Documents
+  fields:
+  - application_documents
+  read_only: true
+- section: Opinion
+  fields:
+  - legal_clear
+  - legal_opinion
+buttons:
+  submit:
+    label: Opinion given

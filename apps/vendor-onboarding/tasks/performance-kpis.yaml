@@ -1,0 +1,17 @@
+key: performance_kpis
+number: 34
+title: Agree performance measures
+description: Agree how the vendor will be measured.
+assigned_to: group:VendorManagement
+due_in: 5d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Measures
+  fields:
+  - kpi_table
+  - review_cadence
+buttons:
+  submit:
+    label: Measures agreed
