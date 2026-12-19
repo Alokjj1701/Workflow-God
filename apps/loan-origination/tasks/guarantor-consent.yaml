@@ -1,0 +1,21 @@
+key: guarantor_consent
+number: 46
+title: Get the guarantor's consent
+description: Upload the guarantee consent signed by the guarantor.
+assigned_to: starter
+due_in: 1w
+form:
+- section: Guarantor
+  include: guarantor_item
+  read_only: true
+- section: Consent
+  fields:
+  - guarantor_consent_form
+  - field: guarantor_status
+    required: true
+buttons:
+  submit:
+    label: Consent recorded
+  reject:
+    label: Guarantor withdrew
+    reason: required

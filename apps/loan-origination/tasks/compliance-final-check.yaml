@@ -1,0 +1,24 @@
+key: compliance_final_check
+number: 29
+title: Final compliance check
+description: Check every sanction condition is met before money moves.
+assigned_to: group:ComplianceOfficers
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Check
+  fields:
+  - compliance_cleared
+  - compliance_notes
+buttons:
+  submit:
+    label: Cleared
+  return:
+    label: Send back
+    to: [loan_documentation]
+    comment: required

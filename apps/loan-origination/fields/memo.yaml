@@ -1,0 +1,169 @@
+memo_executive_summary:
+  label: Executive summary
+  type: long_text
+  rules:
+    required: true
+    min_length: 40
+    max_length: 4000
+memo_business_model:
+  label: Business model and market
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+memo_financial_analysis:
+  label: Financial analysis
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+memo_repayment_capacity:
+  label: Repayment capacity
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+memo_security_analysis:
+  label: Security and collateral
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+memo_risks_mitigants:
+  label: Risks and mitigants
+  type: table
+  columns: [memo_risk, memo_mitigant]
+  rules:
+    required: true
+    min_rows: 2
+memo_risk:
+  label: Risk
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Customer concentration
+memo_mitigant:
+  label: Mitigant
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Top client contract runs to 2029
+memo_recommendation:
+  label: Recommendation
+  type: choice
+  options: [Approve, Approve with conditions, Decline]
+  rules:
+    required: true
+memo_conditions:
+  label: Conditions
+  type: long_text
+  rules:
+    max_length: 4000
+internal_rating:
+  label: Internal rating
+  type: choice
+  options: [AAA, AA, A, BBB, BB, B]
+  rules:
+    required: true
+probability_of_default:
+  label: Probability of default (%)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+rating_notes:
+  label: Rating notes
+  type: long_text
+  rules:
+    max_length: 4000
+interest_rate:
+  label: Interest rate (%)
+  type: number
+  rules:
+    required: true
+    min: 1
+    max: 30
+processing_fee:
+  label: Processing fee (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+rate_deviation:
+  label: Is the rate below the pricing grid?
+  type: yes_no
+pricing_notes:
+  label: Pricing notes
+  type: long_text
+  rules:
+    max_length: 4000
+deviation_justification:
+  label: Why approve the deviation
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+underwriter_decision:
+  label: Underwriter decision
+  type: choice
+  options: [Recommend, Recommend with conditions]
+  rules:
+    required: true
+underwriter_notes:
+  label: Underwriter notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+senior_uw_notes:
+  label: Senior underwriter notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+committee_votes:
+  label: Committee votes
+  type: table
+  columns: [member_name, member_vote, member_comment]
+  rules:
+    required: true
+    min_rows: 3
+    max_rows: 9
+member_name:
+  label: Member
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Chief Risk Officer
+member_vote:
+  label: Vote
+  type: choice
+  options: [For, Against, Abstain]
+  rules:
+    required: true
+member_comment:
+  label: Comment
+  type: text
+  rules:
+    max_length: 200
+committee_minutes:
+  label: Minutes
+  type: file
+  rules:
+    required: true
+    max_files: 1
+board_resolution:
+  label: Board resolution
+  type: file
+  rules:
+    required: true
+    max_files: 1
+board_notes:
+  label: Notes
+  type: long_text
+  rules:
+    max_length: 4000

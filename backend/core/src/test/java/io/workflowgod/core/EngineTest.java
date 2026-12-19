@@ -134,7 +134,7 @@ class EngineTest {
                 .satisfies(f -> assertThat(f.value()).isNull());
         assertThat(c.answers.get("risk_notes")).isEqualTo("None");
         assertThat(c.steps.get("final_approval")).isEqualTo(CaseState.StepStatus.PENDING);
-        assertThat(engine.reopenPreview("technical_review", Engine.ReopenMode.FROM_HERE)).containsExactly("technical_review", "final_approval");
+        assertThat(engine.reopenPreview(c, "technical_review", Engine.ReopenMode.FROM_HERE)).containsExactly("technical_review", "final_approval");
     }
 
     @Test

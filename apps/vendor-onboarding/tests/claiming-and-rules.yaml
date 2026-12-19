@@ -1,0 +1,196 @@
+name: Claiming a queued task, form rules, and a group picked from the region
+steps:
+- start:
+    as: requesters
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items: []
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+    expect_error: What you are buying needs at least 1 row
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: true
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+    expect_error: Why only this vendor? is required
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: India
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: not-an-email
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+    expect_error: not in the expected format
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: EMEA
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: Personal data
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+    expect_error: Kinds of personal data is required
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: EMEA
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+- expect:
+    assigned:
+      request_triage: Procurement_EMEA
+- submit:
+    task: request_triage
+    as: procurement.india
+    answers: {}
+    expect_error: isn't in Procurement_EMEA
+- claim:
+    task: request_triage
+    as: procurement.emea
+- release:
+    task: request_triage
+    as: procurement.emea
+- claim:
+    task: request_triage
+    as: procurement.emea
+- return:
+    task: request_triage
+    as: procurement.emea
+    to: onboarding_request
+    comment: Please attach the quote
+- expect:
+    open: [onboarding_request]
+- submit:
+    task: onboarding_request
+    as: requesters
+    answers:
+      vendor_name: Acme Industrial Supplies
+      vendor_country: India
+      region: APAC
+      vendor_contact_name: Rahul Mehta
+      vendor_contact_email: rahul@acme.example
+      spend_category: Hardware
+      estimated_annual_spend: 800000
+      contract_start_date: '2027-03-01'
+      contract_term_months: 24
+      line_items:
+      - item_description: Laptops
+        item_category: Hardware
+        item_quantity: 40
+        item_unit_price: 85000
+      - item_description: Setup service
+        item_category: Services
+        item_quantity: 1
+        item_unit_price: 120000
+      data_access: None
+      system_access: false
+      sole_source: false
+      business_need: Our field engineers need new laptops because the current ones are five years old and failing.
+      alternatives_considered: Two other suppliers quoted higher prices.
+- expect:
+    assigned:
+      request_triage: Procurement_APAC
+- reject:
+    task: request_triage
+    as: procurement.apac
+    reason: Already a vendor
+- expect:
+    status: REJECTED
+    open: []

@@ -1,0 +1,181 @@
+name: An unsecured loan skips collateral; screening gaps must be explained; a send-back returns to the application
+steps:
+- start:
+    as: relationshipmanagers
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: bad
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: West
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 15000000
+      loan_tenure_months: 60
+      loan_secured: true
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral:
+      - collateral_type: Property
+        collateral_description: Factory, Surat
+        collateral_declared_value: 40000000
+      - collateral_type: Deposits
+        collateral_description: Fixed deposit
+        collateral_declared_value: 2000000
+      guarantors:
+      - guarantor_name: Ramesh Shah
+        guarantor_relationship: Promoter
+        guarantor_pan: ABCPS1234K
+        guarantor_net_worth: 80000000
+      application_documents:
+      - app_doc_type: Audited financials
+        app_doc_file:
+        - id: a1
+          name: fin.pdf
+      - app_doc_type: Bank statements
+        app_doc_file:
+        - id: a2
+          name: bank.pdf
+    expect_error: PAN is not in the expected format
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: AABCS1234K
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: West
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 15000000
+      loan_tenure_months: 60
+      loan_secured: true
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral: null
+      guarantors:
+      - guarantor_name: Ramesh Shah
+        guarantor_relationship: Promoter
+        guarantor_pan: ABCPS1234K
+        guarantor_net_worth: 80000000
+      application_documents: []
+    expect_error: Collateral offered needs at least 1 row
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: AABCS1234K
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: West
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 3000000
+      loan_tenure_months: 60
+      loan_secured: false
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral: null
+      guarantors: null
+      application_documents:
+      - app_doc_type: Audited financials
+        app_doc_file:
+        - id: a1
+          name: fin.pdf
+      - app_doc_type: Bank statements
+        app_doc_file:
+        - id: a2
+          name: bank.pdf
+- submit:
+    task: application_screening
+    as: branchops.west
+    answers:
+      screening_complete: false
+    expect_error: What is missing is required
+- return:
+    task: application_screening
+    as: branchops.west
+    to: loan_application
+    comment: Add GST returns
+- submit:
+    task: loan_application
+    as: relationshipmanagers
+    answers:
+      borrower_name: Shakti Textiles Pvt Ltd
+      borrower_constitution: Private limited
+      borrower_pan: AABCS1234K
+      borrower_industry: Manufacturing
+      years_in_operation: 12
+      branch_region: West
+      business_address: Plot 7, GIDC, Surat
+      promoter_background: Run by the Shah family for twelve years, second generation now in charge.
+      loan_product: Term loan
+      loan_amount: 3000000
+      loan_tenure_months: 60
+      loan_secured: false
+      loan_purpose: Buy two new weaving machines to double capacity for a signed export order.
+      repayment_source: Cash flow from the export contract.
+      financials:
+      - fin_year: 2025-26
+        fin_revenue: 90000000
+        fin_net_profit: 6000000
+      collateral: null
+      guarantors: null
+      application_documents:
+      - app_doc_type: Audited financials
+        app_doc_file:
+        - id: a1
+          name: fin.pdf
+      - app_doc_type: Bank statements
+        app_doc_file:
+        - id: a2
+          name: bank.pdf
+- submit:
+    task: application_screening
+    as: branchops.west
+    answers:
+      screening_complete: true
+- submit:
+    task: negative_list_check
+    as: complianceofficers
+    answers:
+      negative_list_hit: false
+- submit:
+    task: customer_consent
+    as: relationshipmanagers
+    answers:
+      consent_form:
+      - id: consent
+        name: consent.pdf
+      consent_date: '2027-01-05'
+- submit:
+    task: kyc_verification
+    as: kycops
+    answers:
+      kyc_status: Verified
+- expect:
+    skipped: [collateral_valuation, environmental_social_review]
+    done: [guarantor_verification]

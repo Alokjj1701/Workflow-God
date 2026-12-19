@@ -1,0 +1,113 @@
+vendor_id:
+  label: Vendor ID
+  type: text
+  help: V followed by six digits
+  rules:
+    required: true
+    pattern: V[0-9]{6}
+  example: V104233
+payment_currency:
+  label: Payment currency
+  type: choice
+  options: [INR, USD, EUR, GBP, SGD]
+  rules:
+    required: true
+erp_vendor_site:
+  label: ERP vendor site
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: ACME-MUM-01
+ap_ledger:
+  label: Payables ledger
+  type: choice
+  options: [Domestic, International, Intercompany]
+  rules:
+    required: true
+payment_terms:
+  label: Payment terms
+  type: choice
+  options: [Net 30, Net 45, Net 60, Net 90]
+  rules:
+    required: true
+early_payment_discount:
+  label: Is there an early payment discount?
+  type: yes_no
+access_systems:
+  label: Systems to grant access to
+  type: multi_choice
+  options: [ERP, Ticketing, Data warehouse, File transfer, VPN]
+  rules:
+    required: true
+access_expiry:
+  label: Access ends on
+  type: date
+  rules:
+    required: true
+access_ticket:
+  label: Access request ticket
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: ITA-55120
+kpi_table:
+  label: Performance measures
+  type: table
+  columns: [kpi_name, kpi_target, kpi_frequency]
+  rules:
+    required: true
+    min_rows: 1
+    max_rows: 12
+kpi_name:
+  label: Measure
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: On-time delivery
+kpi_target:
+  label: Target
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: 98%
+kpi_frequency:
+  label: Reviewed
+  type: choice
+  options: [Monthly, Quarterly, Yearly]
+  rules:
+    required: true
+review_cadence:
+  label: Business reviews
+  type: choice
+  options: [Monthly, Quarterly, Twice a year]
+  rules:
+    required: true
+kickoff_date:
+  label: Kick-off meeting date
+  type: date
+  rules:
+    required: true
+kickoff_attendees:
+  label: Who attended the kick-off
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+requester_satisfied:
+  label: Is everything ready for the vendor to start?
+  type: yes_no
+final_decision:
+  label: Final decision
+  type: choice
+  options: [Onboarding complete, Complete with follow-ups]
+  rules:
+    required: true
+final_notes:
+  label: Closing notes
+  type: long_text
+  rules:
+    max_length: 4000

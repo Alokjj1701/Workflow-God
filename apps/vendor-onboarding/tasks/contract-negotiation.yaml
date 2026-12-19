@@ -1,0 +1,26 @@
+key: contract_negotiation
+number: 24
+title: Negotiate the contract
+description: Record each clause discussed and where it landed.
+assigned_to: group:Legal_{region}
+fallback: group:LegalOps
+due_in: 1w
+form:
+- section: Contract
+  fields:
+  - contract_type
+  - governing_law
+  - liability_cap
+  - contract_draft
+  read_only: true
+- section: Negotiation
+  fields:
+  - negotiation_log
+  - redlined_contract
+buttons:
+  submit:
+    label: Negotiation finished
+  return:
+    label: Back to drafting
+    to: [contract_drafting]
+    comment: required

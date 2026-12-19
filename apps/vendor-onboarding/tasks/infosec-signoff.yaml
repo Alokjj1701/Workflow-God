@@ -1,0 +1,29 @@
+key: infosec_signoff
+number: 43
+title: Security sign-off
+description: Approve the vendor from a security point of view.
+assigned_to: group:InfoSecLeads
+due_in: 2d
+form:
+- section: Findings
+  fields:
+  - security_risk
+  - pentest_findings_open
+  - architecture_pattern
+  - continuity_rto_hours
+  - remediation_actions
+  read_only: true
+- section: Decision
+  fields:
+  - infosec_decision
+  - infosec_signoff_notes
+buttons:
+  submit:
+    label: Sign off
+  return:
+    label: Send back
+    to: [infosec_triage]
+    comment: required
+  reject:
+    label: 'Reject: security'
+    reason: required

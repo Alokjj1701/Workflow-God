@@ -1,0 +1,20 @@
+key: valuation_report
+number: 41
+title: Value the collateral
+description: Give the value and the method used.
+assigned_to: group:Valuers_{collateral_type}
+fallback: group:CollateralManagement
+due_in: 1w
+form:
+- section: Collateral item
+  include: collateral_item
+  read_only: true
+- section: Valuation
+  columns: 2
+  fields:
+  - valuation_method
+  - collateral_value
+  - valuation_report
+buttons:
+  submit:
+    label: Valuation done

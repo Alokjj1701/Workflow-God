@@ -1,0 +1,59 @@
+duplicate_check:
+  label: Duplicate vendor check
+  type: choice
+  options: [No match, Possible duplicate, Already a vendor]
+  rules:
+    required: true
+sourcing_method:
+  label: Sourcing method
+  type: choice
+  options: [Competitive tender, Direct award, Framework agreement]
+  rules:
+    required: true
+country_risk:
+  label: Country risk
+  type: choice
+  options: [Low, Medium, High]
+  rules:
+    required: true
+triage_notes:
+  label: Triage notes
+  type: long_text
+  rules:
+    max_length: 4000
+coi_exists:
+  label: Do you have any personal or financial link to this vendor?
+  type: yes_no
+coi_details:
+  label: Describe the link
+  type: long_text
+  rules:
+    max_length: 4000
+budget_code:
+  label: Budget code
+  type: text
+  help: Two letters, a dash and four digits
+  rules:
+    required: true
+    pattern: '[A-Z]{2}-[0-9]{4}'
+  example: CC-2041
+budget_available:
+  label: Is the budget available this year?
+  type: yes_no
+budget_comments:
+  label: Comments
+  type: long_text
+  rules:
+    max_length: 4000
+invitation_sent_on:
+  label: Invitation sent on
+  type: date
+  rules:
+    required: true
+portal_reference:
+  label: Supplier portal reference
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: SUP-88213

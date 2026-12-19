@@ -1,5 +1,5 @@
-# Sample people for trying the app locally. There is no password in the MVP:
-# you pick who you are from the menu. Real sign-in comes later.
+# Sample people for trying the app locally and for the saved tests in tests/. The server loads them
+# as test people (password Workflow-God-1) unless WG_SEED_SAMPLE_USERS=false. Meera is an admin.
 asha:  { name: Asha Rao,    groups: [Requesters] }
 priya: { name: Priya Shah,  groups: [Reviewers] }
 lena:  { name: Lena Gomes,  groups: [Legal] }

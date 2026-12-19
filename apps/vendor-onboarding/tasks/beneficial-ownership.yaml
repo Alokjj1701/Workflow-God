@@ -1,0 +1,22 @@
+key: beneficial_ownership
+number: 11
+title: Verify beneficial owners
+description: Trace ownership to the people at the top.
+assigned_to: group:KYC_{region}
+fallback: group:Compliance
+due_in: 3d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Declared owners
+  fields:
+  - ownership_table
+  read_only: true
+- section: Beneficial owners
+  fields:
+  - ubo_table
+  - ubo_verified
+buttons:
+  submit:
+    label: Owners verified

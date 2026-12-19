@@ -1,0 +1,18 @@
+key: loan_account_setup
+number: 30
+title: Set up the loan account
+description: Open the loan account and load the repayment schedule.
+assigned_to: group:LoanOps
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Account
+  columns: 2
+  fields:
+  - loan_account_number
+  - repayment_schedule
+buttons:
+  submit:
+    label: Account open

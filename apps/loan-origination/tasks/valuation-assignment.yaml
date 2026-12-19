@@ -1,0 +1,18 @@
+key: valuation_assignment
+number: 39
+title: Assign a valuer
+description: Pick an empanelled valuer for this collateral.
+assigned_to: group:CollateralManagement
+due_in: 1d
+form:
+- section: Collateral item
+  include: collateral_item
+  read_only: true
+- section: Assignment
+  columns: 2
+  fields:
+  - valuer_assigned
+  - valuation_due
+buttons:
+  submit:
+    label: Valuer assigned

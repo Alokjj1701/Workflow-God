@@ -1,0 +1,29 @@
+key: bank_details_approval
+number: 50
+title: Approve bank details
+description: A second person approves the verified bank details.
+assigned_to: group:TreasuryApprovers
+due_in: 2d
+form:
+- section: Bank account
+  fields:
+  - bank_name
+  - bank_account_name
+  - bank_account_number
+  - bank_code
+  - callback_confirmed
+  - callback_notes
+  read_only: true
+- section: Approval
+  fields:
+  - bank_approval_notes
+buttons:
+  submit:
+    label: Approve
+  return:
+    label: Send back
+    to: [bank_details_capture]
+    comment: required
+  reject:
+    label: 'Reject: possible fraud'
+    reason: required

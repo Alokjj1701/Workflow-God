@@ -5,6 +5,7 @@ import io.workflowgod.core.load.AppLoader;
 import io.workflowgod.core.load.LoadResult;
 import io.workflowgod.core.load.Problem;
 import io.workflowgod.core.model.AppDefinition;
+import io.workflowgod.core.model.Assignment;
 import io.workflowgod.core.model.FieldDef;
 import io.workflowgod.core.model.FieldPlacement;
 import io.workflowgod.core.model.FormSection;
@@ -54,6 +55,7 @@ public final class Checker {
         app.questionSets().values().forEach(this::checkQuestionSet);
         app.tasks().values().forEach(this::checkTask);
         app.workflows().values().forEach(this::checkWorkflow);
+        checkSubflowLoops();
         checkTaskNumbers();
         checkUnused();
     }
@@ -82,11 +84,36 @@ public final class Checker {
     private void checkFields() {
         for (FieldDef f : app.fields().values()) {
             String where = f.key();
-            if ("choice".equals(f.type()) && f.options().isEmpty()) {
-                error(f.file(), where, "A choice field needs a list of options");
+            boolean choice = "choice".equals(f.type()) || "multi_choice".equals(f.type());
+            if (choice && f.options().isEmpty()) {
+                error(f.file(), where, "A " + f.type().replace('_', ' ') + " field needs a list of options");
             }
-            if (!"choice".equals(f.type()) && !f.options().isEmpty()) {
-                warning(f.file(), where, "Options are only used by choice fields");
+            if (!choice && !f.options().isEmpty()) {
+                warning(f.file(), where, "Options are only used by choice and multi_choice fields");
+            }
+            if (f.isTable()) {
+                if (f.columns().isEmpty()) {
+                    error(f.file(), where, "A table needs columns: the keys of the fields in each row");
+                }
+                for (String c : f.allColumns()) {
+                    FieldDef col = app.field(c);
+                    if (col == null) {
+                        error(f.file(), where + ".columns", "There is no field called '" + c + "'");
+                    } else if (col.isTable()) {
+                        error(f.file(), where + ".columns", "'" + c + "' is a table; a table can't hold another table");
+                    }
+                }
+            } else if (!f.columns().isEmpty() || !f.resultColumns().isEmpty()) {
+                warning(f.file(), where, "Columns are only used by table fields");
+            }
+            if (f.rules() != null) {
+                boolean rows = f.isTable() || "multi_choice".equals(f.type());
+                if (!rows && (f.rules().minRows() != null || f.rules().maxRows() != null)) {
+                    error(f.file(), where, "min_rows and max_rows only work on table and multi_choice fields");
+                }
+                if (!"file".equals(f.type()) && f.rules().maxFiles() != null) {
+                    error(f.file(), where, "max_files only works on file fields");
+                }
             }
             boolean numeric = "number".equals(f.type()) || "money".equals(f.type());
             if (!numeric && f.rules() != null && (f.rules().min() != null || f.rules().max() != null)) {
@@ -110,7 +137,7 @@ public final class Checker {
     }
 
     private void checkTask(TaskDef t) {
-        group(t.file(), "assigned_to", t.assignedGroup());
+        checkAssignment(t);
         Map<String, String> seen = new HashMap<>();
         for (int i = 0; i < t.form().size(); i++) {
             FormSection s = t.form().get(i);
@@ -144,6 +171,46 @@ public final class Checker {
         }
     }
 
+    /** A fixed group must exist. A group picked from an answer is checked for every option of the field. */
+    private void checkAssignment(TaskDef t) {
+        Assignment a = t.assignment();
+        if (t.fallbackGroup() != null) {
+            group(t.file(), "fallback", t.fallbackGroup());
+        }
+        if (a.kind() == Assignment.Kind.STARTER) {
+            return;
+        }
+        if (!a.dynamic()) {
+            group(t.file(), "assigned_to", a.groupTemplate());
+            return;
+        }
+        for (String key : a.fieldKeys()) {
+            FieldDef f = app.field(key);
+            if (f == null) {
+                error(t.file(), "assigned_to", "The group is picked from '" + key + "', which is not a field");
+                continue;
+            }
+            if (!"choice".equals(f.type())) {
+                warning(t.file(), "assigned_to", "The group is picked from '" + key + "', which is not a choice field, so it can't be checked in advance"
+                        + (t.fallbackGroup() == null ? ". Add a fallback group" : ""));
+                continue;
+            }
+            if (a.fieldKeys().size() == 1) {
+                List<String> missing = new ArrayList<>();
+                for (String option : f.options()) {
+                    String g = a.withValue(key, option);
+                    if (!app.groups().containsKey(g)) {
+                        missing.add(g);
+                    }
+                }
+                if (!missing.isEmpty()) {
+                    error(t.file(), "assigned_to", "These groups are missing from groups.yaml: " + String.join(", ", missing)
+                            + " (one for each option of '" + key + "')");
+                }
+            }
+        }
+    }
+
     private void placement(String file, String where, FieldPlacement p, FormSection section) {
         FieldDef f = app.field(p.field());
         if (f == null) {
@@ -169,9 +236,27 @@ public final class Checker {
         for (WorkflowDef.StepDef s : w.steps()) {
             String where = "steps." + s.key();
             if (!keys.add(s.key())) {
-                error(w.file(), where, "Task '" + s.task() + "' is used twice in this workflow. For now each task is used once per workflow");
+                error(w.file(), where, "'" + s.key() + "' is used twice in this workflow. For now each task or sub-workflow is used once per workflow");
             }
-            if (!app.tasks().containsKey(s.task())) {
+            if (s.isSubflow()) {
+                WorkflowDef sub = app.workflow(s.subflow());
+                if (sub == null) {
+                    error(w.file(), where, "There is no workflow called '" + s.subflow() + "'");
+                } else if (sub.key().equals(w.key())) {
+                    error(w.file(), where, "A workflow can't run itself as a sub-workflow");
+                }
+                if (app.tasks().containsKey(s.key())) {
+                    error(w.file(), where, "'" + s.key() + "' is both a task and a sub-workflow; rename the workflow so steps can be told apart");
+                }
+                if (s.forEach() != null) {
+                    FieldDef table = app.field(s.forEach());
+                    if (table == null) {
+                        error(w.file(), where + ".for_each", "There is no field called '" + s.forEach() + "'");
+                    } else if (!table.isTable()) {
+                        error(w.file(), where + ".for_each", "'" + s.forEach() + "' is not a table, so there are no rows to start child cases for");
+                    }
+                }
+            } else if (!app.tasks().containsKey(s.task())) {
                 error(w.file(), where, "There is no task called '" + s.task() + "'");
             }
             condition(w.file(), where + ".when", s.when());
@@ -192,19 +277,47 @@ public final class Checker {
                 return;
             }
         }
-        // Send-back targets must be earlier steps of the workflow.
+        // Send-back targets must be earlier task steps of the same workflow.
         for (WorkflowDef.StepDef s : w.steps()) {
-            TaskDef t = app.task(s.task());
+            TaskDef t = s.isSubflow() ? null : app.task(s.task());
             if (t == null || t.buttons().returnButton() == null) {
                 continue;
             }
             Set<String> upstream = w.upstreamOf(s.key());
             for (String target : t.buttons().returnButton().to()) {
-                if (keys.contains(target) && !upstream.contains(target)) {
+                WorkflowDef.StepDef ts = w.step(target);
+                if (ts != null && ts.isSubflow()) {
+                    error(t.file(), "buttons.return.to", "'" + target + "' is a sub-workflow; a case can only be sent back to a task");
+                } else if (ts != null && !upstream.contains(target)) {
                     error(t.file(), "buttons.return.to", "'" + target + "' does not come before '" + s.key() + "' in workflow '" + w.key() + "', so a case can't be sent back to it");
-                }
-                if (!keys.contains(target)) {
+                } else if (ts == null) {
                     error(t.file(), "buttons.return.to", "'" + target + "' is not a step of workflow '" + w.key() + "'");
+                }
+            }
+        }
+    }
+
+    /** Sub-workflows must not run each other in a circle. */
+    private void checkSubflowLoops() {
+        for (WorkflowDef w : app.workflows().values()) {
+            Set<String> seen = new HashSet<>();
+            List<String> queue = new ArrayList<>(List.of(w.key()));
+            while (!queue.isEmpty()) {
+                WorkflowDef cur = app.workflow(queue.remove(0));
+                if (cur == null) {
+                    continue;
+                }
+                for (WorkflowDef.StepDef s : cur.steps()) {
+                    if (!s.isSubflow()) {
+                        continue;
+                    }
+                    if (s.subflow().equals(w.key()) && !cur.key().equals(w.key())) {
+                        error(w.file(), "steps", "Workflow '" + w.key() + "' ends up running itself through sub-workflow '" + cur.key() + "'");
+                        return;
+                    }
+                    if (seen.add(s.subflow())) {
+                        queue.add(s.subflow());
+                    }
                 }
             }
         }
@@ -221,7 +334,13 @@ public final class Checker {
 
     private void checkUnused() {
         Set<String> used = new HashSet<>();
-        app.tasks().values().forEach(t -> app.placedFields(t).forEach(pf -> used.add(pf.placement().field())));
+        app.tasks().values().forEach(t -> app.placedFields(t).forEach(pf -> {
+            used.add(pf.placement().field());
+            FieldDef f = app.field(pf.placement().field());
+            if (f != null) {
+                used.addAll(f.allColumns());
+            }
+        }));
         for (FieldDef f : app.fields().values()) {
             if (!used.contains(f.key()) && !f.retired()) {
                 warning(f.file(), f.key(), "Field '" + f.key() + "' is not on any form");
@@ -232,6 +351,14 @@ public final class Checker {
         for (TaskDef t : app.tasks().values()) {
             if (!tasksUsed.contains(t.key())) {
                 warning(t.file(), "key", "Task '" + t.key() + "' is not used by any workflow");
+            }
+        }
+        Set<String> runs = new HashSet<>();
+        runs.add(app.app().start());
+        app.workflows().values().forEach(w -> w.steps().stream().filter(WorkflowDef.StepDef::isSubflow).forEach(s -> runs.add(s.subflow())));
+        for (WorkflowDef w : app.workflows().values()) {
+            if (!runs.contains(w.key())) {
+                warning(w.file(), "key", "Workflow '" + w.key() + "' is never started: it isn't the app's start workflow or anyone's sub-workflow");
             }
         }
     }

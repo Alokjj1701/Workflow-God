@@ -1,0 +1,16 @@
+key: guarantor_credit_check
+number: 45
+title: Check the guarantor's credit
+description: Pull the guarantor's bureau score.
+assigned_to: group:CreditBureau
+due_in: 1d
+form:
+- section: Guarantor
+  include: guarantor_item
+  read_only: true
+- section: Bureau
+  fields:
+  - guarantor_score
+buttons:
+  submit:
+    label: Check done

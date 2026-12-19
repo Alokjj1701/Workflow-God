@@ -1,0 +1,22 @@
+key: sanction_letter
+number: 24
+title: Issue the sanction letter
+description: Issue the sanction letter with the approved terms.
+assigned_to: group:CreditAdmin
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Sanction
+  columns: 2
+  fields:
+  - sanctioned_amount
+  - sanction_date
+  - sanction_letter
+buttons:
+  submit:
+    label: Letter issued

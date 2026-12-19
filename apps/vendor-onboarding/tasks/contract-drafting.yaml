@@ -1,0 +1,26 @@
+key: contract_drafting
+number: 23
+title: Draft the contract
+description: Draft the contract using the right template.
+assigned_to: group:Legal_{region}
+fallback: group:LegalOps
+due_in: 5d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Risk conditions
+  fields:
+  - risk_conditions
+  - compliance_conditions
+  read_only: true
+- section: Contract
+  columns: 2
+  fields:
+  - contract_type
+  - governing_law
+  - liability_cap
+  - contract_draft
+buttons:
+  submit:
+    label: Draft ready

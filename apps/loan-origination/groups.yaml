@@ -1,0 +1,90 @@
+RelationshipManagers:
+  description: Bankers who bring in and look after business customers
+BranchOps_North:
+  description: Branch operations, North zone
+BranchOps_South:
+  description: Branch operations, South zone
+BranchOps_East:
+  description: Branch operations, East zone
+BranchOps_West:
+  description: Branch operations, West zone
+KYCOps:
+  description: Customer identity checks
+AMLCompliance:
+  description: Anti-money-laundering screening
+CreditBureau:
+  description: Credit bureau checks
+FraudControl:
+  description: Fraud screening
+FraudInvestigators:
+  description: Field fraud investigation
+FraudLeads:
+  description: Fraud case decisions
+CreditAnalysts_North:
+  description: Credit analysts, North zone
+CreditAnalysts_South:
+  description: Credit analysts, South zone
+CreditAnalysts_East:
+  description: Credit analysts, East zone
+CreditAnalysts_West:
+  description: Credit analysts, West zone
+IndustryRisk:
+  description: Sector and industry risk
+FieldVerification:
+  description: Business premises visits
+CollateralManagement:
+  description: Collateral desk
+Valuers_Property:
+  description: Valuers for property
+Valuers_Vehicle:
+  description: Valuers for vehicle
+Valuers_Machinery:
+  description: Valuers for machinery
+Valuers_Receivables:
+  description: Valuers for receivables
+Valuers_Deposits:
+  description: Valuers for deposits
+LegalVerification:
+  description: Lawyers checking titles and documents
+TaxDesk:
+  description: Tax compliance checks
+ESGRisk:
+  description: Environmental and social risk
+RiskOfficers:
+  description: Internal risk rating
+PricingDesk:
+  description: Loan pricing
+DeviationApprovers:
+  description: Approve pricing and policy deviations
+Underwriters:
+  description: Credit underwriters
+SeniorUnderwriters:
+  description: Senior underwriters
+CreditCommittee:
+  description: Credit committee members
+BoardCreditCommittee:
+  description: Board credit committee secretariat
+CreditAdmin:
+  description: Credit administration
+DocumentationTeam:
+  description: Loan documentation
+InsuranceDesk:
+  description: Insurance of collateral
+ComplianceOfficers:
+  description: Compliance officers
+LoanOps:
+  description: Loan account set-up
+DisbursementOps:
+  description: Disbursement checks
+Treasury:
+  description: Releases funds
+CreditMonitoring:
+  description: Covenant monitoring
+LoanAudit:
+  description: Internal audit of loan files
+CustomerService:
+  description: Customer service
+PortfolioManagement:
+  description: Looks after the loan book
+LendingAdmins:
+  description: 'Run the lending process: reopen, fix answers, reassign'

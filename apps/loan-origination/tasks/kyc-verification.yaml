@@ -1,0 +1,19 @@
+key: kyc_verification
+number: 5
+title: KYC verification
+description: Verify the business and its promoters.
+assigned_to: group:KYCOps
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: KYC
+  fields:
+  - kyc_status
+  - field: kyc_exceptions
+    required_when: kyc_status = "Verified with exceptions"
+  - ckyc_number
+buttons:
+  submit:
+    label: KYC done

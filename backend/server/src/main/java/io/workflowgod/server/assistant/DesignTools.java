@@ -138,7 +138,7 @@ public class DesignTools {
 
     private Working working(User user) {
         DraftView d = design.draft(user);
-        return d == null ? new Working(design.liveFiles(), design.liveVersion(), 0) : new Working(d.files(), d.baseVersion(), d.revision());
+        return d == null ? new Working(design.liveFiles(user), design.liveVersion(user), 0) : new Working(d.files(), d.baseVersion(), d.revision());
     }
 
     private void save(User user, Working w, Map<String, String> files, String via) {
@@ -149,7 +149,7 @@ public class DesignTools {
     // ----------------------------------------------------------------- tools
 
     private Result listFiles(User user) {
-        Map<String, String> live = byPath(design.liveFiles());
+        Map<String, String> live = byPath(design.liveFiles(user));
         Working w = working(user);
         StringBuilder sb = new StringBuilder();
         for (DesignFile f : w.files()) {
@@ -242,11 +242,11 @@ public class DesignTools {
 
     private Result describe(User user) {
         Working w = working(user);
-        LoadResult r = design.load(w.files());
+        LoadResult r = design.load(user, w.files());
         StringBuilder sb = new StringBuilder();
-        Map<String, String> live = byPath(design.liveFiles());
+        Map<String, String> live = byPath(design.liveFiles(user));
         List<String> changed = w.files().stream().filter(f -> !Objects.equals(live.get(f.path()), f.content())).map(DesignFile::path).toList();
-        sb.append("Live version: ").append(design.liveVersion()).append(". ")
+        sb.append("Live version: ").append(design.liveVersion(user)).append(". ")
                 .append(changed.isEmpty() ? "The draft matches the live design." : "Draft differs from live in: " + String.join(", ", changed)).append("\n\n");
         if (!r.ok()) {
             sb.append("The draft can't be read as a whole yet. Problems:\n");
@@ -260,21 +260,23 @@ public class DesignTools {
         sb.append("Groups:\n");
         a.groups().values().forEach(g -> sb.append("- ").append(g.key()).append(g.description() == null ? "" : ": " + g.description()).append('\n'));
         sb.append("\nPeople (sample-users.yaml):\n");
-        registryPeople(w).forEach((id, groups) -> sb.append("- ").append(id).append(": ").append(groups).append('\n'));
+        registryPeople(user, w).forEach((id, groups) -> sb.append("- ").append(id).append(": ").append(groups).append('\n'));
         for (WorkflowDef wf : a.workflows().values()) {
             sb.append("\nWorkflow ").append(wf.key()).append(wf.title() == null ? "" : " \"" + wf.title() + "\"").append(" (").append(wf.file()).append(")")
-                    .append(wf.key().equals(a.app().start()) ? ", the one cases follow" : "").append(":\n");
+                    .append(wf.key().equals(a.app().start()) ? ", the one cases follow" : ", a sub-workflow").append(":\n");
             for (WorkflowDef.StepDef s : wf.steps()) {
-                TaskDef t = a.task(s.task());
-                sb.append("- step ").append(s.key()).append(" -> task ").append(s.task())
-                        .append(t == null ? "" : " \"" + t.title() + "\" by " + t.assignedGroup())
+                TaskDef t = s.isSubflow() ? null : a.task(s.task());
+                sb.append("- step ").append(s.key()).append(s.isSubflow() ? " -> sub-workflow " + s.subflow()
+                                + (s.forEach() == null ? "" : ", one child case per row of " + s.forEach())
+                                + (s.rejectsCase() ? ", a rejected child rejects the case" : "") : " -> task " + s.task())
+                        .append(t == null ? "" : " \"" + t.title() + "\" by " + t.assigneeLabel() + (t.dueIn() == null ? "" : ", due in " + t.dueIn()))
                         .append(s.after().isEmpty() ? ", first" : ", after " + String.join(" and ", s.after()))
                         .append(s.when() == null ? "" : ", only when " + s.when()).append('\n');
             }
         }
         sb.append("\nTasks:\n");
         for (TaskDef t : a.tasksInOrder().values()) {
-            sb.append("- ").append(t.key()).append(" #").append(t.number()).append(" \"").append(t.title()).append("\" (").append(t.file()).append("), done by ").append(t.assignedGroup()).append('\n');
+            sb.append("- ").append(t.key()).append(" #").append(t.number()).append(" \"").append(t.title()).append("\" (").append(t.file()).append("), done by ").append(t.assigneeLabel()).append('\n');
             for (FormSection sec : t.form()) {
                 sb.append("    section \"").append(sec.title()).append("\"").append(sec.include() == null ? "" : " includes question set " + sec.include())
                         .append(sec.readOnly() ? ", read only" : "").append(sec.visibleTo().isEmpty() ? "" : ", visible to " + sec.visibleTo())
@@ -302,7 +304,7 @@ public class DesignTools {
 
     private Result whoCanSee(User user, String field) {
         Working w = working(user);
-        LoadResult r = design.load(w.files());
+        LoadResult r = design.load(user, w.files());
         if (!r.ok()) {
             return Result.fail("The draft has problems, so visibility can't be worked out. Run check_draft.", "Draft has problems");
         }
@@ -311,7 +313,7 @@ public class DesignTools {
         if (f == null) {
             return Result.fail("There is no question with key " + field + ".", "No question " + field);
         }
-        Map<String, Set<String>> people = registryPeople(w);
+        Map<String, Set<String>> people = registryPeople(user, w);
         StringBuilder sb = new StringBuilder("\"" + f.label() + "\" (" + field + "):\n");
         boolean anywhere = false;
         for (TaskDef t : a.tasksInOrder().values()) {
@@ -324,8 +326,8 @@ public class DesignTools {
                 if (!pf.placement().visibleTo().isEmpty()) {
                     who = who.isEmpty() ? new ArrayList<>(pf.placement().visibleTo()) : who.stream().filter(pf.placement().visibleTo()::contains).toList();
                 }
-                sb.append("- on \"").append(t.title()).append("\" (done by ").append(t.assignedGroup()).append("), section \"").append(pf.section().title()).append("\": ")
-                        .append(pf.readOnly() ? "shown read only" : "filled in by " + t.assignedGroup())
+                sb.append("- on \"").append(t.title()).append("\" (done by ").append(t.assigneeLabel()).append("), section \"").append(pf.section().title()).append("\": ")
+                        .append(pf.readOnly() ? "shown read only" : "filled in by " + t.assigneeLabel())
                         .append(", visible to ").append(who.isEmpty() ? "everyone on the case" : String.join(", ", who));
                 if (pf.section().visibleWhen() != null || pf.placement().visibleWhen() != null) {
                     sb.append(", only when ").append(Objects.requireNonNullElse(pf.placement().visibleWhen(), pf.section().visibleWhen()));
@@ -345,7 +347,7 @@ public class DesignTools {
 
     // --------------------------------------------------------------- helpers
 
-    private Map<String, Set<String>> registryPeople(Working w) {
+    private Map<String, Set<String>> registryPeople(User user, Working w) {
         Map<String, Set<String>> out = new LinkedHashMap<>();
         String text = w.byPath().get("sample-users.yaml");
         try {
@@ -361,7 +363,7 @@ public class DesignTools {
         } catch (Exception ignored) {
             // fall back to the live people
         }
-        registry.users().values().forEach(u -> out.put(u.id() + " (" + u.name() + ")", u.groups()));
+        design.app(user).sampleUsers().values().forEach(u -> out.put(u.id() + " (" + u.name() + ")", u.groups()));
         return out;
     }
 

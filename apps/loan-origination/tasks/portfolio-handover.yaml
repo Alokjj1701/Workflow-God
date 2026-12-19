@@ -1,0 +1,18 @@
+key: portfolio_handover
+number: 35
+title: Hand over to the portfolio team
+description: Name the portfolio manager and review frequency.
+assigned_to: group:PortfolioManagement
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Handover
+  columns: 2
+  fields:
+  - portfolio_manager
+  - review_frequency
+buttons:
+  submit:
+    label: Handed over

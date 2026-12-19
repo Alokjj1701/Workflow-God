@@ -1,6 +1,8 @@
 package io.workflowgod.server.cases;
 
+import io.workflowgod.core.engine.CaseFlow;
 import io.workflowgod.core.engine.CaseState;
+import io.workflowgod.core.engine.ChildLink;
 import io.workflowgod.core.engine.Engine;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.Outcome;
@@ -14,6 +16,8 @@ import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.notify.NotificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,136 +25,331 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Loads a case, lets the engine change it, and saves the result and its history in one transaction. */
+
+/**
+ * Loads a case, lets the engine change it, and saves the result and its history in one
+ * transaction. Parents and child cases move together through {@link CaseFlow}; notifications for
+ * whatever changed are written in the same transaction.
+ */
 @Service
 public class CaseService {
 
     private final AppRegistry apps;
     private final CaseRepository repo;
     private final WgProperties props;
+    private final Directory directory;
+    private final NotificationService notices;
 
-    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props) {
+    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices) {
         this.apps = apps;
         this.repo = repo;
         this.props = props;
+        this.directory = directory;
+        this.notices = notices;
     }
 
-    // ---------------------------------------------------------------- people
+    // ---------------------------------------------------------------- people and apps
 
+    /** An active person from the directory, for callers that only have an id (MCP tokens). */
     public User user(String id) {
-        if (id == null || id.isBlank()) {
-            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Pick who you are first");
-        }
-        User u = apps.users().get(id);
-        if (u == null) {
-            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "There is no person '" + id + "'");
-        }
-        return u;
+        return directory.find(id).filter(Directory.Person::active).map(Directory.Person::asUser)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.NOT_ALLOWED, "There is no active person '" + id + "'"));
     }
 
-    public List<Views.Me> people() {
-        return apps.users().values().stream().map(this::me).toList();
+    public Views.Me me(Directory.Person p) {
+        User u = p.asUser();
+        List<Views.AppRef> refs = appRefs(u);
+        return new Views.Me(p.id(), p.name(), p.email(), List.copyOf(p.groups()), u.admin(), refs.stream().anyMatch(Views.AppRef::canStart),
+                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs);
     }
 
-    public Views.Me me(User u) {
-        Engine e = apps.engine();
-        List<String> starters = e.app().app().whoCanStart();
-        return new Views.Me(u.id(), u.name(), List.copyOf(u.groups()), e.isAdmin(u), starters.isEmpty() || u.inAny(starters));
+    public List<Views.AppRef> appRefs(User u) {
+        return apps.slots().stream().map(s -> {
+            List<String> starters = s.current().app().whoCanStart();
+            return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(), starters.isEmpty() || u.inAny(starters));
+        }).toList();
     }
 
-    public Views.AppInfoView appInfo() {
-        AppDefinition a = apps.current();
+    public Views.AppInfoView appInfo(String key) {
+        AppRegistry.Slot slot = key == null || key.isBlank() ? apps.first() : apps.slot(key);
+        AppDefinition a = slot.current();
         List<Views.TaskInfo> tasks = a.tasksInOrder().values().stream()
-                .map(t -> new Views.TaskInfo(t.key(), t.number(), t.title(), t.assignedGroup())).toList();
-        return new Views.AppInfoView(a.app().name(), a.app().description(), apps.currentVersion(), a.contentHash(), tasks);
+                .map(t -> new Views.TaskInfo(t.key(), t.number(), t.title(), t.assigneeLabel())).toList();
+        return new Views.AppInfoView(slot.key(), a.app().name(), a.app().description(), slot.version(), a.contentHash(), tasks);
+    }
+
+    private String appName(String key) {
+        return apps.has(key) ? apps.slot(key).current().app().name() : key;
+    }
+
+    // ---------------------------------------------------------------- storage for CaseFlow
+
+    /** Gives CaseFlow cases from the database, remembering each one's lock version for saving. */
+    private final class Store implements CaseFlow.Store {
+        final Map<String, Integer> locks = new HashMap<>();
+
+        @Override
+        public Engine engine(CaseState s) {
+            return apps.engine(s.appKey, s.appVersion);
+        }
+
+        @Override
+        public CaseState load(String caseId) {
+            return repo.find(UUID.fromString(caseId)).map(l -> {
+                locks.put(caseId, l.lockVersion());
+                return l.state();
+            }).orElse(null);
+        }
+
+        CaseState loadOrFail(UUID caseId) {
+            CaseState s = load(caseId.toString());
+            if (s == null) {
+                throw notFound("There is no such case");
+            }
+            return s;
+        }
+
+        @Override
+        public String newId() {
+            return UUID.randomUUID().toString();
+        }
+
+        @Override
+        public long nextNumber() {
+            return repo.nextCaseNumber();
+        }
+
+        void settle(CaseState s, Outcome out, boolean created, User actor) {
+            List<CaseFlow.Touched> touched = CaseFlow.settle(this, s, out, created);
+            for (CaseFlow.Touched t : touched) {
+                if (t.created()) {
+                    repo.insert(t.state(), t.outcome());
+                } else {
+                    repo.update(t.state(), locks.get(t.state().id), t.outcome());
+                }
+            }
+            notices.afterChange(touched, actor);
+        }
     }
 
     // ---------------------------------------------------------------- actions
 
     @Transactional
-    public UUID start(User user) {
+    public UUID start(User user, String appKey) {
+        String key = appKey;
+        if (key == null || key.isBlank()) {
+            List<Views.AppRef> startable = appRefs(user).stream().filter(Views.AppRef::canStart).toList();
+            if (startable.size() != 1) {
+                throw new EngineException(EngineException.Kind.INVALID, startable.isEmpty() ? "You can't start a case in any app"
+                        : "Say which app to start a case in: " + String.join(", ", startable.stream().map(Views.AppRef::key).toList()));
+            }
+            key = startable.get(0).key();
+        }
+        AppRegistry.Slot slot = apps.slot(key);
+        Store store = new Store();
         Outcome out = Outcome.empty();
         UUID id = UUID.randomUUID();
-        CaseState s = apps.engine().start(id.toString(), repo.nextCaseNumber(), apps.currentVersion(), user, out);
-        repo.insert(s, out);
+        CaseState s = apps.engine(key, slot.version()).start(id.toString(), repo.nextCaseNumber(), slot.version(), user, out);
+        store.settle(s, out, true, user);
         return id;
     }
 
     @Transactional
     public UUID submit(String runId, Map<String, Object> answers, User user) {
-        return onRun(runId, (engine, s) -> {
+        return onRun(runId, user, (engine, s) -> {
+            checkFiles(engine, s, runId, answers);
             Outcome out = Outcome.empty();
-            engine.submit(s.state(), runId, answers, user, out);
+            engine.submit(s, runId, answers, user, out);
             return out;
         });
     }
 
     @Transactional
     public UUID sendBack(String runId, String to, String comment, User user) {
-        return onRun(runId, (engine, s) -> {
+        return onRun(runId, user, (engine, s) -> {
             Outcome out = Outcome.empty();
-            engine.sendBack(s.state(), runId, to, comment, user, out);
+            engine.sendBack(s, runId, to, comment, user, out);
             return out;
         });
     }
 
     @Transactional
     public UUID reject(String runId, String reason, User user) {
-        return onRun(runId, (engine, s) -> {
+        return onRun(runId, user, (engine, s) -> {
             Outcome out = Outcome.empty();
-            engine.reject(s.state(), runId, reason, user, out);
+            engine.reject(s, runId, reason, user, out);
             return out;
         });
     }
 
     @Transactional
     public UUID edit(String runId, Map<String, Object> answers, String reason, User user) {
-        return onRun(runId, (engine, s) -> {
+        return onRun(runId, user, (engine, s) -> {
+            checkFiles(engine, s, runId, answers);
             Outcome out = Outcome.empty();
-            engine.edit(s.state(), runId, answers, reason, user, out);
+            engine.edit(s, runId, answers, reason, user, out);
+            return out;
+        });
+    }
+
+    @Transactional
+    public UUID claim(String runId, User user) {
+        return onRun(runId, user, (engine, s) -> {
+            Outcome out = Outcome.empty();
+            engine.claim(s, runId, user, out);
+            return out;
+        });
+    }
+
+    @Transactional
+    public UUID release(String runId, User user) {
+        return onRun(runId, user, (engine, s) -> {
+            Outcome out = Outcome.empty();
+            engine.release(s, runId, user, out);
+            return out;
+        });
+    }
+
+    @Transactional
+    public UUID assign(String runId, String toUserId, String note, User admin) {
+        User to = directory.find(toUserId).filter(Directory.Person::active).map(Directory.Person::asUser)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
+        return onRun(runId, admin, (engine, s) -> {
+            Outcome out = Outcome.empty();
+            engine.assign(s, runId, to, admin, note, out);
             return out;
         });
     }
 
     @Transactional
     public void reopen(UUID caseId, String step, Engine.ReopenMode mode, boolean keepAnswers, String reason, User user) {
-        CaseRepository.Loaded loaded = load(caseId);
-        Engine engine = apps.engine(loaded.state().appVersion);
+        Store store = new Store();
+        CaseState s = store.loadOrFail(caseId);
         Outcome out = Outcome.empty();
-        engine.reopen(loaded.state(), step, mode, keepAnswers, reason, user, out);
-        repo.update(loaded.state(), loaded.lockVersion(), out);
+        apps.engine(s.appKey, s.appVersion).reopen(s, step, mode, keepAnswers, reason, user, out);
+        store.settle(s, out, false, user);
     }
 
     public List<Views.StepView> reopenPreview(UUID caseId, String step, Engine.ReopenMode mode, User user) {
-        CaseRepository.Loaded loaded = load(caseId);
-        Engine engine = apps.engine(loaded.state().appVersion);
+        CaseState s = load(caseId);
+        Engine engine = apps.engine(s.appKey, s.appVersion);
         if (!engine.isAdmin(user)) {
             throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can reopen");
         }
-        return engine.reopenPreview(step, mode).stream().map(k -> step(engine.app(), loaded.state(), k)).toList();
+        return engine.reopenPreview(s, step, mode).stream().map(k -> step(engine, s, k)).toList();
     }
 
-    @Transactional
-    public Views.FileView attach(String runId, MultipartFile file, User user) throws IOException {
+    private interface Action {
+        Outcome apply(Engine engine, CaseState s);
+    }
+
+    private UUID onRun(String runId, User user, Action action) {
         UUID caseId = repo.caseIdForRun(runId).orElseThrow(() -> notFound("There is no task run " + runId));
-        CaseRepository.Loaded loaded = load(caseId);
+        Store store = new Store();
+        CaseState s = store.loadOrFail(caseId);
+        Outcome out = action.apply(apps.engine(s.appKey, s.appVersion), s);
+        store.settle(s, out, false, user);
+        return caseId;
+    }
+
+    /** Answers may only point at files uploaded to this case. */
+    private void checkFiles(Engine engine, CaseState s, String runId, Map<String, Object> answers) {
+        if (answers == null || answers.isEmpty()) {
+            return;
+        }
+        Set<UUID> own = null;
+        for (Map.Entry<String, Object> e : answers.entrySet()) {
+            FieldDef f = engine.app().field(e.getKey());
+            if (f == null) {
+                continue;
+            }
+            List<String> ids = new ArrayList<>();
+            collectFileIds(engine.app(), f, e.getValue(), ids);
+            for (String id : ids) {
+                if (own == null) {
+                    own = repo.fileIdsOfCase(UUID.fromString(s.id));
+                }
+                UUID u;
+                try {
+                    u = UUID.fromString(id);
+                } catch (IllegalArgumentException ex) {
+                    throw new EngineException(EngineException.Kind.INVALID, f.label() + " refers to a file that wasn't uploaded here", Map.of(f.key(), "Unknown file"));
+                }
+                if (!own.contains(u)) {
+                    throw new EngineException(EngineException.Kind.INVALID, f.label() + " refers to a file that wasn't uploaded to this case", Map.of(f.key(), "Unknown file"));
+                }
+            }
+        }
+    }
+
+    private static void collectFileIds(AppDefinition app, FieldDef f, Object v, List<String> out) {
+        if ("file".equals(f.type()) && v instanceof List<?> files) {
+            for (Object o : files) {
+                if (o instanceof Map<?, ?> m && m.get("id") != null) {
+                    out.add(m.get("id").toString());
+                } else if (o instanceof String id) {
+                    out.add(id);
+                }
+            }
+        } else if (f.isTable() && v instanceof List<?> rows) {
+            for (Object r : rows) {
+                if (r instanceof Map<?, ?> row) {
+                    for (String c : f.allColumns()) {
+                        FieldDef col = app.field(c);
+                        if (col != null && "file".equals(col.type())) {
+                            collectFileIds(app, col, row.get(c), out);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Stores an uploaded file. With {@code field}, the file is for a file field (or a file column of
+     * a table) on the task's form, and the caller puts the returned id in the answers. Without it, it
+     * is a task attachment.
+     */
+    @Transactional
+    public Views.FileView attach(String runId, MultipartFile file, String field, User user) throws IOException {
+        UUID caseId = repo.caseIdForRun(runId).orElseThrow(() -> notFound("There is no task run " + runId));
+        Store store = new Store();
+        CaseState s = store.loadOrFail(caseId);
+        Engine engine = apps.engine(s.appKey, s.appVersion);
         UUID fileId = UUID.randomUUID();
         String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank() ? "file" : Path.of(file.getOriginalFilename()).getFileName().toString();
         Outcome out = Outcome.empty();
-        apps.engine(loaded.state().appVersion).attach(loaded.state(), runId, fileId.toString(), name, user, out);
+        if (field == null || field.isBlank()) {
+            engine.attach(s, runId, fileId.toString(), name, user, out);
+        } else {
+            TaskRun run = s.run(runId).orElseThrow(() -> notFound("There is no task run " + runId));
+            if (run.status != TaskRun.Status.OPEN || !engine.canWork(user, run)) {
+                throw new EngineException(EngineException.Kind.NOT_ALLOWED, "You can't add files to this task");
+            }
+            ResolvedForm form = engine.form(s, run, user, null);
+            boolean ok = form.allFields().stream().anyMatch(f -> f.editable() && f.key().equals(field)
+                    && ("file".equals(f.type()) || f.columns().stream().anyMatch(c -> "file".equals(c.type()))));
+            if (!ok) {
+                throw new EngineException(EngineException.Kind.INVALID, "This form has no file question called '" + field + "'");
+            }
+        }
         Path dir = props.filePath().resolve(caseId.toString());
         Files.createDirectories(dir);
         Path target = dir.resolve(fileId.toString());
         file.transferTo(target.toAbsolutePath());
         repo.insertFile(new CaseRepository.StoredFile(fileId, caseId, runId, name, file.getContentType(), file.getSize(),
                 props.filePath().relativize(target).toString(), user.id()));
-        repo.update(loaded.state(), loaded.lockVersion(), out);
+        if (!out.events().isEmpty()) {
+            store.settle(s, out, false, user);
+        }
         return new Views.FileView(fileId, name, file.getSize(), runId);
     }
 
@@ -163,111 +362,140 @@ public class CaseService {
         return new FileDownload(f.name(), f.contentType(), props.filePath().resolve(f.storagePath()));
     }
 
-    private interface Action {
-        Outcome apply(Engine engine, CaseRepository.Loaded loaded);
-    }
-
-    private UUID onRun(String runId, Action action) {
-        UUID caseId = repo.caseIdForRun(runId).orElseThrow(() -> notFound("There is no task run " + runId));
-        CaseRepository.Loaded loaded = load(caseId);
-        Engine engine = apps.engine(loaded.state().appVersion);
-        Outcome out = action.apply(engine, loaded);
-        repo.update(loaded.state(), loaded.lockVersion(), out);
-        return caseId;
-    }
-
-    private CaseRepository.Loaded load(UUID caseId) {
-        return repo.find(caseId).orElseThrow(() -> notFound("There is no such case"));
+    private CaseState load(UUID caseId) {
+        return repo.find(caseId).map(CaseRepository.Loaded::state).orElseThrow(() -> notFound("There is no such case"));
     }
 
     // ---------------------------------------------------------------- reading
 
-    public List<Views.CaseSummaryView> cases(User user) {
-        boolean admin = apps.engine().isAdmin(user);
-        return repo.visibleCases(user.id(), user.groups(), admin).stream()
-                .map(c -> new Views.CaseSummaryView(c.id(), c.number(), c.title(), c.status(), name(c.startedBy()), c.startedAt(), c.updatedAt()))
+    public List<Views.CaseSummaryView> cases(User user, String app, String status, String q, boolean children, int offset, int limit) {
+        return repo.visibleCases(user.id(), user.groups(), user.admin(), app, status, q, children, offset, limit).stream()
+                .map(c -> new Views.CaseSummaryView(c.id(), c.number(), c.appKey(), appName(c.appKey()), c.title(), c.status(), name(c.startedBy()),
+                        c.startedAt(), c.updatedAt(), c.parentId(), c.parentNumber(), c.openTasks()))
                 .toList();
     }
 
-    public List<Views.InboxView> inbox(User user) {
-        return repo.inbox(user.groups()).stream().map(i -> {
-            TaskDef t = apps.current().task(i.taskKey());
-            return new Views.InboxView(i.runId(), i.caseId(), i.caseNumber(), i.caseTitle(),
-                    t == null ? i.taskKey() : t.title(), t == null ? null : t.number(), i.assignedGroup(), i.openedAt());
+    public List<Views.InboxView> inbox(User user, boolean includeTaken, String app, int limit) {
+        Instant now = Instant.now();
+        return repo.inbox(user.id(), user.groups(), includeTaken, app, limit).stream().map(i -> {
+            TaskDef t = apps.engine(i.appKey(), i.appVersion()).app().task(i.taskKey());
+            boolean mine = user.id().equals(i.claimedBy()) || user.id().equals(i.assignedUser());
+            return new Views.InboxView(i.runId(), i.caseId(), i.caseNumber(), i.caseTitle(), i.appKey(), appName(i.appKey()),
+                    t == null ? i.taskKey() : t.title(), t == null ? null : t.number(), i.assignedGroup(),
+                    i.assignedUser() != null ? name(i.assignedUser()) : i.assignedGroup(), name(i.claimedBy()), mine,
+                    i.claimedBy() == null && i.assignedGroup() != null && user.groups().contains(i.assignedGroup()),
+                    i.openedAt(), i.dueAt(), i.dueAt() != null && i.dueAt().isBefore(now), i.reason(), i.parentId() != null);
         }).toList();
+    }
+
+    public Views.Counts counts(User user) {
+        CaseRepository.Counts c = repo.counts(user.id(), user.groups());
+        return new Views.Counts(c.mine(), c.queue(), c.overdue(), notices.unreadCount(user.id()));
     }
 
     public Views.CaseView caseView(UUID caseId, User user) {
         checkCanSee(caseId, user);
-        CaseState s = load(caseId).state();
-        Engine engine = apps.engine(s.appVersion);
+        CaseState s = load(caseId);
+        Engine engine = apps.engine(s.appKey, s.appVersion);
         AppDefinition app = engine.app();
         Set<String> visible = engine.isAdmin(user) ? app.fields().keySet() : app.fieldsVisibleTo(user.groups());
+        Instant now = Instant.now();
 
-        List<Views.StepView> steps = app.startWorkflow().steps().stream().map(st -> step(app, s, st.key())).toList();
+        List<Views.StepView> steps = engine.workflow(s).steps().stream().map(st -> step(engine, s, st.key())).toList();
         List<CaseRepository.StoredFile> files = repo.files(caseId);
         List<Views.RunView> runs = new ArrayList<>();
         for (TaskRun r : s.runs) {
             TaskDef t = app.task(r.taskKey);
-            runs.add(new Views.RunView(r.id, r.stepKey, t.number(), t.title(), r.assignedGroup, r.status.name(), r.openedAt, r.openedNote,
-                    r.closedAt, r.closedBy == null ? null : name(r.closedBy), r.closedNote,
-                    r.status == TaskRun.Status.OPEN && engine.canWork(user, r),
+            boolean open = r.status == TaskRun.Status.OPEN;
+            runs.add(new Views.RunView(r.id, r.stepKey, t.number(), t.title(), r.assignedGroup,
+                    r.assignedUser != null ? name(r.assignedUser) : r.assignedGroup, r.status.name(),
+                    r.reason == null ? "FLOW" : r.reason.name(), r.openedAt, r.openedNote, r.dueAt, open && r.dueAt != null && r.dueAt.isBefore(now),
+                    name(r.claimedBy), r.closedAt, r.closedBy == null ? null : name(r.closedBy), r.closedNote,
+                    open && engine.canWork(user, r),
                     r.status == TaskRun.Status.SUBMITTED && engine.isAdmin(user),
+                    open && r.claimedBy == null && r.assignedGroup != null && user.groups().contains(r.assignedGroup),
+                    open && r.claimedBy != null && (user.id().equals(r.claimedBy) || engine.isAdmin(user)),
+                    open && engine.isAdmin(user),
                     files.stream().filter(f -> f.runId().equals(r.id)).map(f -> new Views.FileView(f.id(), f.name(), f.size(), f.runId())).toList()));
         }
         List<Views.AnswerView> answers = new ArrayList<>();
         for (FieldDef f : app.fields().values()) {
-            if (visible.contains(f.key()) && s.answers.containsKey(f.key())) {
+            if (visible.contains(f.key()) && s.answers.containsKey(f.key()) && s.answers.get(f.key()) != null) {
                 Object v = s.answers.get(f.key());
-                answers.add(new Views.AnswerView(f.key(), f.label(), Values.display(f, v), v));
+                List<Views.ColumnView> cols = f.isTable() ? f.allColumns().stream().map(app::field).filter(java.util.Objects::nonNull)
+                        .map(c -> new Views.ColumnView(c.key(), c.label(), c.type())).toList() : List.of();
+                answers.add(new Views.AnswerView(f.key(), f.label(), Values.display(f, v), v, f.type(), cols));
             }
         }
         List<Views.EventView> events = repo.events(caseId).stream().map(e -> Views.event(e, visible)).toList();
-        return new Views.CaseView(caseId, s.number, s.title, s.status.name(), s.appVersion, apps.currentVersion(),
-                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user));
+        Views.CaseRefView parent = s.parentId == null ? null : repo.ref(UUID.fromString(s.parentId))
+                .map(p -> new Views.CaseRefView(p.id(), p.number(), p.title())).orElse(null);
+        List<Views.ChildView> children = new ArrayList<>();
+        Set<String> current = new java.util.HashSet<>();
+        s.children.stream().filter(c -> c.round == s.rounds.getOrDefault(c.stepKey, 0)).forEach(c -> current.add(c.caseId));
+        for (CaseRepository.ChildRow c : repo.children(caseId)) {
+            if (!current.contains(c.id().toString()) && !"ACTIVE".equals(c.status())) {
+                continue; // older rounds that finished are in the history, not the list
+            }
+            children.add(new Views.ChildView(c.id(), c.number(), c.title(), c.status(), c.parentStep(), engine.stepTitle(s, c.parentStep()), c.item(), c.openTasks()));
+        }
+        return new Views.CaseView(caseId, s.number, s.appKey, appName(s.appKey), s.title, s.status.name(), s.appVersion,
+                apps.has(s.appKey) ? apps.slot(s.appKey).version() : s.appVersion,
+                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user), parent, children);
     }
 
     public Views.FormView form(String runId, User user, Map<String, Object> draft, boolean editMode) {
         UUID caseId = repo.caseIdForRun(runId).orElseThrow(() -> notFound("There is no task run " + runId));
         checkCanSee(caseId, user);
-        CaseState s = load(caseId).state();
-        Engine engine = apps.engine(s.appVersion);
+        CaseState s = load(caseId);
+        Engine engine = apps.engine(s.appKey, s.appVersion);
         TaskRun run = s.run(runId).orElseThrow(() -> notFound("There is no task run " + runId));
         TaskDef task = engine.app().task(run.taskKey);
         ResolvedForm form = editMode ? engine.editForm(s, run, user) : engine.form(s, run, user, draft);
-        boolean canWork = run.status == TaskRun.Status.OPEN && engine.canWork(user, run);
+        boolean open = run.status == TaskRun.Status.OPEN;
+        boolean canWork = open && engine.canWork(user, run);
 
         TaskDef.ReturnButton rb = task.buttons().returnButton();
         TaskDef.RejectButton rj = task.buttons().rejectButton();
         Views.ButtonsView buttons = new Views.ButtonsView(task.buttons().submitLabel(),
-                rb == null ? null : new Views.ReturnView(rb.label(), rb.to().stream().map(k -> step(engine.app(), s, k)).toList(), rb.commentRequired()),
+                rb == null ? null : new Views.ReturnView(rb.label(), rb.to().stream().map(k -> step(engine, s, k)).toList(), rb.commentRequired()),
                 rj == null ? null : new Views.RejectView(rj.label(), rj.reasonRequired()));
         List<Views.FileView> files = repo.files(caseId).stream().filter(f -> f.runId().equals(runId))
                 .map(f -> new Views.FileView(f.id(), f.name(), f.size(), f.runId())).toList();
-        return new Views.FormView(runId, caseId, s.number, s.title, run.status.name(), task.number(), task.title(), task.description(),
-                run.openedNote, canWork, editMode, form.sections(), buttons,
-                new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files));
+        Views.CaseRefView parent = s.parentId == null ? null : repo.ref(UUID.fromString(s.parentId))
+                .map(p -> new Views.CaseRefView(p.id(), p.number(), p.title())).orElse(null);
+        return new Views.FormView(runId, caseId, s.number, s.title, appName(s.appKey), run.status.name(), task.number(), task.title(), task.description(),
+                run.openedNote, canWork, editMode, run.assignedUser != null ? name(run.assignedUser) : run.assignedGroup, name(run.claimedBy),
+                open && run.claimedBy == null && run.assignedGroup != null && user.groups().contains(run.assignedGroup),
+                open && run.claimedBy != null && (user.id().equals(run.claimedBy) || engine.isAdmin(user)),
+                run.dueAt, open && run.dueAt != null && run.dueAt.isBefore(Instant.now()),
+                form.sections(), buttons, new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files), parent);
     }
 
-    private Views.StepView step(AppDefinition app, CaseState s, String stepKey) {
-        WorkflowDef.StepDef st = app.startWorkflow().step(stepKey);
-        TaskDef t = app.task(st.task());
+    private Views.StepView step(Engine engine, CaseState s, String stepKey) {
+        WorkflowDef.StepDef st = engine.workflow(s).step(stepKey);
         CaseState.StepStatus status = s.steps.get(stepKey);
-        return new Views.StepView(stepKey, t.number(), t.title(), t.assignedGroup(), status == null ? null : status.name());
+        if (st != null && st.isSubflow()) {
+            List<ChildLink> kids = s.currentChildren(stepKey);
+            String who = kids.isEmpty() ? "Sub-workflow" : kids.size() + " child case" + (kids.size() == 1 ? "" : "s");
+            return new Views.StepView(stepKey, null, engine.stepTitle(s, stepKey), who, status == null ? null : status.name(), "subflow");
+        }
+        TaskDef t = engine.app().task(st == null ? stepKey : st.task());
+        return new Views.StepView(stepKey, t.number(), t.title(), t.assigneeLabel(), status == null ? null : status.name(), "task");
     }
 
     private void checkCanSee(UUID caseId, User user) {
-        if (!repo.canSee(caseId, user.id(), user.groups(), apps.engine().isAdmin(user))) {
+        if (!repo.canSee(caseId, user.id(), user.groups(), user.admin())) {
             throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no such case, or you can't see it");
         }
     }
 
     private String name(String userId) {
-        User u = apps.users().get(userId);
-        return u == null ? userId : u.name();
+        return userId == null ? null : directory.name(userId);
     }
 
     private static EngineException notFound(String message) {
         return new EngineException(EngineException.Kind.NOT_FOUND, message);
     }
+
 }

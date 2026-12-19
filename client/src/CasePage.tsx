@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { api, statusWord, CaseView, Person, Step } from './api'
+import { api, statusWord, Answer, CaseView, Person, Run, Step } from './api'
 import { go } from './App'
 import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic } from './ui'
+import { show } from './FieldInput'
 
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
   const [c, setCase] = useState<CaseView | null>(null)
@@ -15,10 +16,13 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   return (
     <div className="enter">
       <section className="card glass">
-        <a className="crumb" href="#/"><Icon.back /> My work</a>
+        <div className="crumbs">
+          <a className="crumb" href="#/"><Icon.back /> My work</a>
+          {c.parent && <a className="crumb" href={`#/cases/${c.parent.id}`}><span className="crumb-sep">/</span>Part of #{c.parent.number} {c.parent.title}</a>}
+        </div>
         <div className="case-head">
           <div>
-            <span className="case-num">CASE #{c.number}</span>
+            <span className="case-num">{c.parent ? 'SUB-CASE' : 'CASE'} #{c.number} · {c.appName.toUpperCase()}</span>
             <h1 className="title">{c.title}</h1>
             <div className="meta">
               <span><Icon.user /> {c.startedBy}</span>
@@ -34,16 +38,35 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
           {c.steps.map((s) => (
             <div key={s.key} className={'step ' + (s.status || 'pending').toLowerCase()}>
               <div className="step-rail">
-                <span className="step-node">{s.status === 'DONE' ? <Icon.check /> : s.status === 'SKIPPED' ? null : s.status === 'ACTIVE' ? null : <span className="mono small">{s.number}</span>}</span>
+                <span className="step-node">{s.status === 'DONE' ? <Icon.check /> : s.status === 'SKIPPED' ? null : s.status === 'ACTIVE' ? null : s.kind === 'subflow' ? <Icon.branch /> : <span className="mono small">{s.number}</span>}</span>
                 <span className="step-line" />
               </div>
-              <div className="step-num">STEP {String(s.number).padStart(2, '0')}</div>
+              <div className="step-num">{s.kind === 'subflow' ? 'SUB-CASES' : `STEP ${String(s.number).padStart(2, '0')}`}</div>
               <div className="step-title">{s.title}</div>
               <div className="step-group">{s.status === 'SKIPPED' ? 'Skipped' : s.group}</div>
             </div>
           ))}
         </div>
       </section>
+
+      {c.children.length > 0 && (
+        <section className="card glass">
+          <div className="section-head"><h2 className="h">Sub-cases<span className="count">{String(c.children.length).padStart(2, '0')}</span></h2></div>
+          <div className="rows">
+            {c.children.map((ch) => (
+              <a key={ch.id} className="row-item task-row" href={`#/cases/${ch.id}`}>
+                <span className="num"><Icon.branch /></span>
+                <span className="row-main">
+                  <div className="row-title">#{ch.number} {ch.title}</div>
+                  <div className="row-sub">{ch.stepTitle}{ch.item !== null && <> · row {ch.item + 1}</>}{ch.openTasks > 0 && <> · {ch.openTasks} open {ch.openTasks === 1 ? 'task' : 'tasks'}</>}</div>
+                </span>
+                <Status s={ch.status} />
+                <span className="row-actions"><Icon.arrow /></span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="card glass">
         <div className="section-head"><h2 className="h">Tasks<span className="count">{String(c.runs.length).padStart(2, '0')}</span></h2></div>
@@ -54,7 +77,10 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
               <span className="row-main">
                 <div className="row-title">{r.taskTitle}</div>
                 <div className="row-sub">
-                  {r.group}
+                  {r.claimedBy ? <>Taken by {r.claimedBy}</> : r.assignee || r.group}
+                  {r.reason === 'RETURNED' && <> · <span className="warn-tag">sent back</span></>}
+                  {r.reason === 'REOPENED' && <> · <span className="warn-tag">reopened</span></>}
+                  {r.status === 'OPEN' && r.dueAt && <> · <span className={'due' + (r.overdue ? ' overdue' : '')} title={fullDate(r.dueAt)}>{r.overdue ? 'overdue' : 'due ' + fullDate(r.dueAt)}</span></>}
                   {r.files.length > 0 && <> · {r.files.length} {r.files.length === 1 ? 'file' : 'files'}</>}
                   {' · '}<span title={fullDate(r.openedAt)}>opened {ago(r.openedAt)}</span>
                   {r.closedBy && <> · <span title={fullDate(r.closedAt)}>closed by {r.closedBy} {ago(r.closedAt)}</span></>}
@@ -71,6 +97,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
                 {r.canWork ? <button className="btn primary sm" onClick={() => go(`/runs/${r.id}`)}>Work on it <Icon.arrow /></button>
                   : <button className="btn sm" onClick={() => go(`/runs/${r.id}`)}>View</button>}
                 {r.canEdit && r.status === 'SUBMITTED' && <button className="btn ghost sm" onClick={() => go(`/runs/${r.id}/edit`)}><Icon.pen /> Edit</button>}
+                {r.status === 'OPEN' && (r.canAssign || r.canRelease) && <AssignButton r={r} onDone={(v) => { if (v) setCase(v); else load() }} />}
               </span>
             </div>
           ))}
@@ -85,11 +112,9 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
           {c.answers.length === 0 ? <p className="muted">Nothing yet.</p> : (
             <dl className="answers">
               {c.answers.map((a) => (
-                <div key={a.key} className={a.display.length > 48 ? 'wide' : undefined}>
+                <div key={a.key} className={a.display.length > 48 || a.type === 'table' || a.type === 'file' ? 'wide' : undefined}>
                   <dt>{a.label}</dt>
-                  {a.value === null || a.value === undefined || a.value === ''
-                    ? <dd className="muted" style={{ fontStyle: 'italic' }}>Not filled in</dd>
-                    : <dd className={typeof a.value === 'number' ? 'mono' : undefined}>{a.display}</dd>}
+                  <AnswerValue a={a} />
                 </div>
               ))}
             </dl>
@@ -121,10 +146,86 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   )
 }
 
+function AnswerValue({ a }: { a: Answer }) {
+  const empty = a.value === null || a.value === undefined || a.value === '' || (Array.isArray(a.value) && a.value.length === 0)
+  if (empty) return <dd className="muted" style={{ fontStyle: 'italic' }}>Not filled in</dd>
+  if (a.type === 'table' && Array.isArray(a.value)) {
+    const rows = a.value as Record<string, unknown>[]
+    return (
+      <dd>
+        <div className="grid-scroll">
+          <table className="grid read">
+            <thead><tr><th className="grid-n">#</th>{a.columns.map((col) => <th key={col.key}>{col.label}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}><td className="grid-n mono">{i + 1}</td>{a.columns.map((col) => <td key={col.key}>{show(col, r[col.key])}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </dd>
+    )
+  }
+  if (a.type === 'file' || a.type === 'multi_choice' || a.type === 'yes_no' || a.type === 'date') return <dd>{show(a, a.value)}</dd>
+  return <dd className={typeof a.value === 'number' ? 'mono' : undefined}>{a.display}</dd>
+}
+
+// Admins can hand an open task to one person; the person who took a task can give it back.
+function AssignButton({ r, onDone }: { r: Run; onDone: (c: CaseView | null) => void }) {
+  const [open, setOpen] = useState(false)
+  const [to, setTo] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [matches, setMatches] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    if (!open || !r.canAssign || to.trim().length < 2) { setMatches([]); return }
+    const t = window.setTimeout(() => {
+      api.users({ q: to.trim(), active: true, limit: 6 }).then((res) => setMatches(res.people)).catch(() => setMatches([]))
+    }, 250)
+    return () => window.clearTimeout(t)
+  }, [to, open, r.canAssign])
+  if (!r.canAssign) {
+    return <button className="btn ghost sm" disabled={busy} onClick={async () => { setBusy(true); try { await api.release(r.id); onDone(null) } finally { setBusy(false) } }}>Give back</button>
+  }
+  if (!open) return <button className="btn ghost sm" onClick={() => setOpen(true)}><Icon.user /> Give to…</button>
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      onDone(await api.assign(r.id, to.trim(), note))
+      haptic('success')
+      setOpen(false)
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="assign-pop glass">
+      <input className="input sm" autoFocus placeholder="Name or login" value={to} onChange={(e) => setTo(e.target.value)} />
+      {matches.length > 0 && (
+        <div className="assign-matches">
+          {matches.map((m) => <button key={m.id} type="button" className={'chip-btn' + (to === m.id ? ' on' : '')} onClick={() => setTo(m.id)}>{m.name} <span className="mono muted">{m.id}</span></button>)}
+        </div>
+      )}
+      <input className="input sm" placeholder="Note for them (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      {error && <div className="field-error"><Icon.alert />{error}</div>}
+      <div className="sheet-actions">
+        <button className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
+        <button className="btn primary sm" disabled={busy || !to.trim()} onClick={submit}>{busy ? <Icon.spinner /> : <Icon.check />} Give task</button>
+      </div>
+    </div>
+  )
+}
+
 // Admin tool: pick a task, see which tasks would open again, choose to keep or clear answers.
 function Reopen({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
   const [open, setOpen] = useState(false)
-  const [step, setStep] = useState(c.steps.find((s) => s.status === 'DONE')?.key || c.steps[0].key)
+  const tasks = c.steps.filter((s) => s.kind !== 'subflow')
+  const [step, setStep] = useState(tasks.find((s) => s.status === 'DONE')?.key || tasks[0]?.key || c.steps[0].key)
   const [mode, setMode] = useState('from_here')
   const [keep, setKeep] = useState(true)
   const [reason, setReason] = useState('')
@@ -168,7 +269,7 @@ function Reopen({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
         <div><h3 className="h" style={{ fontSize: 22 }}>Reopen</h3><div className="muted small">Pick where the case starts again.</div></div>
       </div>
       <select className="input" value={step} onChange={(e) => setStep(e.target.value)} aria-label="Start again from">
-        {c.steps.map((s) => <option key={s.key} value={s.key}>{s.number}. {s.title} ({statusWord(s.status) || 'Not started'})</option>)}
+        {tasks.map((s) => <option key={s.key} value={s.key}>{s.number}. {s.title} ({statusWord(s.status) || 'Not started'})</option>)}
       </select>
       <div className="choices">
         <label className={'choice' + (mode === 'from_here' ? ' on' : '')}>
@@ -188,7 +289,7 @@ function Reopen({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
       <div>
         <div className="eyebrow" style={{ marginBottom: 8 }}>Will open again</div>
         <div className="preview-chips">
-          {preview.length ? preview.map((s) => <span key={s.key} className="tag">{s.number}. {s.title}</span>) : <span className="muted small">None</span>}
+          {preview.length ? preview.map((s) => <span key={s.key} className="tag">{s.number !== null ? `${s.number}. ` : ''}{s.title}</span>) : <span className="muted small">None</span>}
         </div>
       </div>
       <textarea placeholder="Why? (shown in the history)" value={reason} onChange={(e) => setReason(e.target.value)} />

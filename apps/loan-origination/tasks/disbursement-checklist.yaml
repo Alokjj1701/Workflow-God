@@ -1,0 +1,22 @@
+key: disbursement_checklist
+number: 48
+title: Check before releasing funds
+description: Tick every pre-disbursement check.
+assigned_to: group:DisbursementOps
+due_in: 1d
+form:
+- section: Request
+  fields:
+  - disbursement_amount
+  - beneficiary_account
+  read_only: true
+- section: Checklist
+  fields:
+  - disbursement_checklist
+buttons:
+  submit:
+    label: All checks done
+  return:
+    label: Send back
+    to: [disbursement_request]
+    comment: required

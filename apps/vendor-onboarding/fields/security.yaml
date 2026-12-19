@@ -1,0 +1,169 @@
+sec_policy_owner:
+  label: Who owns information security at the vendor?
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Priya Nair, CISO
+sec_policies:
+  label: Describe your information security policies and how often they are reviewed
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_access_control:
+  label: How do you control and review access to our data?
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_encryption:
+  label: How is our data encrypted at rest and in transit?
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_incident_response:
+  label: Describe your incident response process and how you would tell us about a breach
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_subprocessors:
+  label: Subprocessors
+  type: table
+  columns: [subprocessor_name, subprocessor_service, subprocessor_country]
+  rules:
+    max_rows: 15
+subprocessor_name:
+  label: Subprocessor
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: CloudHost Inc
+subprocessor_service:
+  label: Service
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Hosting
+subprocessor_country:
+  label: Country
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Singapore
+sec_vulnerability_mgmt:
+  label: How do you find and fix vulnerabilities?
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_bcp:
+  label: Describe your business continuity and disaster recovery plans
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+sec_evidence:
+  label: Certificates and audit reports
+  type: file
+  rules:
+    max_files: 5
+security_risk:
+  label: Security risk
+  type: choice
+  options: [Low, Medium, High]
+  rules:
+    required: true
+security_triage_notes:
+  label: Triage notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+pentest_date:
+  label: Date of last penetration test
+  type: date
+  rules:
+    required: true
+pentest_findings_open:
+  label: Open high or critical findings
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 500
+pentest_report:
+  label: Penetration test report
+  type: file
+  rules:
+    required: true
+    max_files: 1
+architecture_pattern:
+  label: Integration pattern
+  type: choice
+  options: [No integration, File transfer, API, Direct database, Remote access]
+  rules:
+    required: true
+architecture_notes:
+  label: Architecture review notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+remediation_actions:
+  label: Remediation actions
+  type: table
+  columns: [remediation_action, remediation_due, remediation_owner]
+  rules:
+    required: true
+    min_rows: 1
+remediation_action:
+  label: Action
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Enable MFA for all admins
+remediation_due:
+  label: Due
+  type: date
+  rules:
+    required: true
+remediation_owner:
+  label: Owner
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Vendor security team
+continuity_rto_hours:
+  label: Recovery time objective (hours)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 720
+continuity_tested:
+  label: Was the plan tested in the last 12 months?
+  type: yes_no
+continuity_notes:
+  label: Continuity review notes
+  type: long_text
+  rules:
+    max_length: 4000
+infosec_decision:
+  label: Security decision
+  type: choice
+  options: [Approved, Approved with remediation]
+  rules:
+    required: true
+infosec_signoff_notes:
+  label: Sign-off notes
+  type: long_text
+  rules:
+    max_length: 4000

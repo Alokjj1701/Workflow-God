@@ -1,0 +1,27 @@
+key: data_privacy_review
+number: 17
+title: Data privacy review
+description: Needed when the vendor will handle personal or customer data.
+assigned_to: group:DataPrivacy
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Data
+  fields:
+  - personal_data_types
+  - offshore_processing
+  read_only: true
+- section: Review
+  fields:
+  - dpia_required
+  - privacy_risk
+  - dpa_required
+  - field: cross_border_mechanism
+    visible_when: offshore_processing
+    required_when: offshore_processing
+  - privacy_notes
+buttons:
+  submit:
+    label: Review done

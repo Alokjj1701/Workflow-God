@@ -1,0 +1,23 @@
+key: vendor_master_creation
+number: 30
+title: Create the vendor record
+description: Create the vendor in the vendor master.
+assigned_to: group:VendorMasterData
+due_in: 2d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Bank
+  fields:
+  - bank_name
+  - bank_account_name
+  read_only: true
+- section: Vendor record
+  columns: 2
+  fields:
+  - vendor_id
+  - payment_currency
+buttons:
+  submit:
+    label: Record created

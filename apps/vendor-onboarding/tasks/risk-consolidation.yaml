@@ -1,0 +1,27 @@
+key: risk_consolidation
+number: 19
+title: Consolidate the risk
+description: Bring every review together into one risk rating for the approvers.
+assigned_to: group:ThirdPartyRisk
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Due diligence results
+  include: risk_inputs
+  read_only: true
+- section: Risk assessment
+  description: This section is only shown to risk, compliance and procurement leads.
+  fields:
+  - overall_risk_rating
+  - risk_summary
+  - risk_conditions
+  visible_to: [ThirdPartyRisk, Compliance, ProcurementLeads, OnboardingAdmins]
+buttons:
+  submit:
+    label: Risk assessed
+  return:
+    label: Send back for more work
+    to: [kyc_review, sanctions_screening, insurance_verification, tax_review]
+    comment: required

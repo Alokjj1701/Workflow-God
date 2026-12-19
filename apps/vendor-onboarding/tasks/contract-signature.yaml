@@ -1,0 +1,21 @@
+key: contract_signature
+number: 29
+title: Sign the contract
+description: Get the contract signed and store the signed copy.
+assigned_to: group:LegalOps
+due_in: 5d
+form:
+- section: Contract
+  fields:
+  - contract_type
+  - redlined_contract
+  read_only: true
+- section: Signature
+  columns: 2
+  fields:
+  - signed_contract
+  - signature_date
+  - signatory_name
+buttons:
+  submit:
+    label: Contract signed

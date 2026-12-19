@@ -5,13 +5,14 @@ import YAML from 'yaml'
 
 export type Draft = Record<string, string>
 
-export const FIELD_TYPES = ['text', 'long_text', 'number', 'money', 'date', 'choice', 'yes_no'] as const
+export const FIELD_TYPES = ['text', 'long_text', 'number', 'money', 'date', 'choice', 'multi_choice', 'yes_no', 'file', 'table'] as const
 export const TYPE_LABEL: Record<string, string> = {
-  text: 'Short text', long_text: 'Long text', number: 'Number', money: 'Money', date: 'Date', choice: 'Choice', yes_no: 'Yes / No',
+  text: 'Short text', long_text: 'Long text', number: 'Number', money: 'Money', date: 'Date', choice: 'Choice',
+  multi_choice: 'Several choices', yes_no: 'Yes / No', file: 'File upload', table: 'Table (rows of answers)',
 }
 
 export type Rules = { required?: boolean; min?: number; max?: number; min_length?: number; max_length?: number; pattern?: string }
-export type FieldDef = { key: string; file: string; label: string; type: string; help?: string; options?: string[]; retired?: boolean; rules?: Rules }
+export type FieldDef = { key: string; file: string; label: string; type: string; help?: string; options?: string[]; retired?: boolean; rules?: Rules; columns?: string[]; result_columns?: string[] }
 export type Placement = { field: string; required?: boolean; required_when?: string; visible_when?: string; read_only?: boolean; visible_to?: string[] }
 export type Section = { section: string; include?: string; fields?: (string | Placement)[]; read_only?: boolean; visible_to?: string[]; visible_when?: string }
 export type Buttons = {
@@ -23,7 +24,8 @@ export type TaskDef = {
   key: string; file: string; number?: number; title: string; description?: string; assigned_to: string
   form: Section[]; buttons?: Buttons; attachments?: { allowed?: boolean; max_files?: number }
 }
-export type Step = { task: string; after?: string | string[]; when?: string }
+/** A step runs a task, or a sub-workflow (`subflow:`) as sub-cases. For drawing, `task` holds the step's key either way. */
+export type Step = { task: string; after?: string | string[]; when?: string; subflow?: string; for_each?: string; on_child_reject?: string; isSubflow?: boolean }
 export type WorkflowDef = { key: string; file: string; title?: string; steps: Step[] }
 export type QuestionSet = { key: string; file: string; label?: string; fields: (string | Placement)[] }
 export type AppDef = { key: string; name: string; description?: string; start: string; case_title?: string; who_can_start?: string[]; admins?: string[] }
@@ -60,7 +62,11 @@ export function parse(draft: Draft): Model {
     else if (path.startsWith('fields/')) for (const [k, v] of Object.entries<any>(js)) m.fields[k] = { ...v, key: k, file: path }
     else if (path.startsWith('question-sets/')) for (const [k, v] of Object.entries<any>(js)) m.questionSets[k] = { ...v, key: k, file: path }
     else if (path.startsWith('tasks/') && js.key) m.tasks[js.key] = { form: [], ...js, file: path }
-    else if (path.startsWith('workflows/') && js.key) m.workflows[js.key] = { steps: [], ...js, file: path }
+    else if (path.startsWith('workflows/') && js.key) {
+      const steps = (Array.isArray(js.steps) ? js.steps : []).map((st: any) =>
+        st && st.subflow && !st.task ? { ...st, task: st.subflow, isSubflow: true } : st)
+      m.workflows[js.key] = { ...js, steps, file: path }
+    }
   }
   return m
 }
@@ -107,7 +113,7 @@ export function removeFile(draft: Draft, path: string): Draft {
 
 export const afterList = (s: Step) => (s.after === undefined ? [] : Array.isArray(s.after) ? s.after : [s.after])
 export const placementKey = (p: string | Placement) => (typeof p === 'string' ? p : p.field)
-export const groupOf = (assigned: string) => assigned?.replace(/^group:/, '') ?? ''
+export const groupOf = (assigned: string) => (assigned === 'starter' ? 'Whoever started the case' : assigned?.replace(/^group:/, '') ?? '')
 
 export function slug(title: string, taken: Set<string>) {
   const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n_$1') || 'step'

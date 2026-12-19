@@ -72,6 +72,7 @@ class AssistantFlowTest {
     void setUp() {
         meera = cases.user("meera");
         asha = cases.user("asha");
+        design.selectApp(meera, "proposal_review_app");
         design.discardDraft(meera);
         keys.delete("meera");
     }
@@ -108,7 +109,7 @@ class AssistantFlowTest {
         assertThat(d.files().stream().filter(f -> f.path().equals("tasks/legal-review.yaml")).findFirst().orElseThrow().content())
                 .contains("title: Contract review");
         // The live app is untouched.
-        assertThat(design.liveFiles().stream().filter(f -> f.path().equals("tasks/legal-review.yaml")).findFirst().orElseThrow().content())
+        assertThat(design.liveFiles(meera).stream().filter(f -> f.path().equals("tasks/legal-review.yaml")).findFirst().orElseThrow().content())
                 .contains("title: Legal review");
 
         DesignTools.Result check = run("check_draft", Map.of());
@@ -142,13 +143,14 @@ class AssistantFlowTest {
     }
 
     @Test
-    void peopleChangesAreSafetyChecked() {
+    void peopleChangesAreCheckedByTheWalkThroughs() {
         String people = run("read_file", Map.of("path", "sample-users.yaml")).text();
         assertThat(people).contains("meera");
-        // Taking meera's own admin rights away is refused at check time.
+        // The sample people only drive the saved walk-throughs (who can sign in and design is the user
+        // directory's job), so taking meera out of Admins shows up as a walk-through that no longer passes.
         String noAdmin = people.replaceAll("(?s)(meera:.*?groups: \\[)[^\\]]*\\]", "$1Requesters]");
         run("write_file", Map.of("path", "sample-users.yaml", "content", noAdmin));
-        assertThat(run("check_draft", Map.of()).text()).startsWith("NOT valid").containsIgnoringCase("admin");
+        assertThat(run("check_draft", Map.of()).text()).contains("FAILS").contains("Only Admins can do this");
     }
 
     @Test
@@ -200,7 +202,7 @@ class AssistantFlowTest {
 
     private ResponseEntity<String> exchange(String user, HttpMethod method, String path, Object body) {
         HttpHeaders h = new HttpHeaders();
-        h.set("X-User", user);
+        io.workflowgod.server.TestLogin.sign(http, h, user);
         h.setContentType(MediaType.APPLICATION_JSON);
         return http.exchange(path, method, new HttpEntity<>(body, h), String.class);
     }

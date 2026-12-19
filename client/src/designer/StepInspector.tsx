@@ -18,6 +18,7 @@ export default function StepInspector({ m, w, stepKey, update, onClose, onNewFie
   const index = w.steps.findIndex((s) => s.task === stepKey)
   const step = w.steps[index]
   if (!step) return null
+  if (step.isSubflow) return <SubflowInspector m={m} w={w} stepKey={stepKey} onClose={onClose} />
 
   return (
     <aside className="inspector glass" key={stepKey}>
@@ -42,6 +43,42 @@ export default function StepInspector({ m, w, stepKey, update, onClose, onNewFie
           </div>
         </>
       )}
+    </aside>
+  )
+}
+
+// A step that starts sub-cases. Shown read-only here; its steps are edited by picking that workflow.
+function SubflowInspector({ m, w, stepKey, onClose }: { m: Model; w: WorkflowDef; stepKey: string; onClose: () => void }) {
+  const step = w.steps.find((s) => s.task === stepKey)!
+  const sw = m.workflows[stepKey]
+  const list = sw?.steps.map((s) => (s.isSubflow ? m.workflows[s.task]?.title || s.task : m.tasks[s.task]?.title || s.task)) || []
+  return (
+    <aside className="inspector glass" key={stepKey}>
+      <div className="insp-head">
+        <div style={{ minWidth: 0 }}>
+          <div className="eyebrow">Sub-cases · <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>{stepKey}</span></div>
+          <h2 className="h insp-title">{sw?.title || stepKey}</h2>
+        </div>
+        <IconBtn title="Close" onClick={onClose}><Icon.x /></IconBtn>
+      </div>
+      <div className="insp-body d-pad">
+        {!sw && <div className="callout error"><Icon.alert />There is no workflow called '{stepKey}'. Add it in Files.</div>}
+        <p className="muted small">
+          {step.for_each
+            ? <>Starts one sub-case for each row of <b className="mono">{step.for_each}</b>. The main case waits until every sub-case finishes.</>
+            : <>Starts one sub-case. The main case waits until it finishes.</>}
+          {step.on_child_reject === 'reject_case' && <> If a sub-case is rejected, the whole case is rejected.</>}
+        </p>
+        {step.when && <p className="small"><Icon.branch /> Runs only if <span className="mono">{step.when}</span></p>}
+        {afterList(step).length > 0 && <p className="small">Waits for {afterList(step).map((a) => m.tasks[a]?.title || m.workflows[a]?.title || a).join(', ')}</p>}
+        {list.length > 0 && (
+          <>
+            <div className="eyebrow" style={{ margin: '14px 0 8px' }}>Steps inside</div>
+            <ol className="small sub-steps">{list.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          </>
+        )}
+        <p className="muted small">To change the steps inside, pick <b>{sw?.title || stepKey}</b> in the workflow list above. To change how sub-cases start, edit the workflow file in Files.</p>
+      </div>
     </aside>
   )
 }

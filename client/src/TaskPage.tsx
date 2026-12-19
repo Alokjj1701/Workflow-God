@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, statusWord, FormView } from './api'
 import { go } from './App'
 import FieldInput from './FieldInput'
-import { Callout, Icon, Skeleton, haptic } from './ui'
+import { Callout, Icon, Skeleton, fullDate, haptic } from './ui'
 
 // One task's form. The server decides what is shown, required or locked; this page draws it
 // and asks the server again as answers change, so conditions update while someone types.
@@ -84,6 +84,21 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
     }
   }
 
+  const take = async (claim: boolean) => {
+    setBusy(true)
+    setMessage('')
+    try {
+      const f = claim ? await api.claim(runId) : await api.release(runId)
+      setForm(f)
+      haptic('success')
+    } catch (e) {
+      haptic('warn')
+      setMessage((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const toggle = (m: 'back' | 'reject') => {
     setMode(mode === m ? '' : m)
     setNote('')
@@ -101,30 +116,47 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   return (
     <div className="enter">
       <div className="form-head">
-        <a className="crumb" href={`#/cases/${form.caseId}`}><Icon.back /> #{form.caseNumber} {form.caseTitle}</a>
+        <div className="crumbs">
+          {form.parent && <a className="crumb" href={`#/cases/${form.parent.id}`}>#{form.parent.number} {form.parent.title}<span className="crumb-sep">/</span></a>}
+          <a className="crumb" href={`#/cases/${form.caseId}`}><Icon.back /> #{form.caseNumber} {form.caseTitle}</a>
+        </div>
         <span className="task-num">TASK {String(form.taskNumber).padStart(2, '0')}<span className="slash">/</span><span className="muted">{edit ? 'EDITING ANSWERS' : statusWord(form.status).toUpperCase()}</span></span>
         <h1 className="title">{form.taskTitle}</h1>
         {form.taskDescription && <p className="lede">{form.taskDescription}</p>}
+        <div className="task-meta">
+          <span><Icon.users /> {form.assignee || 'Unassigned'}</span>
+          {form.claimedBy && <span><Icon.user /> Taken by {form.claimedBy}</span>}
+          {form.dueAt && <span className={'due' + (form.overdue ? ' overdue' : '')} title={fullDate(form.dueAt)}><Icon.clock /> {form.overdue ? 'Overdue, was due ' : 'Due '}{fullDate(form.dueAt)}</span>}
+          <span className="spacer" />
+          {form.canClaim && <button className="btn primary sm" disabled={busy} onClick={() => take(true)}><Icon.user /> Take this task</button>}
+          {form.canRelease && <button className="btn sm" disabled={busy} onClick={() => take(false)}>Give back to the queue</button>}
+        </div>
         {(form.openedNote || !working || edit) && (
           <div className="callouts">
             {form.openedNote && <Callout kind="note">{form.openedNote}</Callout>}
             {edit && <Callout kind="info">You're fixing answers without reopening the case. The change and your reason go into the history.</Callout>}
-            {!working && <Callout kind="info">This task is {statusWord(form.status).toLowerCase()}, so it is shown read-only.</Callout>}
+            {!working && form.canClaim && <Callout kind="info">This task is waiting in a team queue. Take it to start working on it.</Callout>}
+            {!working && !form.canClaim && <Callout kind="info">{form.status === 'OPEN' ? `This task is with ${form.claimedBy || form.assignee || 'someone else'}, so it is shown read-only.` : `This task is ${statusWord(form.status).toLowerCase()}, so it is shown read-only.`}</Callout>}
           </div>
         )}
       </div>
 
       {form.sections.map((s, i) => (
-        <section key={s.title} className="section glass">
+        <section key={s.title + i} className="section glass">
           <div className="section-title">
             <span className="idx">{String(i + 1).padStart(2, '0')}</span>
             <h2 className="h">{s.title}</h2>
           </div>
-          {s.fields.map((f) => (
-            <FieldInput key={f.key} field={working ? f : { ...f, editable: false }}
-              value={f.editable && working ? answers[f.key] : f.value} error={errors[f.key]}
-              onChange={(v) => change(f.key, v)} />
-          ))}
+          {s.description && <p className="section-desc">{s.description}</p>}
+          <div className={s.columns === 2 ? 'fields two' : 'fields'}>
+            {s.fields.map((f) => (
+              <div key={f.key} className={s.columns === 2 && (f.type === 'table' || f.type === 'long_text' || f.type === 'multi_choice') ? 'span-all' : undefined}>
+                <FieldInput field={working ? f : { ...f, editable: false }} runId={runId}
+                  value={f.editable && working ? answers[f.key] : f.value} error={errors[f.key]}
+                  onChange={(v) => change(f.key, v)} />
+              </div>
+            ))}
+          </div>
         </section>
       ))}
 

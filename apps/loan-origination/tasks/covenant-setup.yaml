@@ -1,0 +1,20 @@
+key: covenant_setup
+number: 32
+title: Set up covenant monitoring
+description: Record the covenants and how often they are tested.
+assigned_to: group:CreditMonitoring
+due_in: 1w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Conditions
+  fields:
+  - memo_conditions
+  read_only: true
+- section: Covenants
+  fields:
+  - covenants
+buttons:
+  submit:
+    label: Covenants set

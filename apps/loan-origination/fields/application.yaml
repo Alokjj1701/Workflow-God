@@ -1,0 +1,214 @@
+borrower_name:
+  label: Business name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Shakti Textiles Pvt Ltd
+borrower_constitution:
+  label: Type of business
+  type: choice
+  options: [Private limited, Public limited, Partnership, LLP, Sole proprietor]
+  rules:
+    required: true
+borrower_pan:
+  label: PAN
+  type: text
+  rules:
+    required: true
+    pattern: '[A-Z]{5}[0-9]{4}[A-Z]'
+  example: AABCS1234K
+borrower_industry:
+  label: Industry
+  type: choice
+  options: [Manufacturing, Trading, Services, Agriculture, Construction, Mining]
+  rules:
+    required: true
+years_in_operation:
+  label: Years in operation
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 200
+branch_region:
+  label: Branch zone
+  type: choice
+  help: Picks the zone teams that handle the loan
+  options: [North, South, East, West]
+  rules:
+    required: true
+business_address:
+  label: Business address
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+promoter_background:
+  label: Who runs the business and their track record
+  type: long_text
+  rules:
+    required: true
+    min_length: 30
+    max_length: 4000
+loan_product:
+  label: Loan product
+  type: choice
+  options: [Term loan, Working capital, Equipment finance, Loan against property]
+  rules:
+    required: true
+loan_amount:
+  label: Amount asked for (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+loan_tenure_months:
+  label: Tenure (months)
+  type: number
+  rules:
+    required: true
+    min: 6
+    max: 240
+loan_purpose:
+  label: What the money is for
+  type: long_text
+  rules:
+    required: true
+    min_length: 30
+    max_length: 4000
+repayment_source:
+  label: How the loan will be repaid
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+loan_secured:
+  label: Is the loan secured by collateral?
+  type: yes_no
+financials:
+  label: Financial summary
+  type: table
+  help: The last three years
+  columns: [fin_year, fin_revenue, fin_ebitda, fin_net_profit]
+  rules:
+    required: true
+    min_rows: 1
+    max_rows: 5
+fin_year:
+  label: Year
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: 2025-26
+fin_revenue:
+  label: Revenue
+  type: money
+  rules:
+    required: true
+    min: 0
+fin_ebitda:
+  label: EBITDA
+  type: money
+  rules:
+    min: 0
+fin_net_profit:
+  label: Net profit
+  type: money
+  rules:
+    required: true
+collateral:
+  label: Collateral offered
+  type: table
+  help: Each item is valued in its own sub-workflow
+  columns: [collateral_type, collateral_description, collateral_declared_value]
+  result_columns: [collateral_value, collateral_status]
+  rules:
+    max_rows: 10
+collateral_type:
+  label: Type
+  type: choice
+  options: [Property, Vehicle, Machinery, Receivables, Deposits]
+  rules:
+    required: true
+collateral_description:
+  label: Description
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Factory land and building, Surat
+collateral_declared_value:
+  label: Declared value (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+collateral_value:
+  label: Valued at (INR)
+  type: money
+  rules:
+    min: 0
+collateral_status:
+  label: Status
+  type: choice
+  options: [Accepted, Accepted with haircut, Not accepted]
+guarantors:
+  label: Guarantors
+  type: table
+  columns: [guarantor_name, guarantor_relationship, guarantor_pan, guarantor_net_worth]
+  result_columns: [guarantor_status]
+  rules:
+    max_rows: 6
+guarantor_name:
+  label: Name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Ramesh Shah
+guarantor_relationship:
+  label: Relationship
+  type: choice
+  options: [Promoter, Director, Family, Group company, Other]
+  rules:
+    required: true
+guarantor_pan:
+  label: PAN
+  type: text
+  rules:
+    required: true
+    pattern: '[A-Z]{5}[0-9]{4}[A-Z]'
+  example: ABCPS1234K
+guarantor_net_worth:
+  label: Net worth (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+guarantor_status:
+  label: Verification
+  type: choice
+  options: [Verified, Not verified]
+application_documents:
+  label: Application documents
+  type: table
+  columns: [app_doc_type, app_doc_file]
+  rules:
+    required: true
+    min_rows: 2
+    max_rows: 15
+app_doc_type:
+  label: Document
+  type: choice
+  options: [Audited financials, Bank statements, GST returns, Income tax returns, Incorporation documents, Project
+      report, Other]
+  rules:
+    required: true
+app_doc_file:
+  label: File
+  type: file
+  rules:
+    required: true
+    max_files: 1

@@ -66,6 +66,7 @@ class McpFlowTest {
 
     @BeforeEach
     void setUp() {
+        design.selectApp(cases.user("meera"), "proposal_review_app");
         design.discardDraft(cases.user("meera"));
         jdbc.update("delete from mcp_tokens where user_id in ('meera', 'asha')");
         token = makeToken("meera", "Claude Code").path("token").asText();
@@ -79,7 +80,7 @@ class McpFlowTest {
 
     private JsonNode makeToken(String user, String name) {
         HttpHeaders h = new HttpHeaders();
-        h.set("X-User", user);
+        io.workflowgod.server.TestLogin.sign(http, h, user);
         h.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<JsonNode> r = http.exchange("/api/connect/tokens", HttpMethod.POST, new HttpEntity<>(Map.of("name", name), h), JsonNode.class);
         return r.getBody();
@@ -141,7 +142,7 @@ class McpFlowTest {
 
     @Test
     void editsLandInTheDraftMarkedMcpAndCannotPublish() {
-        int liveBefore = design.liveVersion();
+        int liveBefore = design.liveVersion(cases.user("meera"));
         JsonNode edit = tool("edit_file", Map.of("path", "tasks/legal-review.yaml", "old_text", "title: Legal review", "new_text", "title: Legal sign-off"));
         assertThat(edit.path("isError").asBoolean()).isFalse();
         DesignService.DraftView d = design.draft(cases.user("meera"));
@@ -152,7 +153,7 @@ class McpFlowTest {
 
         JsonNode publish = tool("publish", Map.of());
         assertThat(publish.path("isError").asBoolean()).isTrue();
-        assertThat(design.liveVersion()).isEqualTo(liveBefore);
+        assertThat(design.liveVersion(cases.user("meera"))).isEqualTo(liveBefore);
 
         assertThat(tool("format_guide", Map.of()).path("content").get(0).path("text").asText()).contains("## The format", "workflows/*.yaml");
     }
@@ -168,7 +169,7 @@ class McpFlowTest {
         assertThat(mcp(token, Map.of("jsonrpc", "2.0", "id", 1, "method", "ping"), "http://localhost:5173").getStatusCode()).isEqualTo(HttpStatus.OK);
 
         HttpHeaders h = new HttpHeaders();
-        h.set("X-User", "meera");
+        io.workflowgod.server.TestLogin.sign(http, h, "meera");
         JsonNode info = http.exchange("/api/connect", HttpMethod.GET, new HttpEntity<>(h), JsonNode.class).getBody();
         long id = info.path("tokens").get(0).path("id").asLong();
         assertThat(info.toString()).doesNotContain(token);

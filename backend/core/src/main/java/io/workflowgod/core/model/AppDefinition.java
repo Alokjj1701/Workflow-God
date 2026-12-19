@@ -25,6 +25,10 @@ public record AppDefinition(
         return workflows.get(app.start());
     }
 
+    public WorkflowDef workflow(String key) {
+        return workflows.get(key);
+    }
+
     public FieldDef field(String key) {
         return fields.get(key);
     }
@@ -77,6 +81,10 @@ public record AppDefinition(
             for (PlacedField pf : placedFields(task)) {
                 if (allowed(pf.section().visibleTo(), userGroups) && allowed(pf.placement().visibleTo(), userGroups)) {
                     keys.add(pf.placement().field());
+                    FieldDef f = fields.get(pf.placement().field());
+                    if (f != null) {
+                        keys.addAll(f.allColumns());
+                    }
                 }
             }
         }

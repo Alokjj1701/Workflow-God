@@ -1,0 +1,21 @@
+key: fraud_field_investigation
+number: 37
+title: Investigate in the field
+description: Visit and verify what the alert points at.
+assigned_to: group:FraudInvestigators
+due_in: 1w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Triage
+  fields:
+  - fraud_triage_notes
+  read_only: true
+- section: Findings
+  fields:
+  - fraud_field_findings
+  - fraud_evidence
+buttons:
+  submit:
+    label: Investigation done

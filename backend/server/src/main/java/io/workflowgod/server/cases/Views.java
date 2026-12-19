@@ -13,41 +13,62 @@ public final class Views {
     private Views() {
     }
 
-    public record Me(String id, String name, List<String> groups, boolean admin, boolean canStart) {
+    public record AppRef(String key, String name, String description, boolean canStart) {
     }
 
-    public record AppInfoView(String name, String description, int version, String fingerprint, List<TaskInfo> tasks) {
+    public record Me(String id, String name, String email, List<String> groups, boolean admin, boolean canStart, String role,
+                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps) {
+    }
+
+    public record AppInfoView(String key, String name, String description, int version, String fingerprint, List<TaskInfo> tasks) {
     }
 
     public record TaskInfo(String key, Integer number, String title, String group) {
     }
 
-    public record CaseSummaryView(UUID id, long number, String title, String status, String startedBy, Instant startedAt, Instant updatedAt) {
+    public record CaseSummaryView(UUID id, long number, String appKey, String appName, String title, String status, String startedBy,
+                                  Instant startedAt, Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
     }
 
-    public record InboxView(String runId, UUID caseId, long caseNumber, String caseTitle, String taskTitle, Integer taskNumber, String group, Instant openedAt) {
+    public record InboxView(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, String appName, String taskTitle,
+                            Integer taskNumber, String group, String assignee, String claimedBy, boolean mine, boolean canClaim,
+                            Instant openedAt, Instant dueAt, boolean overdue, String reason, boolean subCase) {
     }
 
-    public record StepView(String key, Integer number, String title, String group, String status) {
+    public record Counts(int mine, int queue, int overdue, int unreadNotifications) {
+    }
+
+    public record StepView(String key, Integer number, String title, String group, String status, String kind) {
     }
 
     public record FileView(UUID id, String name, long size, String runId) {
     }
 
-    public record RunView(String id, String stepKey, Integer taskNumber, String taskTitle, String group, String status,
-                          Instant openedAt, String openedNote, Instant closedAt, String closedBy, String closedNote,
-                          boolean canWork, boolean canEdit, List<FileView> files) {
+    public record RunView(String id, String stepKey, Integer taskNumber, String taskTitle, String group, String assignee, String status,
+                          String reason, Instant openedAt, String openedNote, Instant dueAt, boolean overdue, String claimedBy,
+                          Instant closedAt, String closedBy, String closedNote,
+                          boolean canWork, boolean canEdit, boolean canClaim, boolean canRelease, boolean canAssign, List<FileView> files) {
     }
 
-    public record AnswerView(String key, String label, String display, Object value) {
+    public record AnswerView(String key, String label, String display, Object value, String type, List<ColumnView> columns) {
+    }
+
+    public record ColumnView(String key, String label, String type) {
     }
 
     public record EventView(Instant at, String actor, String summary, List<String> changes, String note, int hiddenChanges) {
     }
 
-    public record CaseView(UUID id, long number, String title, String status, int appVersion, int currentAppVersion,
+    public record CaseRefView(UUID id, long number, String title) {
+    }
+
+    public record ChildView(UUID id, long number, String title, String status, String stepKey, String stepTitle, Integer item, int openTasks) {
+    }
+
+    public record CaseView(UUID id, long number, String appKey, String appName, String title, String status, int appVersion, int currentAppVersion,
                            String startedBy, Instant startedAt, List<StepView> steps, List<RunView> runs,
-                           List<AnswerView> answers, List<EventView> events, boolean auditTrailIntact, boolean canReopen) {
+                           List<AnswerView> answers, List<EventView> events, boolean auditTrailIntact, boolean canReopen,
+                           CaseRefView parent, List<ChildView> children) {
     }
 
     public record ButtonsView(String submit, ReturnView sendBack, RejectView reject) {
@@ -62,9 +83,10 @@ public final class Views {
     public record AttachmentsView(boolean allowed, int maxFiles, List<FileView> files) {
     }
 
-    public record FormView(String runId, UUID caseId, long caseNumber, String caseTitle, String status, Integer taskNumber,
+    public record FormView(String runId, UUID caseId, long caseNumber, String caseTitle, String appName, String status, Integer taskNumber,
                            String taskTitle, String taskDescription, String openedNote, boolean canWork, boolean editMode,
-                           List<ResolvedForm.Section> sections, ButtonsView buttons, AttachmentsView attachments) {
+                           String assignee, String claimedBy, boolean canClaim, boolean canRelease, Instant dueAt, boolean overdue,
+                           List<ResolvedForm.Section> sections, ButtonsView buttons, AttachmentsView attachments, CaseRefView parent) {
     }
 
     public static EventView event(AuditEvent e, java.util.Set<String> visibleFields) {

@@ -5,6 +5,7 @@ import io.workflowgod.core.form.FormResolver;
 import io.workflowgod.core.form.ResolvedForm;
 import io.workflowgod.core.form.Values;
 import io.workflowgod.core.model.AppDefinition;
+import io.workflowgod.core.model.Assignment;
 import io.workflowgod.core.model.FieldDef;
 import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
@@ -41,15 +42,19 @@ public final class Engine {
     public enum ReopenMode { FROM_HERE, ONLY_THIS }
 
     private final AppDefinition app;
-    private final WorkflowDef workflow;
     private final FormResolver forms;
     private final Clock clock;
 
     public Engine(AppDefinition app, Clock clock) {
         this.app = app;
-        this.workflow = app.startWorkflow();
         this.forms = new FormResolver(app);
         this.clock = clock;
+    }
+
+    /** The workflow a case follows: the app's start workflow, or a sub-workflow for a child case. */
+    public WorkflowDef workflow(CaseState s) {
+        WorkflowDef w = s.workflow == null ? null : app.workflow(s.workflow);
+        return w == null ? app.startWorkflow() : w;
     }
 
     public AppDefinition app() {
@@ -63,6 +68,7 @@ public final class Engine {
             throw new EngineException(EngineException.Kind.NOT_ALLOWED,
                     user.name() + " can't start a case. Only " + String.join(", ", app.app().whoCanStart()) + " can");
         }
+        WorkflowDef workflow = app.startWorkflow();
         CaseState s = new CaseState();
         s.id = caseId;
         s.number = number;
@@ -79,6 +85,150 @@ public final class Engine {
         event(out, "case.started", user, user.name() + " started " + s.title + ".", List.of(), null, null);
         advance(s, out);
         return s;
+    }
+
+    /**
+     * Starts a child case for a sub-workflow step of {@code parent}. Called by {@link CaseFlow}
+     * for each {@link ChildRequest}; the child follows the same app version as its parent.
+     */
+    public CaseState startChild(String caseId, long number, CaseState parent, ChildRequest req, Outcome out) {
+        WorkflowDef workflow = app.workflow(req.workflow());
+        CaseState s = new CaseState();
+        s.id = caseId;
+        s.number = number;
+        s.appKey = parent.appKey;
+        s.appVersion = parent.appVersion;
+        s.workflow = workflow.key();
+        s.parentId = parent.id;
+        s.parentStep = req.stepKey();
+        s.item = req.item();
+        s.title = childTitle(workflow, req, parent);
+        s.startedBy = parent.startedBy;
+        s.startedAt = now();
+        s.updatedAt = s.startedAt;
+        s.answers.putAll(req.answers());
+        for (WorkflowDef.StepDef step : workflow.steps()) {
+            s.steps.put(step.key(), PENDING);
+        }
+        system(out, "case.started", s.title + " was started as part of " + parent.title + ".", null);
+        advance(s, out);
+        return s;
+    }
+
+    private String childTitle(WorkflowDef workflow, ChildRequest req, CaseState parent) {
+        String name = workflow.title() == null ? workflow.key() : workflow.title();
+        return name + (req.item() == null ? "" : " " + (req.item() + 1)) + " · " + parent.title;
+    }
+
+    /** Records a child case that CaseFlow started for one of this case's sub-workflow steps. */
+    public void linkChild(CaseState parent, ChildRequest req, CaseState child) {
+        ChildLink link = new ChildLink();
+        link.caseId = child.id;
+        link.number = child.number;
+        link.stepKey = req.stepKey();
+        link.item = req.item();
+        link.round = req.round();
+        link.title = child.title;
+        link.status = child.status;
+        parent.children.add(link);
+    }
+
+    /**
+     * A child case finished. Its answers to the table's columns are copied back into its row, and
+     * when every child of the step has finished the step is done and the flow moves on. A rejected
+     * child rejects this case when the step says {@code on_child_reject: reject_case}.
+     */
+    public void childFinished(CaseState parent, CaseState child, Outcome out) {
+        ChildLink link = parent.child(child.id).orElse(null);
+        if (link == null || link.status != CaseState.Status.ACTIVE) {
+            return;
+        }
+        link.status = child.status;
+        link.title = child.title;
+        parent.updatedAt = now();
+        WorkflowDef.StepDef step = workflow(parent).step(link.stepKey);
+        boolean current = link.round == parent.rounds.getOrDefault(link.stepKey, 0);
+        if (step == null || !current || parent.finished() || parent.steps.get(link.stepKey) != ACTIVE) {
+            return;
+        }
+        String verb = switch (child.status) {
+            case COMPLETED -> "was completed";
+            case REJECTED -> "was rejected";
+            default -> "was cancelled";
+        };
+        if (child.status == CaseState.Status.COMPLETED && step.forEach() != null && link.item != null) {
+            copyBack(parent, step, link.item, child, out);
+        }
+        system(out, "child.finished", child.title + " " + verb + ".", null);
+        if (child.status == CaseState.Status.REJECTED && step.rejectsCase()) {
+            for (TaskRun r : parent.openRuns()) {
+                close(r, TaskRun.Status.CANCELLED, null, "Case rejected");
+            }
+            cancelChildren(parent, parent.children, out);
+            parent.status = CaseState.Status.REJECTED;
+            out.finished(CaseState.Status.REJECTED);
+            system(out, "case.rejected", parent.title + " was rejected because " + child.title + " was rejected.", null);
+            return;
+        }
+        boolean allDone = parent.currentChildren(link.stepKey).stream().allMatch(c -> c.status != CaseState.Status.ACTIVE);
+        if (allDone) {
+            parent.steps.put(link.stepKey, DONE);
+            system(out, "step.done", stepTitle(parent, link.stepKey) + " is finished: every child case is done.", null);
+            advance(parent, out);
+        }
+    }
+
+    /** A finished child case was reopened: its parent waits for it again. */
+    public void childReopened(CaseState parent, CaseState child) {
+        parent.child(child.id).ifPresent(l -> l.status = CaseState.Status.ACTIVE);
+    }
+
+    private void copyBack(CaseState parent, WorkflowDef.StepDef step, int item, CaseState child, Outcome out) {
+        FieldDef table = app.field(step.forEach());
+        Object raw = parent.answers.get(step.forEach());
+        if (table == null || !(raw instanceof List<?> rows) || item >= rows.size()) {
+            return;
+        }
+        List<Object> copy = new ArrayList<>();
+        for (Object r : rows) {
+            copy.add(r instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>(m) : r);
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = (Map<String, Object>) copy.get(item);
+        boolean changed = false;
+        for (String col : table.allColumns()) {
+            if (child.answers.containsKey(col) && !Values.same(row.get(col), child.answers.get(col))) {
+                row.put(col, child.answers.get(col));
+                changed = true;
+            }
+        }
+        if (changed) {
+            parent.answers.put(step.forEach(), copy);
+        }
+    }
+
+    /** Cancels a case and its unfinished children, for example when its parent was sent back or rejected. */
+    public void cancel(CaseState s, String reason, Outcome out) {
+        if (s.finished()) {
+            return;
+        }
+        for (TaskRun r : s.openRuns()) {
+            close(r, TaskRun.Status.CANCELLED, null, reason);
+        }
+        cancelChildren(s, s.children, out);
+        s.status = CaseState.Status.CANCELLED;
+        s.updatedAt = now();
+        out.finished(CaseState.Status.CANCELLED);
+        system(out, "case.cancelled", s.title + " was cancelled: " + reason + ".", null);
+    }
+
+    private void cancelChildren(CaseState s, List<ChildLink> links, Outcome out) {
+        for (ChildLink c : links) {
+            if (c.status == CaseState.Status.ACTIVE) {
+                c.status = CaseState.Status.CANCELLED;
+                out.cancels().add(c.caseId);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- working a task
@@ -109,12 +259,73 @@ public final class Engine {
         return values;
     }
 
+    /** Whether this person may work an open run: it is theirs, or it is in their group's queue and nobody else took it. */
     public boolean canWork(User user, TaskRun run) {
-        return user.groups().contains(run.assignedGroup);
+        if (user.id().equals(run.claimedBy)) {
+            return true;
+        }
+        if (run.assignedUser != null) {
+            return run.assignedUser.equals(user.id());
+        }
+        return run.claimedBy == null && inQueue(user, run);
+    }
+
+    /** Whether the run sits in a queue this person can see, whoever took it. */
+    public boolean inQueue(User user, TaskRun run) {
+        return run.assignedGroup != null ? user.groups().contains(run.assignedGroup) : user.id().equals(run.assignedUser);
     }
 
     public boolean isAdmin(User user) {
-        return user.inAny(app.app().admins());
+        return user.admin() || user.inAny(app.app().admins());
+    }
+
+    // ---------------------------------------------------------------- claiming
+
+    /** Takes a run from the group's queue, so nobody else in the group works on it at the same time. */
+    public void claim(CaseState s, String runId, User user, Outcome out) {
+        TaskRun run = s.run(runId).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no task run " + runId));
+        if (run.status != TaskRun.Status.OPEN) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This task is no longer open");
+        }
+        if (user.id().equals(run.claimedBy)) {
+            return;
+        }
+        if (run.assignedGroup == null || !user.groups().contains(run.assignedGroup)) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, user.name() + " isn't in the group this task is for");
+        }
+        if (run.claimedBy != null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "Someone else took this task first");
+        }
+        run.claimedBy = user.id();
+        s.updatedAt = now();
+        event(out, "task.claimed", user, user.name() + " took " + app.task(run.taskKey).title() + ".", List.of(), null, run.id);
+    }
+
+    /** Puts a taken run back in the group's queue. The person who took it, or an admin, can do this. */
+    public void release(CaseState s, String runId, User user, Outcome out) {
+        TaskRun run = s.run(runId).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no task run " + runId));
+        if (run.status != TaskRun.Status.OPEN || run.claimedBy == null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This task isn't taken by anyone");
+        }
+        if (!user.id().equals(run.claimedBy) && !isAdmin(user)) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only the person who took this task, or an admin, can put it back");
+        }
+        run.claimedBy = null;
+        s.updatedAt = now();
+        event(out, "task.released", user, user.name() + " put " + app.task(run.taskKey).title() + " back in the queue for " + run.assignedGroup + ".",
+                List.of(), null, run.id);
+    }
+
+    /** An admin gives an open run to one person, who may be outside the group (cover for absence). */
+    public void assign(CaseState s, String runId, User to, User admin, String note, Outcome out) {
+        requireAdmin(admin);
+        TaskRun run = s.run(runId).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no task run " + runId));
+        if (run.status != TaskRun.Status.OPEN) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This task is no longer open");
+        }
+        run.claimedBy = to.id();
+        s.updatedAt = now();
+        event(out, "task.assigned", admin, admin.name() + " gave " + app.task(run.taskKey).title() + " to " + to.name() + ".", List.of(), note, run.id);
     }
 
     public void submit(CaseState s, String runId, Map<String, Object> answers, User user, Outcome out) {
@@ -144,7 +355,7 @@ public final class Engine {
         }
         if (!button.to().contains(targetStep)) {
             throw new EngineException(EngineException.Kind.INVALID,
-                    task.title() + " can only be sent back to: " + titles(button.to()));
+                    task.title() + " can only be sent back to: " + titles(s, button.to()));
         }
         if (button.commentRequired() && blank(comment)) {
             throw new EngineException(EngineException.Kind.INVALID, "Please say why you're sending it back", Map.of("comment", "Required"));
@@ -152,7 +363,7 @@ public final class Engine {
         close(run, TaskRun.Status.RETURNED, user, comment);
         String target = app.task(targetStep).title();
         resetFrom(s, targetStep, user, out);
-        open(s, targetStep, "Sent back by " + user.name() + (blank(comment) ? "" : ": " + comment), out);
+        open(s, targetStep, "Sent back by " + user.name() + (blank(comment) ? "" : ": " + comment), TaskRun.Reason.RETURNED, out);
         event(out, "task.returned", user, user.name() + " sent the case back from " + task.title() + " to " + target + ".", List.of(), comment, run.id);
     }
 
@@ -172,19 +383,21 @@ public final class Engine {
             close(r, TaskRun.Status.CANCELLED, user, "Case rejected");
             s.steps.put(r.stepKey, PENDING);
         }
+        cancelChildren(s, s.children, out);
         s.status = CaseState.Status.REJECTED;
         s.updatedAt = now();
+        out.finished(CaseState.Status.REJECTED);
         event(out, "case.rejected", user, user.name() + " rejected the case at " + task.title() + ".", List.of(), reason, run.id);
     }
 
     // ---------------------------------------------------------------- admin actions
 
     /** Which steps a reopen would open, so the screen can list them before an admin confirms. */
-    public List<String> reopenPreview(String stepKey, ReopenMode mode) {
+    public List<String> reopenPreview(CaseState s, String stepKey, ReopenMode mode) {
         List<String> list = new ArrayList<>();
         list.add(stepKey);
         if (mode == ReopenMode.FROM_HERE) {
-            list.addAll(workflow.downstreamOf(stepKey));
+            list.addAll(workflow(s).downstreamOf(stepKey));
         }
         return list;
     }
@@ -194,20 +407,30 @@ public final class Engine {
         if (blank(reason)) {
             throw new EngineException(EngineException.Kind.INVALID, "Please give a reason for reopening", Map.of("reason", "Required"));
         }
-        if (workflow.step(stepKey) == null) {
+        WorkflowDef.StepDef stepDef = workflow(s).step(stepKey);
+        if (stepDef == null) {
             throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no step '" + stepKey + "'");
+        }
+        if (s.status == CaseState.Status.CANCELLED) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This case was cancelled, so it can't be reopened");
+        }
+        if (stepDef.isSubflow()) {
+            mode = ReopenMode.FROM_HERE;
         }
         CaseState.StepStatus current = s.steps.get(stepKey);
         if (current == ACTIVE) {
-            throw new EngineException(EngineException.Kind.CONFLICT, app.task(stepKey).title() + " is already open");
+            throw new EngineException(EngineException.Kind.CONFLICT, stepTitle(s, stepKey) + " is already open");
         }
         if (mode == ReopenMode.ONLY_THIS && current != DONE) {
             throw new EngineException(EngineException.Kind.CONFLICT, "Only a finished task can be reopened on its own");
         }
         if (mode == ReopenMode.FROM_HERE && current == PENDING && s.status == CaseState.Status.ACTIVE) {
-            throw new EngineException(EngineException.Kind.CONFLICT, app.task(stepKey).title() + " hasn't been reached yet");
+            throw new EngineException(EngineException.Kind.CONFLICT, stepTitle(s, stepKey) + " hasn't been reached yet");
         }
-        List<String> reopened = reopenPreview(stepKey, mode);
+        List<String> reopened = reopenPreview(s, stepKey, mode);
+        if (s.finished()) {
+            out.reopenedAfterFinish(true);
+        }
         s.status = CaseState.Status.ACTIVE;
         if (mode == ReopenMode.FROM_HERE) {
             resetFrom(s, stepKey, user, out);
@@ -217,9 +440,9 @@ public final class Engine {
         } else if (!keepAnswers) {
             s.freshSteps.add(stepKey);
         }
-        open(s, stepKey, "Reopened by " + user.name() + ": " + reason, out);
-        String which = mode == ReopenMode.ONLY_THIS ? app.task(stepKey).title() + " only"
-                : titles(reopened);
+        open(s, stepKey, "Reopened by " + user.name() + ": " + reason, TaskRun.Reason.REOPENED, out);
+        String which = mode == ReopenMode.ONLY_THIS ? stepTitle(s, stepKey) + " only"
+                : titles(s, reopened);
         event(out, "case.reopened", user, user.name() + " reopened " + which + ", " + (keepAnswers ? "keeping earlier answers" : "starting fresh") + ".",
                 List.of(), reason, null);
     }
@@ -269,8 +492,9 @@ public final class Engine {
 
     /** Opens every step whose earlier steps are finished, skips steps whose condition is false, and completes the case. */
     void advance(CaseState s, Outcome out) {
+        WorkflowDef workflow = workflow(s);
         boolean changed = true;
-        while (changed) {
+        while (changed && s.status == CaseState.Status.ACTIVE) {
             changed = false;
             for (WorkflowDef.StepDef step : workflow.steps()) {
                 if (s.steps.get(step.key()) != PENDING || !ready(s, step)) {
@@ -278,10 +502,9 @@ public final class Engine {
                 }
                 if (step.when() != null && !Condition.parse(step.when()).test(s.answers)) {
                     s.steps.put(step.key(), SKIPPED);
-                    out.events().add(new AuditEvent("step.skipped", null, "System", app.task(step.task()).title() + " was skipped because its condition (" + step.when() + ") is not met.",
-                            List.of(), null, null, now()));
+                    system(out, "step.skipped", stepTitle(s, step.key()) + " was skipped because its condition (" + step.when() + ") is not met.", null);
                 } else {
-                    open(s, step.key(), null, out);
+                    open(s, step.key(), null, TaskRun.Reason.FLOW, out);
                 }
                 changed = true;
             }
@@ -289,7 +512,8 @@ public final class Engine {
         boolean allFinished = s.steps.values().stream().allMatch(v -> v == DONE || v == SKIPPED);
         if (allFinished && s.status == CaseState.Status.ACTIVE) {
             s.status = CaseState.Status.COMPLETED;
-            out.events().add(new AuditEvent("case.completed", null, "System", s.title + " is complete.", List.of(), null, null, now()));
+            out.finished(CaseState.Status.COMPLETED);
+            system(out, "case.completed", s.title + " is complete.", null);
         }
         s.updatedAt = now();
     }
@@ -304,38 +528,96 @@ public final class Engine {
         return true;
     }
 
-    /** Puts a step and everything after it back to waiting, cancelling open runs among them. */
+    /** Puts a step and everything after it back to waiting, cancelling open runs and unfinished child cases among them. */
     private void resetFrom(CaseState s, String stepKey, User user, Outcome out) {
         Set<String> reset = new LinkedHashSet<>();
         reset.add(stepKey);
-        reset.addAll(workflow.downstreamOf(stepKey));
+        reset.addAll(workflow(s).downstreamOf(stepKey));
         for (String key : reset) {
             s.openRunFor(key).ifPresent(r -> close(r, TaskRun.Status.CANCELLED, user, "Earlier task reopened"));
+            cancelChildren(s, s.currentChildren(key), out);
             s.steps.put(key, PENDING);
         }
     }
 
-    private void open(CaseState s, String stepKey, String note, Outcome out) {
-        WorkflowDef.StepDef step = workflow.step(stepKey);
+    private void open(CaseState s, String stepKey, String note, TaskRun.Reason reason, Outcome out) {
+        WorkflowDef.StepDef step = workflow(s).step(stepKey);
+        if (step.isSubflow()) {
+            openSubflow(s, step, out);
+            return;
+        }
         TaskDef task = app.task(step.task());
         TaskRun run = new TaskRun();
         run.id = s.number + "-" + (++s.runCounter);
         run.stepKey = stepKey;
         run.taskKey = task.key();
-        run.assignedGroup = task.assignedGroup();
+        run.reason = reason;
         run.openedAt = now();
         run.openedNote = note;
         run.fresh = s.freshSteps.remove(stepKey);
+        if (task.dueIn() != null) {
+            run.dueAt = run.openedAt.plus(Durations.parse(task.dueIn()));
+        }
+        String waitingFor;
+        Assignment a = task.assignment();
+        if (a.kind() == Assignment.Kind.STARTER) {
+            run.assignedUser = s.startedBy;
+            waitingFor = "the person who started the case";
+        } else {
+            String group = a.resolve(s.answers);
+            if (group == null || !app.groups().containsKey(group)) {
+                String fallback = task.fallbackGroup() != null ? task.fallbackGroup()
+                        : app.app().admins().isEmpty() ? a.groupTemplate() : app.app().admins().get(0);
+                run.openedNote = (note == null ? "" : note + ". ") + "Sent to " + fallback + " because "
+                        + (group == null ? "the answer that picks the group is empty" : "there is no group " + group);
+                group = fallback;
+            }
+            run.assignedGroup = group;
+            waitingFor = group;
+        }
         s.runs.add(run);
         s.steps.put(stepKey, ACTIVE);
         s.updatedAt = now();
-        out.events().add(new AuditEvent("task.opened", null, "System", task.title() + " is waiting for " + task.assignedGroup() + ".", List.of(), null, run.id, now()));
+        system(out, "task.opened", task.title() + " is waiting for " + waitingFor + ".", run.id);
+    }
+
+    /** Starts the children of a sub-workflow step: one per table row, or one. A table with no rows finishes the step at once. */
+    private void openSubflow(CaseState s, WorkflowDef.StepDef step, Outcome out) {
+        int round = s.rounds.merge(step.key(), 1, Integer::sum);
+        WorkflowDef sub = app.workflow(step.subflow());
+        String name = sub.title() == null ? sub.key() : sub.title();
+        Map<String, Object> base = new java.util.LinkedHashMap<>(s.answers);
+        if (step.forEach() == null) {
+            s.steps.put(step.key(), ACTIVE);
+            out.children().add(new ChildRequest(s.id, step.key(), sub.key(), null, round, base));
+            system(out, "subflow.started", name + " started.", null);
+            return;
+        }
+        base.remove(step.forEach());
+        Object raw = s.answers.get(step.forEach());
+        List<?> rows = raw instanceof List<?> l ? l : List.of();
+        FieldDef table = app.field(step.forEach());
+        String tableLabel = table == null ? step.forEach() : table.label();
+        if (rows.isEmpty()) {
+            s.steps.put(step.key(), DONE);
+            system(out, "step.done", name + " had nothing to do because " + tableLabel + " has no rows.", null);
+            return;
+        }
+        s.steps.put(step.key(), ACTIVE);
+        for (int i = 0; i < rows.size(); i++) {
+            Map<String, Object> answers = new java.util.LinkedHashMap<>(base);
+            if (rows.get(i) instanceof Map<?, ?> row) {
+                row.forEach((k, v) -> answers.put(String.valueOf(k), v));
+            }
+            out.children().add(new ChildRequest(s.id, step.key(), sub.key(), i, round, answers));
+        }
+        system(out, "subflow.started", name + " started for each of the " + rows.size() + " rows of " + tableLabel + ".", null);
     }
 
     private void close(TaskRun run, TaskRun.Status status, User user, String note) {
         run.status = status;
         run.closedAt = now();
-        run.closedBy = user.id();
+        run.closedBy = user == null ? null : user.id();
         run.closedNote = note;
     }
 
@@ -377,7 +659,9 @@ public final class Engine {
             throw new EngineException(EngineException.Kind.CONFLICT, "This task is no longer open");
         }
         if (!canWork(user, run)) {
-            throw new EngineException(EngineException.Kind.NOT_ALLOWED, user.name() + " isn't in " + run.assignedGroup + ", so can't work this task");
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, run.claimedBy != null && !run.claimedBy.equals(user.id())
+                    ? "Someone else has taken this task"
+                    : user.name() + " isn't in " + (run.assignedGroup == null ? "the right group" : run.assignedGroup) + ", so can't work this task");
         }
         return run;
     }
@@ -391,7 +675,9 @@ public final class Engine {
     /** An admin editing a task sees its form as the task's own group would. */
     private Set<String> groupsFor(User user, TaskRun run) {
         Set<String> g = new LinkedHashSet<>(user.groups());
-        g.add(run.assignedGroup);
+        if (run.assignedGroup != null) {
+            g.add(run.assignedGroup);
+        }
         return g;
     }
 
@@ -399,8 +685,23 @@ public final class Engine {
         out.events().add(new AuditEvent(type, user.id(), user.name(), summary, changes, blank(note) ? null : note, runId, now()));
     }
 
-    private String titles(List<String> taskKeys) {
-        List<String> names = taskKeys.stream().map(k -> app.task(k) == null ? k : app.task(k).title()).toList();
+    private void system(Outcome out, String type, String summary, String runId) {
+        out.events().add(new AuditEvent(type, null, "System", summary, List.of(), null, runId, now()));
+    }
+
+    /** A step's name: its task's title, or the sub-workflow's title. */
+    public String stepTitle(CaseState s, String stepKey) {
+        WorkflowDef.StepDef st = workflow(s).step(stepKey);
+        if (st != null && st.isSubflow()) {
+            WorkflowDef w = app.workflow(st.subflow());
+            return w == null || w.title() == null ? stepKey : w.title();
+        }
+        TaskDef t = app.task(stepKey);
+        return t == null ? stepKey : t.title();
+    }
+
+    private String titles(CaseState s, List<String> stepKeys) {
+        List<String> names = stepKeys.stream().map(k -> stepTitle(s, k)).toList();
         if (names.size() <= 1) {
             return String.join("", names);
         }

@@ -1,7 +1,7 @@
 import AssistantPanel, { Spark } from './AssistantPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { YAMLSeq } from 'yaml'
-import { api, ApiError, CheckView, DesignProblem, Person } from '../api'
+import { api, ApiError, CheckView, DesignApp, DesignProblem, Me } from '../api'
 import { Callout, Icon, Skeleton, haptic } from '../ui'
 import { Chips, Pills, Row, Select, Switch, Text } from './controls'
 import FieldsTab, { NewField } from './FieldsTab'
@@ -16,7 +16,10 @@ import { Draft, Model, afterList, changedFiles, edit, fileName, newFile, parse, 
 type Tab = 'flow' | 'fields' | 'people' | 'settings' | 'files'
 const LEGACY = 'wg-design-draft'
 
-export default function Designer({ me, onPublished }: { me?: Person; onPublished: () => void }) {
+export default function Designer({ me, onPublished }: { me?: Me; onPublished: () => void }) {
+  const [apps, setApps] = useState<DesignApp[]>([])
+  const [wPick, setWPick] = useState('')
+  useEffect(() => { api.designApps().then(setApps).catch(() => {}) }, [])
   const [base, setBase] = useState<Draft | null>(null)
   const [version, setVersion] = useState(0)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -209,7 +212,17 @@ export default function Designer({ me, onPublished }: { me?: Person; onPublished
   if (!draft || !base || !m) return <div className="glass card"><Skeleton title rows={3} /></div>
   if (me && !me.admin) return <Callout kind="error">Only admins can change the design.</Callout>
 
-  const w = (m.app && m.workflows[m.app.start]) || Object.values(m.workflows)[0]
+  const w = m.workflows[wPick] || (m.app && m.workflows[m.app.start]) || Object.values(m.workflows)[0]
+  const workflowList = Object.values(m.workflows)
+  const switchApp = async (key: string) => {
+    if (changed.length && !confirm('Your unpublished changes to this app stay saved as a draft. Switch app?')) return
+    try {
+      await api.selectDesignApp(key)
+      window.location.reload()
+    } catch (e) {
+      setToast((e as Error).message)
+    }
+  }
   const errors = check?.problems.filter((p) => p.severity === 'ERROR').length ?? 0
   const failing = check?.tests.filter((t) => !t.passed).length ?? 0
 
@@ -281,6 +294,14 @@ export default function Designer({ me, onPublished }: { me?: Person; onPublished
           <a className="crumb" href="#/"><Icon.back /> My work</a>
           <div className="eyebrow" style={{ margin: '16px 0 8px' }}>Designer · live version v{version}</div>
           <h1 className="title">Design <em className="d-em">{m.app?.name || 'the app'}</em></h1>
+          {apps.length > 1 && (
+            <div className="d-app-pick">
+              <span className="muted small">App</span>
+              <select className="input sm" value={apps.find((a) => a.selected)?.key || ''} onChange={(e) => switchApp(e.target.value)} aria-label="App to design">
+                {apps.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
+              </select>
+            </div>
+          )}
           <div className="d-status">
             {status}
             <span className="d-changes">{changed.length ? `${changed.length} file${changed.length > 1 ? 's' : ''} changed` : 'No unpublished changes'}</span>
@@ -317,7 +338,11 @@ export default function Designer({ me, onPublished }: { me?: Person; onPublished
         <div className={'d-flow-wrap' + (selected ? ' with-inspector' : '')}>
           <div className="glass d-canvas">
             <div className="d-canvas-head">
-              <span className="eyebrow">Workflow · {w.title || w.key}</span>
+              {workflowList.length > 1 ? (
+                <select className="input sm d-wf-pick" value={w.key} onChange={(e) => { setWPick(e.target.value); setSelected(null) }} aria-label="Workflow">
+                  {workflowList.map((x) => <option key={x.key} value={x.key}>{x.key === m.app?.start ? 'Main · ' : 'Sub-cases · '}{x.title || x.key} ({x.steps.length})</option>)}
+                </select>
+              ) : <span className="eyebrow">Workflow · {w.title || w.key}</span>}
               <span className="d-legend"><i className="solid" /> runs <i className="dashed" /> only if</span>
               <button className="btn sm" onClick={() => setAdding({ after: selected })}><Icon.plus /> Add step</button>
             </div>

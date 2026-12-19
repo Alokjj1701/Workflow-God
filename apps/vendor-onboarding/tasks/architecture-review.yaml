@@ -1,0 +1,18 @@
+key: architecture_review
+number: 40
+title: Architecture review
+description: Review how the vendor will connect to our systems.
+assigned_to: group:EnterpriseArchitecture
+due_in: 3d
+form:
+- section: Triage
+  fields:
+  - security_risk
+  read_only: true
+- section: Review
+  fields:
+  - architecture_pattern
+  - architecture_notes
+buttons:
+  submit:
+    label: Review done

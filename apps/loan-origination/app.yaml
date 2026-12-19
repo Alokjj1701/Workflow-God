@@ -1,0 +1,8 @@
+key: loan_origination_app
+name: Business loan origination
+description: A business loan goes from application through checks, collateral valuation, underwriting and committee
+  approval to disbursement. Each collateral and guarantor is checked in its own sub-workflow.
+start: loan_origination
+case_title: '{borrower_name}: {loan_product}'
+who_can_start: [RelationshipManagers]
+admins: [LendingAdmins]

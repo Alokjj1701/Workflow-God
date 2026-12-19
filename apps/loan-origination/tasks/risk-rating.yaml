@@ -1,0 +1,24 @@
+key: risk_rating
+number: 17
+title: Rate the borrower
+description: Give the internal rating and probability of default.
+assigned_to: group:RiskOfficers
+due_in: 2d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Memo
+  fields:
+  - memo_executive_summary
+  - ratios
+  read_only: true
+- section: Rating
+  columns: 2
+  fields:
+  - internal_rating
+  - probability_of_default
+  - rating_notes
+buttons:
+  submit:
+    label: Rating done

@@ -1,0 +1,21 @@
+key: fraud_case_triage
+number: 36
+title: Triage the fraud alert
+description: Decide what needs investigating.
+assigned_to: group:FraudControl
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Screening
+  fields:
+  - fraud_score
+  - fraud_indicators
+  read_only: true
+- section: Triage
+  fields:
+  - fraud_triage_notes
+buttons:
+  submit:
+    label: Triage done

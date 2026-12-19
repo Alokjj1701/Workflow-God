@@ -1,0 +1,21 @@
+key: anti_bribery_review
+number: 13
+title: Anti-bribery review
+description: Needed for high-risk countries and large contracts.
+assigned_to: group:Compliance
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Review
+  fields:
+  - abc_risk
+  - abc_red_flags
+  - abc_controls
+buttons:
+  submit:
+    label: Review done
+  reject:
+    label: Reject
+    reason: required

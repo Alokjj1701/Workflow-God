@@ -1,0 +1,34 @@
+application_summary:
+  label: Application summary
+  fields:
+  - borrower_name
+  - borrower_industry
+  - branch_region
+  - loan_product
+  - loan_amount
+  - loan_tenure_months
+  - loan_secured
+collateral_item:
+  label: Collateral item
+  fields:
+  - borrower_name
+  - collateral_type
+  - collateral_description
+  - collateral_declared_value
+guarantor_item:
+  label: Guarantor
+  fields:
+  - borrower_name
+  - guarantor_name
+  - guarantor_relationship
+  - guarantor_pan
+  - guarantor_net_worth
+credit_view:
+  label: Credit view
+  fields:
+  - bureau_score
+  - internal_rating
+  - probability_of_default
+  - interest_rate
+  - memo_recommendation
+  - memo_conditions

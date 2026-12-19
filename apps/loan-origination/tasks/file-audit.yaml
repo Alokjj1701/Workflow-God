@@ -1,0 +1,24 @@
+key: file_audit
+number: 33
+title: Audit the loan file
+description: Check the file is complete and the process was followed.
+assigned_to: group:LoanAudit
+due_in: 2w
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Audit
+  fields:
+  - audit_rating
+  - audit_findings
+buttons:
+  submit:
+    label: Audit done
+  return:
+    label: Send back
+    to: [loan_documentation, covenant_setup]
+    comment: required

@@ -1,0 +1,37 @@
+key: security_questionnaire
+number: 37
+title: Security questionnaire
+description: The vendor answers our security questions. Enter their answers in full.
+assigned_to: group:VendorLiaison
+due_in: 1w
+form:
+- section: Vendor
+  fields:
+  - vendor_name
+  - data_access
+  - system_access
+  read_only: true
+- section: Governance
+  description: Ask the vendor for named owners and dates, not general statements.
+  fields:
+  - sec_policy_owner
+  - sec_policies
+- section: Protecting our data
+  fields:
+  - sec_access_control
+  - sec_encryption
+- section: When things go wrong
+  fields:
+  - sec_incident_response
+  - sec_vulnerability_mgmt
+  - sec_bcp
+- section: Subprocessors
+  description: Every company that will touch our data on the vendor's behalf.
+  fields:
+  - sec_subprocessors
+- section: Evidence
+  fields:
+  - sec_evidence
+buttons:
+  submit:
+    label: Questionnaire complete

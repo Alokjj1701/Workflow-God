@@ -1,0 +1,140 @@
+package io.workflowgod.server.api;
+
+import io.workflowgod.core.engine.EngineException;
+import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.auth.Accounts;
+import io.workflowgod.server.auth.Directory;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/** User provisioning for admins: list, create, change, switch off, reset passwords and load people from CSV. */
+@RestController
+@RequestMapping("/api/admin")
+public class AdminController {
+
+    /** A person as the Users screen shows them. No password hash. */
+    public record PersonView(String id, String name, String email, String role, boolean active, boolean test, List<String> groups,
+                             boolean mustChangePassword, boolean locked, Instant lastLoginAt, Instant createdAt) {
+        static PersonView of(Directory.Person p) {
+            return new PersonView(p.id(), p.name(), p.email(), p.role().name(), p.active(), p.test(), List.copyOf(p.groups()),
+                    p.mustChangePassword(), p.locked(Instant.now()), p.lastLoginAt(), p.createdAt());
+        }
+    }
+
+    public record PageView(List<PersonView> people, int total) {
+    }
+
+    public record GroupView(String name, List<String> apps, int members) {
+    }
+
+    public record CreatedView(PersonView person, String temporaryPassword) {
+    }
+
+    public record ActiveBody(boolean active) {
+    }
+
+    public record ImportView(int created, int updated, int unchanged, List<String> problems, List<CreatedView> temporaryPasswords) {
+    }
+
+    private final Accounts accounts;
+    private final Directory directory;
+    private final AppRegistry apps;
+
+    public AdminController(Accounts accounts, Directory directory, AppRegistry apps) {
+        this.accounts = accounts;
+        this.directory = directory;
+        this.apps = apps;
+    }
+
+    private static Directory.Person admin(Directory.Person me) {
+        if (me.role() != Directory.Role.admin) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can look after people");
+        }
+        return me;
+    }
+
+    @GetMapping("/users")
+    public PageView users(Directory.Person me, @RequestParam(required = false) String q, @RequestParam(required = false) String group,
+                          @RequestParam(required = false) String role, @RequestParam(required = false) Boolean active,
+                          @RequestParam(required = false) Boolean test, @RequestParam(defaultValue = "0") int offset,
+                          @RequestParam(defaultValue = "50") int limit) {
+        admin(me);
+        Directory.Page p = directory.search(q, group, role, active, test, offset, limit);
+        return new PageView(p.people().stream().map(PersonView::of).toList(), p.total());
+    }
+
+    @GetMapping("/users/{id}")
+    public PersonView user(Directory.Person me, @PathVariable String id) {
+        admin(me);
+        return directory.find(id).map(PersonView::of).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is nobody with the id " + id));
+    }
+
+    @PostMapping("/users")
+    public CreatedView create(Directory.Person me, @RequestBody Accounts.PersonRequest req) {
+        Accounts.Created c = accounts.create(admin(me), req);
+        return new CreatedView(PersonView.of(c.person()), c.temporaryPassword());
+    }
+
+    @PutMapping("/users/{id}")
+    public PersonView update(Directory.Person me, @PathVariable String id, @RequestBody Accounts.PersonRequest req) {
+        return PersonView.of(accounts.update(admin(me), id, req));
+    }
+
+    @PutMapping("/users/{id}/active")
+    public PersonView active(Directory.Person me, @PathVariable String id, @RequestBody ActiveBody body) {
+        return PersonView.of(accounts.setActive(admin(me), id, body.active()));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    public Map<String, String> reset(Directory.Person me, @PathVariable String id) {
+        return Map.of("temporaryPassword", accounts.resetPassword(admin(me), id));
+    }
+
+    @PostMapping(value = "/users/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ImportView importFile(Directory.Person me, @RequestParam("file") MultipartFile file,
+                                 @RequestParam(value = "defaultPassword", required = false) String defaultPassword,
+                                 @RequestParam(value = "test", defaultValue = "false") boolean test) throws IOException {
+        return importCsv(me, new String(file.getBytes(), StandardCharsets.UTF_8), defaultPassword, test);
+    }
+
+    public record ImportBody(String csv, String defaultPassword, Boolean test) {
+    }
+
+    @PostMapping(value = "/users/import", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ImportView importJson(Directory.Person me, @RequestBody ImportBody body) {
+        return importCsv(me, body.csv(), body.defaultPassword(), Boolean.TRUE.equals(body.test()));
+    }
+
+    private ImportView importCsv(Directory.Person me, String csv, String defaultPassword, boolean test) {
+        Accounts.ImportResult r = accounts.importCsv(admin(me), csv, defaultPassword, test);
+        return new ImportView(r.created(), r.updated(), r.unchanged(), r.problems(),
+                r.withTemporaryPasswords().stream().map(c -> new CreatedView(PersonView.of(c.person()), c.temporaryPassword())).toList());
+    }
+
+    @DeleteMapping("/users/test")
+    public Map<String, Integer> deleteTest(Directory.Person me) {
+        return Map.of("deleted", accounts.deleteTestUsers(admin(me)));
+    }
+
+    @GetMapping("/groups")
+    public List<GroupView> groups(Directory.Person me) {
+        admin(me);
+        Map<String, Integer> counts = directory.groupCounts();
+        return apps.groupApps().entrySet().stream().map(e -> new GroupView(e.getKey(), e.getValue(), counts.getOrDefault(e.getKey(), 0))).toList();
+    }
+}

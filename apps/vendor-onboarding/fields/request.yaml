@@ -1,0 +1,123 @@
+vendor_name:
+  label: Vendor name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Acme Industrial Supplies
+vendor_country:
+  label: Country the vendor is based in
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: India
+region:
+  label: Region
+  type: choice
+  help: Picks the regional procurement, KYC, tax, legal and payables teams
+  options: [India, EMEA, Americas, APAC]
+  rules:
+    required: true
+vendor_website:
+  label: Website
+  type: text
+  rules:
+    max_length: 200
+  example: https://acme.example
+vendor_contact_name:
+  label: Vendor contact person
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Rahul Mehta
+vendor_contact_email:
+  label: Vendor contact email
+  type: text
+  rules:
+    required: true
+    pattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
+  example: rahul@acme.example
+spend_category:
+  label: Main category
+  type: choice
+  options: [Hardware, Software, Services, Facilities, Marketing, Logistics]
+  rules:
+    required: true
+estimated_annual_spend:
+  label: Estimated yearly spend (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+contract_start_date:
+  label: Wanted start date
+  type: date
+  rules:
+    required: true
+contract_term_months:
+  label: Contract length (months)
+  type: number
+  rules:
+    required: true
+    min: 1
+    max: 120
+line_items:
+  label: What you are buying
+  type: table
+  help: One row per product or service. Each row is reviewed by its category team.
+  columns: [item_description, item_category, item_quantity, item_unit_price, item_justification]
+  result_columns: [item_decision, item_agreed_price]
+  rules:
+    required: true
+    min_rows: 1
+    max_rows: 20
+data_access:
+  label: Will the vendor see our data?
+  type: choice
+  options: [None, Internal data, Personal data, Customer data]
+  rules:
+    required: true
+system_access:
+  label: Will the vendor need access to our systems?
+  type: yes_no
+personal_data_types:
+  label: Kinds of personal data
+  type: multi_choice
+  options: [Names, Contact details, Financial details, Health data, Government IDs]
+offshore_processing:
+  label: Will data be processed outside the region?
+  type: yes_no
+business_need:
+  label: Why do we need this vendor?
+  type: long_text
+  help: Describe the business problem and what happens if we do nothing
+  rules:
+    required: true
+    min_length: 40
+    max_length: 4000
+alternatives_considered:
+  label: What alternatives did you consider?
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+expected_benefits:
+  label: Expected benefits
+  type: long_text
+  rules:
+    max_length: 4000
+sole_source:
+  label: Is this a sole-source purchase?
+  type: yes_no
+sole_source_justification:
+  label: Why only this vendor?
+  type: long_text
+  rules:
+    max_length: 4000
+request_documents:
+  label: Quotes and supporting documents
+  type: file
+  rules:
+    max_files: 5

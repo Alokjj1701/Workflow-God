@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -31,7 +30,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequestMapping("/api/assistant")
 public class AssistantController {
 
-    private static final String USER = "X-User";
 
     public record Status(boolean hasKey, String last4, Instant keyAddedAt, String model, List<String> models, boolean running) {
     }
@@ -58,15 +56,14 @@ public class AssistantController {
         this.chat = chat;
     }
 
-    private User admin(String id) {
-        User u = cases.user(id);
+    private User admin(User u) {
         design.requireAdmin(u);
         return u;
     }
 
     @GetMapping("/status")
-    public Status status(@RequestHeader(value = USER, required = false) String user) {
-        User u = admin(user);
+    public Status status(User me) {
+        User u = admin(me);
         var info = keys.info(u.id());
         return new Status(info.isPresent(), info.map(ApiKeyStore.KeyInfo::last4).orElse(null), info.map(ApiKeyStore.KeyInfo::addedAt).orElse(null),
                 chat.chat(u).model(), List.of("claude-opus-5-5", "claude-sonnet-5-5"), chat.isRunning(u));
@@ -74,8 +71,8 @@ public class AssistantController {
 
     /** Tests the key against the Claude API, then stores it encrypted. The key is never returned. */
     @PutMapping("/key")
-    public Status saveKey(@RequestHeader(value = USER, required = false) String user, @RequestBody KeyBody body) {
-        User u = admin(user);
+    public Status saveKey(User me, @RequestBody KeyBody body) {
+        User u = admin(me);
         String key = body.apiKey() == null ? "" : body.apiKey().strip();
         if (key.length() < 20 || key.contains(" ")) {
             throw new EngineException(EngineException.Kind.INVALID, "That doesn't look like a Claude API key");
@@ -85,31 +82,31 @@ public class AssistantController {
             throw new EngineException(EngineException.Kind.INVALID, problem);
         }
         keys.save(u.id(), key);
-        return status(user);
+        return status(me);
     }
 
     @DeleteMapping("/key")
-    public ResponseEntity<Void> deleteKey(@RequestHeader(value = USER, required = false) String user) {
-        keys.delete(admin(user).id());
+    public ResponseEntity<Void> deleteKey(User me) {
+        keys.delete(admin(me).id());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/chat")
-    public ChatView history(@RequestHeader(value = USER, required = false) String user) {
-        User u = admin(user);
+    public ChatView history(User me) {
+        User u = admin(me);
         ChatStore.Chat c = chat.chat(u);
         return new ChatView(c.transcript(), c.model(), chat.isRunning(u));
     }
 
     @DeleteMapping("/chat")
-    public ResponseEntity<Void> clear(@RequestHeader(value = USER, required = false) String user) {
-        chat.clear(admin(user));
+    public ResponseEntity<Void> clear(User me) {
+        chat.clear(admin(me));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/chat/stop")
-    public ResponseEntity<Void> stop(@RequestHeader(value = USER, required = false) String user) {
-        chat.stop(admin(user));
+    public ResponseEntity<Void> stop(User me) {
+        chat.stop(admin(me));
         return ResponseEntity.noContent().build();
     }
 
@@ -118,8 +115,8 @@ public class AssistantController {
      * action (a tool ran), done, error. If the browser goes away the run still finishes and is saved.
      */
     @PostMapping(value = "/chat", produces = "text/event-stream")
-    public SseEmitter send(@RequestHeader(value = USER, required = false) String user, @RequestBody SendBody body) {
-        User u = admin(user);
+    public SseEmitter send(User me, @RequestBody SendBody body) {
+        User u = admin(me);
         String text = body.text() == null ? "" : body.text().strip();
         if (text.isEmpty()) {
             throw new EngineException(EngineException.Kind.INVALID, "Write a message first");

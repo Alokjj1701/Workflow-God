@@ -1,0 +1,17 @@
+key: customer_consent
+number: 4
+title: Record the customer's consent
+description: Upload the customer's signed consent for bureau and KYC checks.
+assigned_to: starter
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Consent
+  fields:
+  - consent_form
+  - consent_date
+buttons:
+  submit:
+    label: Consent recorded

@@ -1,0 +1,19 @@
+key: item_technical_evaluation
+number: 46
+title: Technical evaluation of a line item
+description: Hardware and software items are tested before approval.
+assigned_to: group:TechnicalEvaluators
+due_in: 5d
+form:
+- section: Line item
+  include: item_summary
+  read_only: true
+- section: Evaluation
+  fields:
+  - technical_fit
+  - field: technical_gaps
+    required_when: technical_fit != "Meets requirements"
+  - technical_test_report
+buttons:
+  submit:
+    label: Evaluation done

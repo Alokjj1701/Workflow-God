@@ -1,0 +1,33 @@
+key: underwriter_review
+number: 20
+title: Underwriter review
+description: Review the memo, rating and pricing.
+assigned_to: group:Underwriters
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Credit view
+  include: credit_view
+  read_only: true
+- section: Memo
+  fields:
+  - memo_executive_summary
+  - memo_repayment_capacity
+  - memo_risks_mitigants
+  read_only: true
+- section: Review
+  fields:
+  - underwriter_decision
+  - underwriter_notes
+buttons:
+  submit:
+    label: Recommend
+  return:
+    label: Send back
+    to: [credit_memo, pricing_proposal]
+    comment: required
+  reject:
+    label: Decline loan
+    reason: required

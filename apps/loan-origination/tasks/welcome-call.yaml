@@ -1,0 +1,17 @@
+key: welcome_call
+number: 34
+title: Welcome call
+description: Call the customer, explain the repayment schedule and confirm their contacts.
+assigned_to: group:CustomerService
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Call
+  fields:
+  - welcome_call_done
+  - welcome_call_notes
+buttons:
+  submit:
+    label: Call done

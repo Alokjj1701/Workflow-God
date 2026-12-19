@@ -1,0 +1,17 @@
+key: fraud_screening
+number: 8
+title: Fraud screening
+description: Score the application for fraud. 70 or more starts an investigation.
+assigned_to: group:FraudControl
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Screening
+  fields:
+  - fraud_score
+  - fraud_indicators
+buttons:
+  submit:
+    label: Screening done

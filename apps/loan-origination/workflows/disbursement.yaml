@@ -1,0 +1,10 @@
+key: disbursement
+title: Disbursement
+steps:
+- task: disbursement_request
+- task: disbursement_checklist
+  after: disbursement_request
+- task: funds_release
+  after: disbursement_checklist
+- task: disbursement_confirmation
+  after: funds_release

@@ -1,0 +1,20 @@
+key: negative_list_check
+number: 3
+title: Negative list check
+description: Check the customer and industry against the negative list.
+assigned_to: group:ComplianceOfficers
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Check
+  fields:
+  - negative_list_hit
+  - negative_list_notes
+buttons:
+  submit:
+    label: Checked
+  reject:
+    label: 'Decline: negative list'
+    reason: required

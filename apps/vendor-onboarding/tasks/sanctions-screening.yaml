@@ -1,0 +1,25 @@
+key: sanctions_screening
+number: 9
+title: Sanctions screening
+description: Screen the vendor and its owners against sanctions lists.
+assigned_to: group:ComplianceScreening
+due_in: 1d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Owners
+  fields:
+  - ownership_table
+  read_only: true
+- section: Screening
+  columns: 2
+  fields:
+  - sanctions_result
+  - screening_reference
+buttons:
+  submit:
+    label: Screening done
+  reject:
+    label: 'Reject: sanctions match'
+    reason: required

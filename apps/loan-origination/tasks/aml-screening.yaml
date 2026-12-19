@@ -1,0 +1,20 @@
+key: aml_screening
+number: 6
+title: AML screening
+description: Screen against sanctions and watch lists.
+assigned_to: group:AMLCompliance
+due_in: 1d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Screening
+  fields:
+  - aml_result
+  - aml_notes
+buttons:
+  submit:
+    label: Screening done
+  reject:
+    label: 'Decline: AML'
+    reason: required

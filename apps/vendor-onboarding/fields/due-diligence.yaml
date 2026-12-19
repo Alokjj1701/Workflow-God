@@ -1,0 +1,230 @@
+sanctions_result:
+  label: Sanctions screening result
+  type: choice
+  options: [No hits, False positive cleared, True match]
+  rules:
+    required: true
+screening_reference:
+  label: Screening reference
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: SCR-2027-0042
+kyc_risk_rating:
+  label: KYC risk rating
+  type: choice
+  options: [Low, Medium, High]
+  rules:
+    required: true
+kyc_documents_verified:
+  label: Were the identity documents verified against originals?
+  type: yes_no
+kyc_notes:
+  label: KYC notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+ubo_table:
+  label: Beneficial owners (25% or more)
+  type: table
+  columns: [ubo_name, ubo_nationality, ubo_percent, ubo_pep]
+  rules:
+    required: true
+    min_rows: 1
+    max_rows: 10
+ubo_name:
+  label: Name
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Anita Desai
+ubo_nationality:
+  label: Nationality
+  type: text
+  rules:
+    required: true
+    max_length: 200
+  example: Indian
+ubo_percent:
+  label: Share (%)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+ubo_pep:
+  label: Politically exposed?
+  type: yes_no
+ubo_verified:
+  label: Ownership chain verified to the top?
+  type: yes_no
+adverse_media_found:
+  label: Any adverse media found?
+  type: yes_no
+adverse_media_summary:
+  label: Summary of what was found
+  type: long_text
+  rules:
+    max_length: 4000
+abc_risk:
+  label: Bribery and corruption risk
+  type: choice
+  options: [Low, Medium, High]
+  rules:
+    required: true
+abc_controls:
+  label: Controls the vendor has in place
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+abc_red_flags:
+  label: Red flags seen
+  type: multi_choice
+  options: [Cash payments, Unusual commissions, Government links, Opaque ownership, None]
+credit_score:
+  label: Credit score
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 1000
+financial_rating:
+  label: Financial health
+  type: choice
+  options: [Strong, Adequate, Weak]
+  rules:
+    required: true
+financial_statements:
+  label: Financial statements reviewed
+  type: file
+  rules:
+    max_files: 3
+financial_notes:
+  label: Financial review notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+insurance_types:
+  label: Insurance cover in place
+  type: multi_choice
+  options: [General liability, Professional indemnity, Cyber, Product liability, Employer liability]
+  rules:
+    required: true
+insurance_cover_amount:
+  label: Total cover (INR)
+  type: money
+  rules:
+    required: true
+    min: 0
+insurance_expiry:
+  label: Earliest policy expiry
+  type: date
+  rules:
+    required: true
+esg_score:
+  label: ESG score (0 to 100)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+esg_policies:
+  label: Policies in place
+  type: multi_choice
+  options: [Environmental, Human rights, Modern slavery, Diversity, Health and safety]
+modern_slavery_statement:
+  label: Has a published modern slavery statement?
+  type: yes_no
+esg_notes:
+  label: ESG assessment notes
+  type: long_text
+  rules:
+    max_length: 4000
+dpia_required:
+  label: Is a data protection impact assessment needed?
+  type: yes_no
+privacy_risk:
+  label: Privacy risk
+  type: choice
+  options: [Low, Medium, High]
+  rules:
+    required: true
+dpa_required:
+  label: Is a data processing agreement needed?
+  type: yes_no
+cross_border_mechanism:
+  label: Cross-border transfer basis
+  type: choice
+  options: [Not needed, Standard contractual clauses, Adequacy decision, Binding corporate rules]
+privacy_notes:
+  label: Privacy review notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+withholding_tax:
+  label: Does withholding tax apply?
+  type: yes_no
+tax_residency_certificate:
+  label: Tax residency certificate
+  type: file
+  rules:
+    max_files: 1
+tax_notes:
+  label: Tax notes
+  type: long_text
+  rules:
+    max_length: 4000
+overall_risk_rating:
+  label: Overall risk rating
+  type: choice
+  options: [Low, Medium, High, Critical]
+  rules:
+    required: true
+risk_summary:
+  label: Risk summary for the approvers
+  type: long_text
+  rules:
+    required: true
+    min_length: 40
+    max_length: 4000
+risk_conditions:
+  label: Conditions to put in the contract
+  type: long_text
+  rules:
+    max_length: 4000
+exit_strategy:
+  label: How we would exit this vendor
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+exit_alternatives:
+  label: Alternative vendors we could switch to
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+exit_timeline_months:
+  label: Months needed to switch
+  type: number
+  rules:
+    required: true
+    min: 1
+    max: 60
+compliance_decision:
+  label: Compliance decision
+  type: choice
+  options: [Approved, Approved with conditions]
+  rules:
+    required: true
+compliance_conditions:
+  label: Conditions
+  type: long_text
+  rules:
+    max_length: 4000

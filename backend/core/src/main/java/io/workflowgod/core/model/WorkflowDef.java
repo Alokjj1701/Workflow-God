@@ -7,8 +7,28 @@ import java.util.Set;
 
 public record WorkflowDef(String key, String title, List<StepDef> steps, String file) {
 
-    /** A step runs one task. Its key is the task key. */
-    public record StepDef(String key, String task, List<String> after, String when) {
+    /**
+     * A step runs one task, or a sub-workflow. Its key is the task key, or for a sub-workflow
+     * step the sub-workflow's key.
+     *
+     * @param subflow       key of another workflow in the app, run as separate child cases
+     * @param forEach       a table field: one child case per row; without it there is exactly one child
+     * @param onChildReject what a rejected child does: {@code continue} (the default) or {@code reject_case}
+     */
+    public record StepDef(String key, String task, List<String> after, String when,
+                          String subflow, String forEach, String onChildReject) {
+
+        public StepDef(String key, String task, List<String> after, String when) {
+            this(key, task, after, when, null, null, null);
+        }
+
+        public boolean isSubflow() {
+            return subflow != null;
+        }
+
+        public boolean rejectsCase() {
+            return "reject_case".equals(onChildReject);
+        }
     }
 
     public StepDef step(String key) {

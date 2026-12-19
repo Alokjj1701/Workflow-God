@@ -1,0 +1,26 @@
+key: budget_owner_approval
+number: 4
+title: Confirm the budget
+description: Confirm the money is there and which budget it comes from.
+assigned_to: group:BudgetOwners
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Budget
+  columns: 2
+  fields:
+  - budget_code
+  - budget_available
+  - budget_comments
+buttons:
+  submit:
+    label: Approve budget
+  return:
+    label: Send back
+    to: [onboarding_request]
+    comment: required
+  reject:
+    label: Reject
+    reason: required

@@ -1,0 +1,34 @@
+key: vendor_profile
+number: 6
+title: Complete the vendor profile
+description: Record the legal details the vendor gave us.
+assigned_to: group:VendorLiaison
+due_in: 5d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Company
+  columns: 2
+  fields:
+  - legal_entity_name
+  - registration_number
+  - incorporation_date
+  - tax_id
+  - company_size
+  - years_in_business
+  - parent_company
+- section: Registered address
+  fields:
+  - registered_address
+- section: Ownership
+  description: List every owner with 10% or more.
+  fields:
+  - ownership_table
+- section: Experience
+  fields:
+  - key_clients
+  - certifications
+buttons:
+  submit:
+    label: Save profile

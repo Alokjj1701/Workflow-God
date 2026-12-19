@@ -75,7 +75,7 @@ class ServerFlowTest {
     @Test
     @SuppressWarnings("unchecked")
     void proposalGoesEndToEnd() {
-        Map<String, Object> c = post("asha", "/api/cases", Map.of());
+        Map<String, Object> c = post("asha", "/api/cases", Map.of("app", "proposal_review_app"));
         String caseId = (String) c.get("id");
         String intake = openRun(c, "proposal_intake");
 
@@ -124,7 +124,7 @@ class ServerFlowTest {
 
         // Someone outside the case can't open it.
         assertThat(exchange("lena", HttpMethod.GET, "/api/cases/" + caseId, null).getStatusCode().value()).isEqualTo(200);
-        assertThat(exchange("nobody", HttpMethod.GET, "/api/cases/" + caseId, null).getStatusCode().value()).isEqualTo(403);
+        assertThat(exchange("nobody", HttpMethod.GET, "/api/cases/" + caseId, null).getStatusCode().value()).isEqualTo(401);
 
         // Admin reopens from technical review, starting fresh; final approval opens again later.
         List<Map<String, Object>> preview = (List<Map<String, Object>>) (Object) postList("meera", "/api/cases/" + caseId + "/reopen/preview", Map.of("step", "technical_review", "mode", "from_here"));
@@ -148,7 +148,7 @@ class ServerFlowTest {
 
     private HttpHeaders headers(String user) {
         HttpHeaders h = new HttpHeaders();
-        h.set("X-User", user);
+        io.workflowgod.server.TestLogin.sign(http, h, user);
         return h;
     }
 

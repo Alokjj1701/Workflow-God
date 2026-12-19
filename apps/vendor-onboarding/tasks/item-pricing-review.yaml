@@ -1,0 +1,19 @@
+key: item_pricing_review
+number: 45
+title: Price check of a line item
+description: Benchmark the unit price.
+assigned_to: group:ProcurementAnalysts
+due_in: 2d
+form:
+- section: Line item
+  include: item_summary
+  read_only: true
+- section: Pricing
+  columns: 2
+  fields:
+  - benchmark_price
+  - item_agreed_price
+  - price_variance_reason
+buttons:
+  submit:
+    label: Pricing done

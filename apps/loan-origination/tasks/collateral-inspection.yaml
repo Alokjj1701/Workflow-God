@@ -1,0 +1,19 @@
+key: collateral_inspection
+number: 40
+title: Inspect the collateral
+description: Property and machinery are inspected on site.
+assigned_to: group:Valuers_{collateral_type}
+fallback: group:CollateralManagement
+due_in: 5d
+form:
+- section: Collateral item
+  include: collateral_item
+  read_only: true
+- section: Inspection
+  fields:
+  - inspection_date
+  - inspection_observations
+  - inspection_photos
+buttons:
+  submit:
+    label: Inspection done

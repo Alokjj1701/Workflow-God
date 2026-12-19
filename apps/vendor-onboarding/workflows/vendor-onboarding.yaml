@@ -1,0 +1,96 @@
+key: vendor_onboarding
+title: Vendor onboarding
+steps:
+- task: onboarding_request
+- task: request_triage
+  after: onboarding_request
+- task: conflict_of_interest
+  after: request_triage
+- task: budget_owner_approval
+  after: request_triage
+- task: vendor_invitation
+  after: [conflict_of_interest, budget_owner_approval]
+- task: vendor_profile
+  after: vendor_invitation
+- task: vendor_documents
+  after: vendor_invitation
+- task: data_quality_check
+  after: [vendor_profile, vendor_documents]
+- task: sanctions_screening
+  after: data_quality_check
+- task: kyc_review
+  after: data_quality_check
+- task: beneficial_ownership
+  after: data_quality_check
+- task: adverse_media_check
+  after: data_quality_check
+- task: anti_bribery_review
+  after: data_quality_check
+  when: country_risk = "High" or estimated_annual_spend >= 5000000
+- task: financial_health_review
+  after: data_quality_check
+  when: estimated_annual_spend >= 1000000
+- task: insurance_verification
+  after: data_quality_check
+- task: esg_assessment
+  after: data_quality_check
+  when: estimated_annual_spend >= 2500000
+- subflow: security_assessment
+  on_child_reject: reject_case
+  after: data_quality_check
+  when: data_access != "None" or system_access
+- task: data_privacy_review
+  after: data_quality_check
+  when: data_access = "Personal data" or data_access = "Customer data"
+- subflow: line_item_review
+  for_each: line_items
+  after: data_quality_check
+- task: tax_review
+  after: data_quality_check
+- subflow: bank_verification
+  on_child_reject: reject_case
+  after: data_quality_check
+- task: risk_consolidation
+  after: [sanctions_screening, kyc_review, beneficial_ownership, adverse_media_check, anti_bribery_review, financial_health_review,
+    insurance_verification, esg_assessment, security_assessment, data_privacy_review, line_item_review, tax_review,
+    bank_verification]
+- task: exit_plan
+  after: risk_consolidation
+  when: overall_risk_rating = "High" or overall_risk_rating = "Critical"
+- task: compliance_signoff
+  after: [risk_consolidation, exit_plan]
+- task: site_visit
+  after: compliance_signoff
+  when: estimated_annual_spend >= 10000000
+- task: contract_drafting
+  after: compliance_signoff
+- task: contract_negotiation
+  after: contract_drafting
+- task: dpa_execution
+  after: contract_negotiation
+  when: dpa_required
+- task: contract_approval
+  after: [contract_negotiation, dpa_execution, site_visit]
+- task: delegated_authority_approval
+  after: contract_approval
+  when: estimated_annual_spend >= 5000000
+- task: cfo_approval
+  after: delegated_authority_approval
+  when: estimated_annual_spend >= 20000000
+- task: contract_signature
+  after: [delegated_authority_approval, cfo_approval]
+- task: vendor_master_creation
+  after: contract_signature
+- task: erp_setup
+  after: vendor_master_creation
+- task: payment_terms_setup
+  after: erp_setup
+- task: it_access_provisioning
+  after: contract_signature
+  when: system_access
+- task: performance_kpis
+  after: contract_signature
+- task: onboarding_kickoff
+  after: [payment_terms_setup, it_access_provisioning, performance_kpis]
+- task: final_review
+  after: onboarding_kickoff

@@ -1,0 +1,18 @@
+key: vendor_documents
+number: 7
+title: Collect vendor documents
+description: Upload each document the vendor sent, one per row.
+assigned_to: group:VendorLiaison
+due_in: 5d
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Documents
+  description: At least the certificate of incorporation and the tax registration. Add an expiry date where there
+    is one.
+  fields:
+  - vendor_documents
+buttons:
+  submit:
+    label: Documents complete

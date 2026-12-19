@@ -1,0 +1,18 @@
+key: it_access_provisioning
+number: 33
+title: Give the vendor system access
+description: Create the accounts the vendor needs, with an end date.
+assigned_to: group:ITAccess
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Access
+  fields:
+  - access_systems
+  - access_expiry
+  - access_ticket
+buttons:
+  submit:
+    label: Access granted

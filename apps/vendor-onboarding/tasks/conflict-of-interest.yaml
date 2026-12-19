@@ -1,0 +1,20 @@
+key: conflict_of_interest
+number: 3
+title: Declare any conflict of interest
+description: Before the vendor is approached, say whether you have any link to it.
+assigned_to: starter
+due_in: 2d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Your declaration
+  description: A link is not a problem in itself, but it must be on record.
+  fields:
+  - coi_exists
+  - field: coi_details
+    visible_when: coi_exists
+    required_when: coi_exists
+buttons:
+  submit:
+    label: Submit declaration

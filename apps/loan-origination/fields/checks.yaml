@@ -1,0 +1,111 @@
+screening_complete:
+  label: Is the application complete?
+  type: yes_no
+screening_gaps:
+  label: What is missing
+  type: long_text
+  rules:
+    max_length: 4000
+negative_list_hit:
+  label: Is the industry or customer on the negative list?
+  type: yes_no
+negative_list_notes:
+  label: Notes
+  type: long_text
+  rules:
+    max_length: 4000
+consent_form:
+  label: Signed consent for bureau and KYC checks
+  type: file
+  rules:
+    required: true
+    max_files: 1
+consent_date:
+  label: Consent signed on
+  type: date
+  rules:
+    required: true
+kyc_status:
+  label: KYC result
+  type: choice
+  options: [Verified, Verified with exceptions]
+  rules:
+    required: true
+kyc_exceptions:
+  label: Exceptions
+  type: long_text
+  rules:
+    max_length: 4000
+ckyc_number:
+  label: Central KYC number
+  type: text
+  rules:
+    max_length: 200
+  example: CKYC1234567890
+aml_result:
+  label: AML screening result
+  type: choice
+  options: [No match, False positive cleared, Escalated]
+  rules:
+    required: true
+aml_notes:
+  label: AML notes
+  type: long_text
+  rules:
+    max_length: 4000
+bureau_score:
+  label: Bureau score
+  type: number
+  rules:
+    required: true
+    min: 300
+    max: 900
+bureau_overdues:
+  label: Any overdues in the last 12 months?
+  type: yes_no
+bureau_report:
+  label: Bureau report
+  type: file
+  rules:
+    required: true
+    max_files: 1
+fraud_score:
+  label: Fraud score (0 to 100)
+  type: number
+  rules:
+    required: true
+    min: 0
+    max: 100
+fraud_indicators:
+  label: Fraud indicators
+  type: multi_choice
+  options: [Document tampering, Address mismatch, Related-party transactions, Circular trading, None]
+fraud_triage_notes:
+  label: Triage notes
+  type: long_text
+  rules:
+    required: true
+    max_length: 4000
+fraud_field_findings:
+  label: Field investigation findings
+  type: long_text
+  rules:
+    required: true
+    min_length: 30
+    max_length: 4000
+fraud_evidence:
+  label: Evidence
+  type: file
+  rules:
+    max_files: 10
+fraud_decision:
+  label: Decision
+  type: choice
+  options: [No fraud found, Proceed with conditions]
+  rules:
+    required: true
+fraud_decision_notes:
+  label: Decision notes
+  type: long_text
+  rules:
+    max_length: 4000

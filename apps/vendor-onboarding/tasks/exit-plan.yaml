@@ -1,0 +1,23 @@
+key: exit_plan
+number: 20
+title: Write an exit plan
+description: High and critical risk vendors need a plan for leaving them.
+assigned_to: group:ThirdPartyRisk
+due_in: 5d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Risk
+  fields:
+  - overall_risk_rating
+  - risk_summary
+  read_only: true
+- section: Exit plan
+  fields:
+  - exit_strategy
+  - exit_alternatives
+  - exit_timeline_months
+buttons:
+  submit:
+    label: Plan agreed

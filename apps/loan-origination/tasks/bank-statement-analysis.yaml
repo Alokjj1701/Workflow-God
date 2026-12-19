@@ -1,0 +1,20 @@
+key: bank_statement_analysis
+number: 9
+title: Analyse bank statements
+description: Read twelve months of statements.
+assigned_to: group:CreditAnalysts_{branch_region}
+fallback: group:Underwriters
+due_in: 3d
+form:
+- section: Application summary
+  include: application_summary
+  read_only: true
+- section: Analysis
+  columns: 2
+  fields:
+  - avg_monthly_balance
+  - cheque_bounces
+  - statement_observations
+buttons:
+  submit:
+    label: Analysis done

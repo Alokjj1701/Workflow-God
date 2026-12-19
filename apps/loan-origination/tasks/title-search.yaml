@@ -1,0 +1,19 @@
+key: title_search
+number: 42
+title: Search the title
+description: Property titles are searched for thirty years.
+assigned_to: group:LegalVerification
+due_in: 1w
+form:
+- section: Collateral item
+  include: collateral_item
+  read_only: true
+- section: Title
+  fields:
+  - title_clear
+  - field: encumbrances
+    required_when: not title_clear
+  - title_search_report
+buttons:
+  submit:
+    label: Search done

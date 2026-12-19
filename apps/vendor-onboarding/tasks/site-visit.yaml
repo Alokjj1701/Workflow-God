@@ -1,0 +1,25 @@
+key: site_visit
+number: 22
+title: Visit the vendor site
+description: For contracts over 1 crore a year, visit the vendor before signing.
+assigned_to: group:VendorManagement
+due_in: 1w
+form:
+- section: Vendor summary
+  include: vendor_summary
+  read_only: true
+- section: Visit
+  columns: 2
+  fields:
+  - site_visit_date
+  - site_visit_rating
+- section: Report
+  description: Cover premises, staff, quality controls and anything that worried you.
+  fields:
+  - site_visit_attendees
+  - site_visit_findings
+  - site_visit_concerns
+  - site_visit_photos
+buttons:
+  submit:
+    label: Report submitted

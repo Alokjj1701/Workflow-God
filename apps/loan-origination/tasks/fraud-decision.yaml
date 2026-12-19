@@ -1,0 +1,27 @@
+key: fraud_decision
+number: 38
+title: Decide on the fraud case
+description: Clear the application or stop it.
+assigned_to: group:FraudLeads
+due_in: 2d
+form:
+- section: Findings
+  fields:
+  - fraud_score
+  - fraud_triage_notes
+  - fraud_field_findings
+  read_only: true
+- section: Decision
+  fields:
+  - fraud_decision
+  - fraud_decision_notes
+buttons:
+  submit:
+    label: Record decision
+  return:
+    label: Send back
+    to: [fraud_field_investigation]
+    comment: required
+  reject:
+    label: 'Stop: fraud'
+    reason: required

@@ -1,0 +1,24 @@
+key: cfo_approval
+number: 28
+title: CFO approval
+description: Contracts of 2 crore a year or more need the CFO.
+assigned_to: group:CFOOffice
+due_in: 3d
+form:
+- section: Request summary
+  include: request_summary
+  read_only: true
+- section: Risk
+  fields:
+  - overall_risk_rating
+  - risk_summary
+  read_only: true
+- section: Approval
+  fields:
+  - cfo_notes
+buttons:
+  submit:
+    label: Approve
+  reject:
+    label: Reject
+    reason: required

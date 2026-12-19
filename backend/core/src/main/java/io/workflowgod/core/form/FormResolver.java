@@ -48,13 +48,30 @@ public final class FormResolver {
                     continue;
                 }
                 boolean required = editable && isRequired(f, p, values);
-                fields.add(new ResolvedForm.Field(f.key(), f.label(), f.type(), f.help(), f.options(), required, editable, values.get(f.key())));
+                fields.add(field(f, required, editable, values.get(f.key())));
             }
             if (!fields.isEmpty()) {
-                sections.add(new ResolvedForm.Section(s.title(), fields));
+                sections.add(new ResolvedForm.Section(s.title(), s.description(), s.columns() == null ? 1 : s.columns(), fields));
             }
         }
         return new ResolvedForm(sections);
+    }
+
+    private ResolvedForm.Field field(FieldDef f, boolean required, boolean editable, Object value) {
+        List<ResolvedForm.Field> columns = List.of();
+        if (f.isTable()) {
+            columns = new ArrayList<>();
+            for (String c : f.allColumns()) {
+                FieldDef col = app.field(c);
+                if (col != null) {
+                    boolean result = f.resultColumns().contains(c);
+                    columns.add(field(col, !result && col.requiredByRule(), editable && !result, null));
+                }
+            }
+        }
+        FieldRules r = f.rules() == null ? FieldRules.NONE : f.rules();
+        ResolvedForm.Limits limits = new ResolvedForm.Limits(r.minLength(), r.maxLength(), r.minRows(), r.maxRows(), r.maxFiles(), r.min(), r.max());
+        return new ResolvedForm.Field(f.key(), f.label(), f.type(), f.help(), f.options(), required, editable, value, columns, limits, f.example());
     }
 
     private boolean isRequired(FieldDef f, FieldPlacement p, Map<String, Object> values) {
@@ -96,7 +113,15 @@ public final class FormResolver {
                 continue;
             }
             try {
-                typed.put(key, Values.coerce(f, submitted.get(key)));
+                if (f.isTable()) {
+                    List<Values.CellProblem> cells = new ArrayList<>();
+                    typed.put(key, Values.coerceTable(f, app.fields(), submitted.get(key), current.get(key), cells));
+                    if (!cells.isEmpty()) {
+                        errors.put(key, cellMessage(f, cells.get(0)));
+                    }
+                } else {
+                    typed.put(key, Values.coerce(f, submitted.get(key)));
+                }
             } catch (IllegalArgumentException e) {
                 errors.put(key, e.getMessage());
             }
@@ -119,7 +144,7 @@ public final class FormResolver {
             if (errors.containsKey(rf.key())) {
                 continue;
             }
-            String problem = validate(f, v, rf.required());
+            String problem = f.isTable() ? validateTable(f, v, rf.required()) : validate(f, v, rf.required());
             if (problem != null) {
                 errors.put(rf.key(), problem);
             }
@@ -128,11 +153,58 @@ public final class FormResolver {
         return new Checked(accepted, errors);
     }
 
+    private String cellMessage(FieldDef table, Values.CellProblem p) {
+        return table.label() + ", row " + p.row() + ": " + p.message();
+    }
+
+    /** A table: at least one row when required, the row limits, and every cell by its column's rules. */
+    String validateTable(FieldDef f, Object v, boolean required) {
+        List<?> rows = v instanceof List<?> l ? l : List.of();
+        FieldRules r = f.rules() == null ? FieldRules.NONE : f.rules();
+        if (rows.isEmpty()) {
+            return required || (r.minRows() != null && r.minRows() > 0) ? f.label() + " needs at least " + Math.max(1, r.minRows() == null ? 1 : r.minRows()) + " row" + ((r.minRows() != null && r.minRows() > 1) ? "s" : "") : null;
+        }
+        if (r.minRows() != null && rows.size() < r.minRows()) {
+            return f.label() + " needs at least " + r.minRows() + " rows";
+        }
+        if (r.maxRows() != null && rows.size() > r.maxRows()) {
+            return f.label() + " can have at most " + r.maxRows() + " rows";
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            Map<?, ?> row = (Map<?, ?>) rows.get(i);
+            for (String c : f.columns()) {
+                FieldDef col = app.field(c);
+                if (col == null) {
+                    continue;
+                }
+                String problem = validate(col, row.get(c), col.requiredByRule());
+                if (problem != null) {
+                    return f.label() + ", row " + (i + 1) + ": " + problem;
+                }
+            }
+        }
+        return null;
+    }
+
     static String validate(FieldDef f, Object v, boolean required) {
         if (v == null) {
             return required ? f.label() + " is required" : null;
         }
         FieldRules r = f.rules() == null ? FieldRules.NONE : f.rules();
+        if (v instanceof List<?> list) {
+            if ("multi_choice".equals(f.type())) {
+                if (r.minRows() != null && list.size() < r.minRows()) {
+                    return "Pick at least " + r.minRows() + " for " + f.label();
+                }
+                if (r.maxRows() != null && list.size() > r.maxRows()) {
+                    return "Pick at most " + r.maxRows() + " for " + f.label();
+                }
+            }
+            if ("file".equals(f.type()) && r.maxFiles() != null && list.size() > r.maxFiles()) {
+                return f.label() + " takes at most " + r.maxFiles() + " file" + (r.maxFiles() == 1 ? "" : "s");
+            }
+            return null;
+        }
         if (v instanceof BigDecimal d) {
             if (r.min() != null && d.compareTo(r.min()) < 0) {
                 return f.label() + " must be at least " + Values.display(f, r.min());
