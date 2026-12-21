@@ -28,7 +28,8 @@ export type TaskDef = {
 export type Step = { task: string; after?: string | string[]; when?: string; subflow?: string; for_each?: string; on_child_reject?: string; isSubflow?: boolean }
 export type WorkflowDef = { key: string; file: string; title?: string; steps: Step[] }
 export type QuestionSet = { key: string; file: string; label?: string; fields: (string | Placement)[] }
-export type AppDef = { key: string; name: string; description?: string; start: string; case_title?: string; who_can_start?: string[]; admins?: string[] }
+export type WorkingHoursDef = { time_zone?: string; days?: string[]; from?: string; to?: string; holidays?: (string | Date)[] }
+export type AppDef = { key: string; name: string; description?: string; start: string; case_title?: string; who_can_start?: string[]; admins?: string[]; working_hours?: WorkingHoursDef }
 
 export type Model = {
   app: AppDef | null
@@ -41,7 +42,7 @@ export type Model = {
 }
 
 /** Lists the format writes inline, like `after: [a, b]`. Everything else stays a block list. */
-const FLOW_KEYS = new Set(['after', 'to', 'visible_to', 'who_can_start', 'admins', 'options'])
+const FLOW_KEYS = new Set(['after', 'to', 'visible_to', 'who_can_start', 'admins', 'options', 'days', 'holidays'])
 
 const STRINGIFY = { flowCollectionPadding: false, lineWidth: 0 } as const
 

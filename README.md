@@ -47,7 +47,7 @@ What every app gets:
 - **Keyboard and screen readers.** A skip link past the top bar, focus moves to each new page, every box
   on a task form is tied to its label, help text and error (grid cells say their column and row), required
   questions and wrong answers are announced, and icon-only buttons say what they do.
-- **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
+- **Working hours.** An app can say when people work (time zone, days, hours, holidays; designer → Settings); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
   Admins can set it for someone else from Users → Away.
