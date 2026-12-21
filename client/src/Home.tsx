@@ -147,7 +147,7 @@ export default function Home({ me }: { me: Me }) {
         </div>
         {inbox === null ? <Skeleton rows={2} /> : shown.length === 0 && (words || onlyOverdue) ? <Empty title="Nothing matches.">Try clearing the search or the overdue filter.</Empty> : shown.length === 0 ? (
           <Empty title={tab === 'mine' ? "You're all caught up." : tab === 'queue' ? 'Nothing waiting in your queues.' : 'Nobody else is working on anything here.'}>
-            {tab === 'mine' ? 'Tasks you take from a queue, or that come straight to you, land here.' : tab === 'queue' ? `New tasks for ${me.groups.join(', ') || 'your groups'} appear here first.` : ''}
+            {tab === 'mine' ? 'Tasks you take from a queue, or that come straight to you, land here.' : tab === 'queue' ? (me.groups.length ? `New tasks for ${me.groups.join(', ')} appear here first.` : "You're not in a team yet, so no team tasks come to you. An admin can add you to one under Users.") : ''}
           </Empty>
         ) : (
           <div className="rows">

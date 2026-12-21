@@ -89,7 +89,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
         </div>
         {error && <Callout kind="error">{error}</Callout>}
         {!list ? <Skeleton rows={4} /> : list.length === 0 ? (
-          <Empty title="No workflows yet">Make your first one: start from a blank two-step approval and change it to fit.
+          <Empty title="No workflows yet">Make your first one from a ready-made workflow (purchase request, time off, access request) or from scratch, then change it to fit.
             <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><Icon.plus /> New workflow</button></div>
           </Empty>
         ) : shown.length === 0 ? <Empty title="Nothing matches">Try other words, or show every category.</Empty> : groups.map(([cat, items]) => (
