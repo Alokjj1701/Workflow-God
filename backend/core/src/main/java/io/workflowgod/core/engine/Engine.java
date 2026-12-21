@@ -610,7 +610,9 @@ public final class Engine {
         run.openedNote = note;
         run.fresh = s.freshSteps.remove(stepKey);
         if (task.dueIn() != null) {
-            run.dueAt = run.openedAt.plus(Durations.parse(task.dueIn()));
+            var wh = app.app().workingHours();
+            run.dueAt = wh == null ? run.openedAt.plus(Durations.parse(task.dueIn()))
+                    : wh.add(run.openedAt, Durations.working(task.dueIn(), wh));
         }
         String waitingFor;
         Assignment a = task.assignment();

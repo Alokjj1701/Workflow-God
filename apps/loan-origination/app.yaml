@@ -6,3 +6,9 @@ start: loan_origination
 case_title: '{borrower_name}: {loan_product}'
 who_can_start: [RelationshipManagers]
 admins: [LendingAdmins]
+working_hours:
+  time_zone: Asia/Kolkata
+  days: [Mon, Tue, Wed, Thu, Fri]
+  from: "09:30"
+  to: "18:30"
+  holidays: [2027-01-26, 2027-08-15, 2027-10-02, 2027-12-25]   # sample: add your own list

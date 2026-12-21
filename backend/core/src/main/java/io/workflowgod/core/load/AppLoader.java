@@ -134,11 +134,27 @@ public final class AppLoader {
 
         AppInfo info = new AppInfo(
                 text(appNode, "key"), text(appNode, "name"), text(appNode, "description"), text(appNode, "start"),
-                text(appNode, "case_title"), strings(appNode.get("who_can_start")), strings(appNode.get("admins")));
+                text(appNode, "case_title"), strings(appNode.get("who_can_start")), strings(appNode.get("admins")), workingHours(appNode.get("working_hours")));
+        if (problems.stream().anyMatch(Problem::isError)) {
+            return new LoadResult(null, problems);
+        }
         Map<String, GroupDef> groups = new LinkedHashMap<>();
         groupsNode.fields().forEachRemaining(e -> groups.put(e.getKey(), new GroupDef(e.getKey(), text(e.getValue(), "description"))));
 
         return new LoadResult(new AppDefinition(info, groups, fields, sets, tasks, workflows, contentHash(dir)), problems);
+    }
+
+    private io.workflowgod.core.model.WorkingHours workingHours(JsonNode n) {
+        if (n == null || n.isNull()) {
+            return null;
+        }
+        var wh = new io.workflowgod.core.model.WorkingHours(text(n, "time_zone"), strings(n.get("days")), text(n, "from"), text(n, "to"),
+                strings(n.get("holidays")));
+        String problem = wh.problem();
+        if (problem != null) {
+            problems.add(Problem.error("app.yaml", "working_hours", problem));
+        }
+        return wh;
     }
 
     // ---------------------------------------------------------------- reading and schema checks

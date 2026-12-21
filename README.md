@@ -27,6 +27,8 @@ What every app gets:
   questions, file questions, and editable grids (tables) whose rows can each start a sub-case.
 - **Notifications.** An in-app inbox (the bell), and email when a task arrives, is sent back, is
   reopened or goes past its due time. Email is logged to the console until you set an SMTP server.
+- **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
+  count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
   When it starts, the tasks they have move to that person, and new tasks for them go straight there.
 - Reopen any task keeping or clearing answers, fix an answer without reopening, and a history that

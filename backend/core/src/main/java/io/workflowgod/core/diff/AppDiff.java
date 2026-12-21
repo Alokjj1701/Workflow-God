@@ -81,6 +81,10 @@ public final class AppDiff {
         if (!Objects.equals(before.app().whoCanStart(), after.app().whoCanStart())) {
             add(Kind.SMALL, "Who can start a case changes to " + String.join(", ", after.app().whoCanStart()) + ".");
         }
+        if (!Objects.equals(before.app().workingHours(), after.app().workingHours())) {
+            add(Kind.SMALL, after.app().workingHours() == null ? "Due times count calendar time again."
+                    : "Due times count working time: " + after.app().workingHours().words() + ". Tasks already open keep their due time.");
+        }
         if (!Objects.equals(before.app().admins(), after.app().admins())) {
             add(Kind.SMALL, "Admin groups change to " + String.join(", ", after.app().admins()) + ".");
         }

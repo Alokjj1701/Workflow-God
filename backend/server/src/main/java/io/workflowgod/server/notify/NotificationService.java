@@ -114,7 +114,7 @@ public class NotificationService {
             body.append("\n").append(r.openedNote);
         }
         if (r.dueAt != null) {
-            body.append("\nDue ").append(DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'").withZone(ZoneId.of("UTC")).format(r.dueAt));
+            body.append("\nDue ").append(DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm z").withZone(props.zone()).format(r.dueAt));
         }
         List<String> to = new ArrayList<>();
         boolean group = false;

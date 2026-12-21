@@ -58,6 +58,9 @@ client                   the screens (React); they draw whatever the server says
   `_`), or `starter` (the person who started the case). `fallback: group:Name` is used when the
   picked team doesn't exist. `due_in: 8h` (or `30m`, `2d`, `1w`) sets when the task is due;
   overdue tasks get one reminder.
+- `working_hours` in `app.yaml` (`time_zone`, `days`, `from`, `to`, `holidays`) makes `due_in`
+  count working time: `8h` is eight working hours, `2d` two working days, `1w` a working week.
+  Without it, due times are calendar time.
 - Groups are written `group:Name` in `assigned_to`, and plain `Name` in lists.
 - Admin rights come from the person's role (Users screen), not from groups. `admins:` in
   `app.yaml` lists groups whose members can see every case of that app.
