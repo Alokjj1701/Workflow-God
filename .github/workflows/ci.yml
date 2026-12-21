@@ -32,7 +32,15 @@ jobs:
     env:
       WG_TEST_DB_URL: jdbc:postgresql://localhost:5432/workflowgod
     steps:
-      - uses: actions/checkout@v4
+      # This repository's history uses SHA-256 object names, which actions/checkout can't fetch yet,
+      # so the branch is cloned directly.
+      - name: Get the code
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            clone --depth 1 --branch "$BRANCH" "https://github.com/${{ github.repository }}.git" .
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,16 +56,24 @@ jobs:
     name: Screens
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      # This repository's history uses SHA-256 object names, which actions/checkout can't fetch yet,
+      # so the branch is cloned directly.
+      - name: Get the code
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            clone --depth 1 --branch "$BRANCH" "https://github.com/${{ github.repository }}.git" .
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+        working-directory: client
       - run: npm test
+        working-directory: client
       - run: npm run build
+        working-directory: client
