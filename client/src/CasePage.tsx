@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { api, statusWord, Answer, CaseView, Person, Run, Step } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { api, statusWord, Answer, CaseView, Comment, Person, Run, Step } from './api'
 import { go } from './App'
 import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic } from './ui'
 import { show } from './FieldInput'
@@ -121,6 +121,8 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
             </dl>
           )}
         </section>
+
+        <Comments c={c} />
 
         <section className="card glass">
           <div className="section-head">
@@ -334,4 +336,106 @@ function Reopen({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
       </div>
     </section>
   )
+}
+
+// Questions and notes about a case. Writing @login tells that person, if they can see the case.
+function Comments({ c }: { c: CaseView }) {
+  const [list, setList] = useState<Comment[] | null>(null)
+  const [body, setBody] = useState('')
+  const [runId, setRunId] = useState('')
+  const [matches, setMatches] = useState<{ id: string; name: string }[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const box = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => { api.comments(c.id).then(setList).catch((e) => setError(e.message)) }, [c.id])
+
+  // The word being typed at the cursor, when it starts with @.
+  const partial = () => {
+    const el = box.current
+    if (!el) return null
+    const before = body.slice(0, el.selectionStart)
+    const m = /(?:^|[\s(])@([A-Za-z0-9._-]{2,})$/.exec(before)
+    return m ? { text: m[1], start: before.length - m[1].length - 1, end: before.length } : null
+  }
+  useEffect(() => {
+    const p = partial()
+    if (!p) { setMatches([]); return }
+    const t = window.setTimeout(() => api.people(p.text).then(setMatches).catch(() => setMatches([])), 200)
+    return () => window.clearTimeout(t)
+  }, [body])
+
+  const pick = (id: string) => {
+    const p = partial()
+    if (!p) return
+    const next = body.slice(0, p.start) + '@' + id + ' ' + body.slice(p.end)
+    setBody(next)
+    setMatches([])
+    window.setTimeout(() => { const el = box.current; if (el) { el.focus(); const at = p.start + id.length + 2; el.setSelectionRange(at, at) } }, 0)
+  }
+
+  const send = async () => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const r = await api.comment(c.id, body.trim(), runId || undefined)
+      setList((l) => [...(l || []), r.comment])
+      setBody('')
+      haptic('success')
+      if (r.notTold.length) setNotice(`${r.notTold.map((p) => p.name).join(', ')} can't see this case, so ${r.notTold.length === 1 ? 'wasn\'t' : 'weren\'t'} told.`)
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card glass" aria-labelledby="comments-h">
+      <div className="section-head"><h2 className="h" id="comments-h">Comments</h2>{list && list.length > 0 && <span className="muted small">{list.length}</span>}</div>
+      {!list ? <Skeleton rows={2} /> : list.length === 0 ? <p className="muted small" style={{ marginTop: 0 }}>No comments yet. Ask a question or leave a note for the next person.</p> : (
+        <ul className="comment-list">
+          {list.map((m) => (
+            <li key={m.id}>
+              <div className="tl-time" title={fullDate(m.at)}><b className="comment-author">{m.author}</b> · {ago(m.at)}{m.taskTitle && <> · about {m.taskTitle}</>}</div>
+              <div className="comment-body">{withMentions(m.body, m.mentions.map((x) => x.id))}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="comment-form">
+        <label className="sr-only" htmlFor="comment-box">Write a comment</label>
+        <textarea id="comment-box" ref={box} className="input" rows={3} maxLength={4000} value={body} placeholder="Write a comment. Type @ and a name to tell someone."
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && body.trim() && !busy) send() }} />
+        {matches.length > 0 && (
+          <div className="assign-matches" role="listbox" aria-label="People to mention">
+            {matches.map((m) => <button key={m.id} type="button" role="option" aria-selected={false} className="chip-btn" onClick={() => pick(m.id)}>{m.name} <span className="mono muted">@{m.id}</span></button>)}
+          </div>
+        )}
+        <div className="comment-actions">
+          <select className="input sm" value={runId} onChange={(e) => setRunId(e.target.value)} aria-label="What the comment is about">
+            <option value="">About the whole case</option>
+            {c.runs.map((r) => <option key={r.id} value={r.id}>About {r.taskTitle}</option>)}
+          </select>
+          <button className="btn primary sm" disabled={busy || !body.trim()} onClick={send}>{busy ? <Icon.spinner /> : <Icon.check />} Post comment</button>
+        </div>
+        {error && <div className="field-error" role="alert"><Icon.alert />{error}</div>}
+        {notice && <div className="muted small" role="status">{notice}</div>}
+      </div>
+    </section>
+  )
+}
+
+// Shows the text as written, with @names of people who were told in bold.
+function withMentions(text: string, told: string[]) {
+  if (!told.length) return text
+  const parts = text.split(/(@[A-Za-z0-9][A-Za-z0-9._-]*)/)
+  return parts.map((p, i) => {
+    const id = p.startsWith('@') ? p.slice(1).replace(/[._-]+$/, '') : ''
+    return id && told.includes(id) ? <b key={i} className="mention">{p}</b> : <span key={i}>{p}</span>
+  })
 }

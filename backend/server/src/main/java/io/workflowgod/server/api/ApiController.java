@@ -40,8 +40,10 @@ public class ApiController {
     private final CaseService cases;
     private final NotificationService notices;
     private final Directory directory;
+    private final io.workflowgod.server.cases.Comments comments;
 
-    public ApiController(CaseService cases, NotificationService notices, Directory directory) {
+    public ApiController(CaseService cases, NotificationService notices, Directory directory, io.workflowgod.server.cases.Comments comments) {
+        this.comments = comments;
         this.cases = cases;
         this.notices = notices;
         this.directory = directory;
@@ -226,6 +228,20 @@ public class ApiController {
             throw new EngineException(EngineException.Kind.INVALID, "Say who to give the task to", Map.of("to", "Required"));
         }
         return cases.caseView(cases.assign(runId, req.to().strip(), req.note(), me), me);
+    }
+
+    public record CommentBody(String body, String runId) {
+    }
+
+    @GetMapping("/cases/{id}/comments")
+    public List<Views.CommentView> comments(@PathVariable UUID id, User me) {
+        return comments.list(id, me);
+    }
+
+    /** Adds a comment; {@code @login} in the text tells that person if they can see the case. */
+    @PostMapping("/cases/{id}/comments")
+    public Views.CommentPostView comment(@PathVariable UUID id, @RequestBody CommentBody body, User me) {
+        return comments.add(id, body.runId(), body.body(), me);
     }
 
     /** Uploads a file: a task attachment, or with ?field= a file for that question on the form. */

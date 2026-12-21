@@ -142,6 +142,11 @@ public class NotificationService {
         insert(to, "overdue", "Overdue: " + taskTitle, caseTitle + "\nThis task is past its due time.", caseId, runId, true);
     }
 
+    /** Tells people someone mentioned them in a comment, in the app and by email if they want email. */
+    public void mentioned(List<String> userIds, String authorName, String caseLabel, String excerpt, UUID caseId, String runId) {
+        insert(userIds, "mentioned", authorName + " mentioned you", caseLabel + "\n\n" + excerpt, caseId, runId, true);
+    }
+
     private void send(List<String> userIds, String kind, String title, String body, CaseState s, TaskRun r, boolean email) {
         insert(userIds, kind, title, body, UUID.fromString(s.id), r == null ? null : r.id, email);
     }

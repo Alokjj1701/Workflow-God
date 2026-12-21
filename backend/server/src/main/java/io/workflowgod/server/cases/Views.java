@@ -136,4 +136,13 @@ public final class Views {
     /** What a bulk action did: how many tasks changed and why the others didn't. */
     public record BulkResultView(int done, List<SkippedView> skipped) {
     }
+
+    /** A comment on a case; {@code runId} and {@code taskTitle} when it is about one task. */
+    public record CommentView(long id, String authorId, String author, String runId, String taskTitle, String body,
+                              List<PersonRef> mentions, Instant at) {
+    }
+
+    /** A comment just added, and anyone it named who can't see the case (so wasn't told). */
+    public record CommentPostView(CommentView comment, List<PersonRef> notTold) {
+    }
 }

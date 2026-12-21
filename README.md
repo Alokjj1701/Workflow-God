@@ -32,6 +32,10 @@ What every app gets:
 - **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
   taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.
   Tasks that closed meanwhile are skipped with a reason; each move is in the case history and in History.
+- **Comments and @mentions.** Anyone who can see a case can comment on it, about the whole case or one
+  task. Writing `@login` tells that person in the app and by email; people who can't see the case aren't
+  told, and the writer is shown who they were. Comments can't be edited or deleted, so they stay part of
+  the record.
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).

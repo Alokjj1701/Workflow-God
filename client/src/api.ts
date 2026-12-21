@@ -25,6 +25,10 @@ export type WorkItem = {
   overdue: boolean; subCase: boolean
 }
 export type BulkResult = { done: number; skipped: { runId: string; reason: string }[] }
+export type Comment = {
+  id: number; authorId: string; author: string; runId: string | null; taskTitle: string | null; body: string
+  mentions: { id: string; name: string }[]; at: string
+}
 export type Counts = { mine: number; queue: number; overdue: number; unreadNotifications: number }
 export type Step = { key: string; number: number | null; title: string; group: string; status: string | null; kind: 'task' | 'subflow' }
 export type FileInfo = { id: string; name: string; size: number; runId: string }
@@ -196,6 +200,9 @@ export const api = {
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
+  comments: (caseId: string) => call<Comment[]>('GET', `/cases/${caseId}/comments`),
+  comment: (caseId: string, body: string, runId?: string) =>
+    call<{ comment: Comment; notTold: { id: string; name: string }[] }>('POST', `/cases/${caseId}/comments`, { body, runId }),
   case: (id: string) => call<CaseView>('GET', `/cases/${id}`),
   reopenPreview: (id: string, step: string, mode: string) => call<Step[]>('POST', `/cases/${id}/reopen/preview`, { step, mode }),
   moveToNewest: (id: string) => call<CaseView>('POST', `/cases/${id}/move-to-newest`),
