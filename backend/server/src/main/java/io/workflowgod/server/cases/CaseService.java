@@ -50,7 +50,11 @@ public class CaseService {
     private final Directory directory;
     private final NotificationService notices;
 
-    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices) {
+    private final io.workflowgod.server.files.UploadPolicy uploads;
+
+    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
+                       io.workflowgod.server.files.UploadPolicy uploads) {
+        this.uploads = uploads;
         this.apps = apps;
         this.repo = repo;
         this.props = props;
@@ -327,7 +331,11 @@ public class CaseService {
         CaseState s = store.loadOrFail(caseId);
         Engine engine = apps.engine(s.appKey, s.appVersion);
         UUID fileId = UUID.randomUUID();
-        String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank() ? "file" : Path.of(file.getOriginalFilename()).getFileName().toString();
+        io.workflowgod.server.files.UploadPolicy.Accepted accepted;
+        try (java.io.InputStream in = file.getInputStream()) {
+            accepted = uploads.check(file.getOriginalFilename(), file.getSize(), in);
+        }
+        String name = accepted.name();
         Outcome out = Outcome.empty();
         if (field == null || field.isBlank()) {
             engine.attach(s, runId, fileId.toString(), name, user, out);
@@ -347,7 +355,7 @@ public class CaseService {
         Files.createDirectories(dir);
         Path target = dir.resolve(fileId.toString());
         file.transferTo(target.toAbsolutePath());
-        repo.insertFile(new CaseRepository.StoredFile(fileId, caseId, runId, name, file.getContentType(), file.getSize(),
+        repo.insertFile(new CaseRepository.StoredFile(fileId, caseId, runId, name, accepted.contentType(), file.getSize(),
                 props.filePath().relativize(target).toString(), user.id()));
         if (!out.events().isEmpty()) {
             store.settle(s, out, false, user);

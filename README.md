@@ -76,6 +76,7 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_EMAIL_GROUP_TASKS` | Email the whole team when a task lands in its queue (default on). |
 | `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
 | `WG_SESSION_HOURS` | How long a sign-in lasts without use (default 12). |
+| `WG_UPLOAD_TYPES`, `WG_UPLOAD_MAX_MB` | Which file types people may upload (default: PDF, pictures, office files, text, CSV, email, zip) and the largest size (default 25 MB). |
 | `WG_LOGIN_FAILURES_PER_ADDRESS` | Wrong passwords from one address in 10 minutes before sign-in from it pauses (default 20). |
 
 Security notes: passwords are stored as PBKDF2 hashes and must be at least 10 characters, mix letters
@@ -85,7 +86,9 @@ Ten wrong passwords lock an account for 15 minutes, and 20 wrong passwords from 
 10 minutes pause sign-in from it (`WG_LOGIN_FAILURES_PER_ADDRESS`; behind a proxy also set
 `server.forward-headers-strategy: framework`). Every page and API call checks the person's role and
 teams. Answers carry strict browser headers (no framing, no type guessing, no scripts in API answers or
-downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-site (CORS) permissions. Email, Teams or Slack can be added as another notification channel without touching
+downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-site (CORS) permissions.
+Uploads must be an allowed type and really be what their name says (a program renamed to `.pdf` is
+refused); names are cleaned, and files always download as attachments with a type the server chose. Email, Teams or Slack can be added as another notification channel without touching
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
 
 After you change an app's files, restart the server or publish from the designer. New cases use the

@@ -93,6 +93,21 @@ class ServerFlowTest {
         });
         ResponseEntity<Map> uploaded = http.exchange("/api/runs/" + intake + "/files", HttpMethod.POST, new HttpEntity<>(parts, fileHeaders), Map.class);
         assertThat(uploaded.getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<byte[]> back = http.exchange("/api/files/" + uploaded.getBody().get("id"), HttpMethod.GET, new HttpEntity<>(headers("asha")), byte[].class);
+        assertThat(back.getHeaders().getContentType().toString()).startsWith("text/plain");
+        assertThat(back.getHeaders().getContentDisposition().isAttachment()).isTrue();
+
+        // A program renamed to look like a PDF is refused.
+        LinkedMultiValueMap<String, Object> fake = new LinkedMultiValueMap<>();
+        fake.add("file", new ByteArrayResource(new byte[]{'M', 'Z', (byte) 0x90, 0, 3}) {
+            @Override
+            public String getFilename() {
+                return "invoice.pdf";
+            }
+        });
+        ResponseEntity<Map> refused = http.exchange("/api/runs/" + intake + "/files", HttpMethod.POST, new HttpEntity<>(fake, fileHeaders), Map.class);
+        assertThat(refused.getStatusCode().value()).isEqualTo(422);
+        assertThat((String) refused.getBody().get("message")).contains("isn't really a .pdf");
 
         // Missing answers are refused in plain words.
         ResponseEntity<Map> bad = exchange("asha", HttpMethod.POST, "/api/runs/" + intake + "/submit", Map.of("answers", Map.of("project_name", "X")));

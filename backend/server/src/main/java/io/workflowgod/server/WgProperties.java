@@ -16,11 +16,13 @@ import java.nio.file.Path;
  * @param secureCookies    mark the sign-in cookie Secure (set true behind HTTPS)
  * @param emailGroupTasks  email every member of a group when a task lands in its queue (in-app notices are always made)
  * @param loginFailuresPerAddress wrong passwords allowed from one network address in 10 minutes (default 20)
+ * @param uploadTypes      file extensions people may upload, comma separated (empty: the safe default list)
+ * @param uploadMaxMb      largest upload in MB (default 25)
  */
 @ConfigurationProperties("workflow-god")
 public record WgProperties(String appDir, String appsDir, String fileDir, Boolean seedSampleUsers, String samplePassword,
                            String adminPassword, Integer sessionHours, Boolean secureCookies, Boolean emailGroupTasks,
-                           Integer loginFailuresPerAddress) {
+                           Integer loginFailuresPerAddress, String uploadTypes, Integer uploadMaxMb) {
 
     public Path filePath() {
         return Path.of(fileDir).toAbsolutePath().normalize();
@@ -48,5 +50,9 @@ public record WgProperties(String appDir, String appsDir, String fileDir, Boolea
 
     public int loginFailuresPerAddressOrDefault() {
         return loginFailuresPerAddress == null || loginFailuresPerAddress < 1 ? 20 : loginFailuresPerAddress;
+    }
+
+    public int uploadMaxMbOrDefault() {
+        return uploadMaxMb == null || uploadMaxMb < 1 ? 25 : uploadMaxMb;
     }
 }

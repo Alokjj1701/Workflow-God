@@ -49,6 +49,11 @@ workflow-god:
   # Behind a proxy or load balancer, also set server.forward-headers-strategy: framework so the
   # address is the person's and not the proxy's.
   login-failures-per-address: ${WG_LOGIN_FAILURES_PER_ADDRESS:20}
+  # File types people may upload (extensions, comma separated). Empty means the safe default list:
+  # pdf, pictures, office documents, text, csv, email and zip. Web pages, SVG and programs are never allowed.
+  upload-types: ${WG_UPLOAD_TYPES:}
+  # Largest upload in MB. Keep spring.servlet.multipart above it.
+  upload-max-mb: ${WG_UPLOAD_MAX_MB:25}
   # Who notification emails come from. Emails are sent through spring.mail (WG_SMTP_HOST etc.);
   # with no SMTP host they are written to the server log instead.
   mail-from: ${WG_MAIL_FROM:workflow-god@localhost}
