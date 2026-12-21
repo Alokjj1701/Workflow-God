@@ -61,6 +61,34 @@ public final class Engine {
         return app;
     }
 
+    // ---------------------------------------------------------------- moving to a new version
+
+    /**
+     * Moves a running case to this engine's version of the app. Check first with
+     * {@link io.workflowgod.core.diff.Migration#check}; this only does the move: steps the new version
+     * adds start out waiting, and the history says who moved it and from which version.
+     */
+    public void moveTo(CaseState s, int version, User admin, Outcome out) {
+        requireAdmin(admin);
+        if (s.appVersion == version) {
+            return;
+        }
+        WorkflowDef w = s.workflow == null ? app.startWorkflow() : app.workflow(s.workflow);
+        if (w == null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "Version " + version + " has no workflow called " + s.workflow);
+        }
+        for (WorkflowDef.StepDef step : w.steps()) {
+            s.steps.putIfAbsent(step.key(), PENDING);
+        }
+        int from = s.appVersion;
+        s.appVersion = version;
+        event(out, "case.moved", admin, admin.name() + " moved " + s.title + " from design version " + from + " to version " + version + ".",
+                List.of(), null, null);
+        if (s.status == CaseState.Status.ACTIVE) {
+            advance(s, out);
+        }
+    }
+
     // ---------------------------------------------------------------- start
 
     public CaseState start(String caseId, long number, int appVersion, User user, Outcome out) {

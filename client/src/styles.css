@@ -1454,3 +1454,22 @@ table.grid .cell-value.empty { color: var(--text-4); font-style: italic; }
   .assign-pop { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
   .notice-panel { position: fixed; left: 12px; right: 12px; top: 70px; width: auto; }
 }
+
+/* moving running cases to a newer design */
+.upgrade-card { padding: 18px 22px; }
+.upgrade-row { display: flex; align-items: center; gap: 14px; }
+.upgrade-row .row-main { flex: 1; min-width: 0; }
+.older-versions { padding: 22px 26px; }
+.older-versions .section-head { margin-bottom: 10px; }
+.version-row .row-item { cursor: pointer; }
+.version-row .num { font-size: 12px; }
+.version-row .row-title .status { margin-left: 8px; vertical-align: 1px; }
+.version-row[aria-expanded='true'] .arrow svg, .version-row .row-item[aria-expanded='true'] .arrow svg { transform: rotate(180deg); }
+.version-detail { padding: 4px 12px 14px 68px; }
+.version-detail .tl-changes li { display: flex; gap: 8px; align-items: baseline; }
+.version-detail .tl-changes .status { flex: none; transform: scale(0.9); transform-origin: left center; }
+.blocked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.blocked-list li { display: flex; flex-direction: column; gap: 2px; }
+.blocked-list a { font-size: 13.5px; }
+.blocked-list a:hover { color: var(--aqua); }
+@media (max-width: 720px) { .version-detail { padding-left: 12px; } .upgrade-row { flex-wrap: wrap; } }

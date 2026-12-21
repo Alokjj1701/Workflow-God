@@ -62,9 +62,9 @@ public class CaseRepository {
     /** Saves a changed case. Fails if someone else saved it first, so two people can't overwrite each other. */
     public void update(CaseState s, int expectedLockVersion, Outcome out) {
         int n = jdbc.update("""
-                update cases set title = ?, status = ?, state = ?::jsonb, lock_version = lock_version + 1, updated_at = ?
+                update cases set title = ?, status = ?, app_version = ?, state = ?::jsonb, lock_version = lock_version + 1, updated_at = ?
                 where id = ? and lock_version = ?""",
-                s.title, s.status.name(), json(s), Timestamp.from(s.updatedAt), UUID.fromString(s.id), expectedLockVersion);
+                s.title, s.status.name(), s.appVersion, json(s), Timestamp.from(s.updatedAt), UUID.fromString(s.id), expectedLockVersion);
         if (n == 0) {
             throw new EngineException(EngineException.Kind.CONFLICT, "Someone else changed this case at the same moment. Please reload and try again");
         }
@@ -236,6 +236,18 @@ public class CaseRepository {
         Boolean ok = jdbc.queryForObject("select exists (select 1 from cases c where c.id = ? and " + VISIBLE + ")",
                 Boolean.class, caseId, false, userId, groups.toArray(String[]::new), userId, userId);
         return Boolean.TRUE.equals(ok);
+    }
+
+    public record OnVersion(UUID id, int version) {
+    }
+
+    /** Running top-level cases of an app that follow an older version than the current one. */
+    public List<OnVersion> runningOnOlderVersions(String appKey, int currentVersion) {
+        return jdbc.query("""
+                select id, app_version from cases
+                where app_key = ? and parent_id is null and status = 'ACTIVE' and app_version < ?
+                order by app_version, number""",
+                (rs, i) -> new OnVersion(rs.getObject(1, UUID.class), rs.getInt(2)), appKey, currentVersion);
     }
 
     public record ChildRow(UUID id, long number, String title, String status, String parentStep, Integer item, int openTasks) {

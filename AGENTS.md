@@ -80,6 +80,15 @@ client                   the screens (React); they draw whatever the server says
 6. For bigger apps run `./wg simulate apps/<app> --cases 200`: it fills in forms with made-up
    answers, runs that many cases to the end (sub-cases too) and lists any task that never ran.
 
+### Running cases and new versions
+
+Publishing (or restarting with changed files) saves a new version. New cases start on it; running
+cases stay on their own version until an admin moves them, from the case page (**Move to vN**) or
+from the designer's **Running cases on older versions** panel. Whether a case can move follows the
+same kinds `./wg diff` prints: small changes move every case; a big change moves none; a change that
+needs care moves a case only if it (and its sub-cases) hasn't reached a task the change touches.
+A case and its sub-cases always move together, and the move is written in the case history.
+
 Add `--json` to any command for output a program can read. Exit codes: 0 fine, 1 problems, 2 bad command.
 
 ## Code changes

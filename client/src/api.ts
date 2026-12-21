@@ -35,7 +35,13 @@ export type CaseView = {
   id: string; number: number; appKey: string; appName: string; title: string; status: string; appVersion: number; currentAppVersion: number
   startedBy: string; startedAt: string; steps: Step[]; runs: Run[]; answers: Answer[]; events: AuditEvent[]
   auditTrailIntact: boolean; canReopen: boolean; parent: CaseRef | null; children: Child[]
+  upgrade: { toVersion: number; canMove: boolean; reason: string | null } | null
 }
+export type VersionPlan = {
+  version: number; overall: 'SMALL' | 'NEEDS_CARE' | 'BIG'; advice: string; changes: { kind: string; sentence: string }[]
+  cases: number; movable: number; blocked: { id: string; number: number; title: string; reason: string }[]
+}
+export type UpgradePlan = { appKey: string; appName: string; currentVersion: number; versions: VersionPlan[] }
 export type Limits = { minLength: number | null; maxLength: number | null; minRows: number | null; maxRows: number | null; maxFiles: number | null; min: number | null; max: number | null }
 export type Field = {
   key: string; label: string; type: string; help: string | null; options: string[]; required: boolean; editable: boolean; value: unknown
@@ -163,6 +169,9 @@ export const api = {
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   case: (id: string) => call<CaseView>('GET', `/cases/${id}`),
   reopenPreview: (id: string, step: string, mode: string) => call<Step[]>('POST', `/cases/${id}/reopen/preview`, { step, mode }),
+  moveToNewest: (id: string) => call<CaseView>('POST', `/cases/${id}/move-to-newest`),
+  upgradePlan: (app: string) => call<UpgradePlan>('GET', `/apps/${encodeURIComponent(app)}/upgrade`),
+  moveAll: (app: string, fromVersion: number) => call<{ moved: number; kept: number }>('POST', `/apps/${encodeURIComponent(app)}/upgrade`, { fromVersion }),
   reopen: (id: string, step: string, mode: string, keepAnswers: boolean, reason: string) =>
     call<CaseView>('POST', `/cases/${id}/reopen`, { step, mode, keepAnswers, reason }),
   form: (runId: string, edit = false) => call<FormView>('GET', `/runs/${runId}/form?edit=${edit}`),

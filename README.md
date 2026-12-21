@@ -83,7 +83,8 @@ role and teams. Email, Teams or Slack can be added as another notification chann
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
 
 After you change an app's files, restart the server or publish from the designer. New cases use the
-new design; cases already running keep the design they started with.
+new design. Cases already running keep the design they started with until an admin moves them: the
+designer lists running cases on older versions, says which can move safely, and moves them in one click.
 
 ## Change the design by chatting with Claude
 

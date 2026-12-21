@@ -68,7 +68,27 @@ public final class Views {
     public record CaseView(UUID id, long number, String appKey, String appName, String title, String status, int appVersion, int currentAppVersion,
                            String startedBy, Instant startedAt, List<StepView> steps, List<RunView> runs,
                            List<AnswerView> answers, List<EventView> events, boolean auditTrailIntact, boolean canReopen,
-                           CaseRefView parent, List<ChildView> children) {
+                           CaseRefView parent, List<ChildView> children, UpgradeView upgrade) {
+    }
+
+    /** For admins, on a case that follows an older version: whether it can move to the newest one. */
+    public record UpgradeView(int toVersion, boolean canMove, String reason) {
+    }
+
+    public record ChangeView(String kind, String sentence) {
+    }
+
+    public record BlockedView(UUID id, long number, String title, String reason) {
+    }
+
+    /** Running cases on one older version, what changed since, and how many can move. */
+    public record VersionPlanView(int version, String overall, String advice, List<ChangeView> changes, int cases, int movable, List<BlockedView> blocked) {
+    }
+
+    public record UpgradePlanView(String appKey, String appName, int currentVersion, List<VersionPlanView> versions) {
+    }
+
+    public record UpgradeResultView(int moved, int kept) {
     }
 
     public record ButtonsView(String submit, ReturnView sendBack, RejectView reject) {

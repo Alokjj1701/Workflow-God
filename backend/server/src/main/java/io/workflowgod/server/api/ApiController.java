@@ -121,6 +121,25 @@ public class ApiController {
         return cases.caseView(id, me);
     }
 
+    @PostMapping("/cases/{id}/move-to-newest")
+    public Views.CaseView moveToNewest(@PathVariable UUID id, User me) {
+        cases.moveToNewest(id, me);
+        return cases.caseView(id, me);
+    }
+
+    @GetMapping("/apps/{key}/upgrade")
+    public Views.UpgradePlanView upgradePlan(@PathVariable String key, User me) {
+        return cases.upgradePlan(key, me);
+    }
+
+    public record MoveAllRequest(int fromVersion) {
+    }
+
+    @PostMapping("/apps/{key}/upgrade")
+    public Views.UpgradeResultView moveAll(@PathVariable String key, @RequestBody MoveAllRequest req, User me) {
+        return cases.moveAll(key, req.fromVersion(), me);
+    }
+
     @GetMapping("/runs/{runId}/form")
     public Views.FormView form(@PathVariable String runId, @RequestParam(defaultValue = "false") boolean edit, User me) {
         return cases.form(runId, me, null, edit);

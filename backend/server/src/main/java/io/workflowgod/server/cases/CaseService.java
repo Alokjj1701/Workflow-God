@@ -1,5 +1,7 @@
 package io.workflowgod.server.cases;
 
+import io.workflowgod.core.diff.AppDiff;
+import io.workflowgod.core.diff.Migration;
 import io.workflowgod.core.engine.CaseFlow;
 import io.workflowgod.core.engine.CaseState;
 import io.workflowgod.core.engine.ChildLink;
@@ -366,6 +368,169 @@ public class CaseService {
         return repo.find(caseId).map(CaseRepository.Loaded::state).orElseThrow(() -> notFound("There is no such case"));
     }
 
+    // ---------------------------------------------------------------- moving to a new version
+
+    private CaseState rootOf(Store store, CaseState s) {
+        CaseState c = s;
+        while (c.parentId != null) {
+            CaseState p = store.load(c.parentId);
+            if (p == null) {
+                break;
+            }
+            c = p;
+        }
+        return c;
+    }
+
+    /** A case and every sub-case under it: they always follow the same version, so they move together. */
+    private List<CaseState> family(Store store, CaseState root) {
+        List<CaseState> out = new ArrayList<>();
+        java.util.ArrayDeque<CaseState> todo = new java.util.ArrayDeque<>(List.of(root));
+        Set<String> seen = new java.util.HashSet<>();
+        while (!todo.isEmpty()) {
+            CaseState s = todo.pop();
+            if (!seen.add(s.id)) {
+                continue;
+            }
+            out.add(s);
+            for (ChildLink c : s.children) {
+                CaseState child = store.load(c.caseId);
+                if (child != null) {
+                    todo.push(child);
+                }
+            }
+        }
+        return out;
+    }
+
+    private Migration.Verdict verdict(List<CaseState> family, Map<Integer, AppDiff.Result> diffs) {
+        CaseState root = family.get(0);
+        if (root.status != CaseState.Status.ACTIVE) {
+            return new Migration.Verdict(false, "Only running cases move to a new version.");
+        }
+        int to = apps.slot(root.appKey).version();
+        AppDefinition toApp = apps.engine(root.appKey, to).app();
+        for (CaseState s : family) {
+            if (s.appVersion == to) {
+                continue;
+            }
+            AppDiff.Result d = diffs.computeIfAbsent(s.appVersion, v -> AppDiff.compare(apps.engine(root.appKey, v).app(), toApp));
+            Migration.Verdict v = Migration.check(d, toApp, List.of(s));
+            if (!v.canMove()) {
+                return v;
+            }
+        }
+        return new Migration.Verdict(true, null);
+    }
+
+    private Views.UpgradeView upgradeFor(CaseState s, Engine engine, User user) {
+        if (!engine.isAdmin(user) || !apps.has(s.appKey) || s.status != CaseState.Status.ACTIVE) {
+            return null;
+        }
+        int to = apps.slot(s.appKey).version();
+        if (s.appVersion >= to) {
+            return null;
+        }
+        Store store = new Store();
+        Migration.Verdict v = verdict(family(store, rootOf(store, s)), new HashMap<>());
+        return new Views.UpgradeView(to, v.canMove(), v.reason());
+    }
+
+    private void move(Store store, List<CaseState> family, User user) {
+        int to = apps.slot(family.get(0).appKey).version();
+        Engine engine = apps.engine(family.get(0).appKey, to);
+        for (CaseState s : family) {
+            Outcome out = Outcome.empty();
+            engine.moveTo(s, to, user, out);
+            store.settle(s, out, false, user);
+        }
+    }
+
+    /** Moves a case (with its parent and sub-cases) to the newest version of its app, if that is safe. */
+    @Transactional
+    public void moveToNewest(UUID caseId, User user) {
+        Store store = new Store();
+        CaseState root = rootOf(store, store.loadOrFail(caseId));
+        if (!apps.engine(root.appKey, root.appVersion).isAdmin(user)) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can move a case to a new version");
+        }
+        if (root.appVersion >= apps.slot(root.appKey).version()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This case already follows the newest version");
+        }
+        List<CaseState> fam = family(store, root);
+        Migration.Verdict v = verdict(fam, new HashMap<>());
+        if (!v.canMove()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, v.reason());
+        }
+        move(store, fam, user);
+    }
+
+    /** For each older version that still has running cases: what changed since and how many can move. */
+    public Views.UpgradePlanView upgradePlan(String appKey, User user) {
+        requireAdminRole(user);
+        AppRegistry.Slot slot = apps.slot(appKey);
+        Map<Integer, List<CaseRepository.OnVersion>> byVersion = new java.util.TreeMap<>();
+        repo.runningOnOlderVersions(appKey, slot.version()).forEach(c -> byVersion.computeIfAbsent(c.version(), k -> new ArrayList<>()).add(c));
+        Map<Integer, AppDiff.Result> diffs = new HashMap<>();
+        List<Views.VersionPlanView> plans = new ArrayList<>();
+        for (var e : byVersion.entrySet()) {
+            AppDiff.Result d = diffs.computeIfAbsent(e.getKey(), v -> AppDiff.compare(apps.engine(appKey, v).app(), slot.current()));
+            int movable = 0;
+            List<Views.BlockedView> blocked = new ArrayList<>();
+            for (CaseRepository.OnVersion c : e.getValue()) {
+                Store store = new Store();
+                CaseState root = store.load(c.id().toString());
+                if (root == null) {
+                    continue;
+                }
+                Migration.Verdict v = verdict(family(store, root), diffs);
+                if (v.canMove()) {
+                    movable++;
+                } else if (blocked.size() < 20) {
+                    blocked.add(new Views.BlockedView(c.id(), root.number, root.title, v.reason()));
+                }
+            }
+            plans.add(new Views.VersionPlanView(e.getKey(), d.overall().name(), d.overall().advice,
+                    d.changes().stream().map(ch -> new Views.ChangeView(ch.kind().name(), ch.sentence())).toList(),
+                    e.getValue().size(), movable, blocked));
+        }
+        return new Views.UpgradePlanView(appKey, slot.current().app().name(), slot.version(), plans);
+    }
+
+    /** Moves every running case on one older version that can safely move; the rest stay where they are. */
+    @Transactional
+    public Views.UpgradeResultView moveAll(String appKey, int fromVersion, User user) {
+        requireAdminRole(user);
+        AppRegistry.Slot slot = apps.slot(appKey);
+        Map<Integer, AppDiff.Result> diffs = new HashMap<>();
+        int moved = 0;
+        int kept = 0;
+        for (CaseRepository.OnVersion c : repo.runningOnOlderVersions(appKey, slot.version())) {
+            if (c.version() != fromVersion) {
+                continue;
+            }
+            Store store = new Store();
+            CaseState root = store.load(c.id().toString());
+            if (root == null) {
+                continue;
+            }
+            List<CaseState> fam = family(store, root);
+            if (verdict(fam, diffs).canMove()) {
+                move(store, fam, user);
+                moved++;
+            } else {
+                kept++;
+            }
+        }
+        return new Views.UpgradeResultView(moved, kept);
+    }
+
+    private static void requireAdminRole(User user) {
+        if (!user.admin()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can move cases to a new version");
+        }
+    }
+
     // ---------------------------------------------------------------- reading
 
     public List<Views.CaseSummaryView> cases(User user, String app, String status, String q, boolean children, int offset, int limit) {
@@ -441,7 +606,8 @@ public class CaseService {
         }
         return new Views.CaseView(caseId, s.number, s.appKey, appName(s.appKey), s.title, s.status.name(), s.appVersion,
                 apps.has(s.appKey) ? apps.slot(s.appKey).version() : s.appVersion,
-                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user), parent, children);
+                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user), parent, children,
+                upgradeFor(s, engine, user));
     }
 
     public Views.FormView form(String runId, User user, Map<String, Object> draft, boolean editMode) {

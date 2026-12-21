@@ -8,6 +8,7 @@ import FieldsTab, { NewField } from './FieldsTab'
 import FilesTab from './FilesTab'
 import Flow from './Flow'
 import Report from './Report'
+import OlderVersions from './OlderVersions'
 import PeopleTab, { PEOPLE_FILE } from './PeopleTab'
 import SettingsTab from './SettingsTab'
 import StepInspector from './StepInspector'
@@ -329,6 +330,8 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
           {restored && !staleFrom && <div className="callout note"><Icon.flag /> Picked up your unpublished draft from last time.</div>}
         </div>
       )}
+
+      {apps.find((a) => a.selected) && <OlderVersions appKey={apps.find((a) => a.selected)!.key} bump={version} />}
 
       <div className="d-tabs">
         <Pills value={tab} onChange={(t) => { setTab(t); setFocusFile(undefined) }} options={[['flow', 'Flow'], ['fields', 'Questions'], ['people', 'People'], ['settings', 'App & teams'], ['files', 'Files']]} />

@@ -104,6 +104,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
         </div>
       </section>
 
+      {c.upgrade && <MoveToNewest c={c} onDone={setCase} />}
       {c.canReopen && <Reopen c={c} onDone={setCase} />}
 
       <div className="grid-2">
@@ -168,6 +169,39 @@ function AnswerValue({ a }: { a: Answer }) {
   }
   if (a.type === 'file' || a.type === 'multi_choice' || a.type === 'yes_no' || a.type === 'date') return <dd>{show(a, a.value)}</dd>
   return <dd className={typeof a.value === 'number' ? 'mono' : undefined}>{a.display}</dd>
+}
+
+// Admin tool: move a running case (and its sub-cases) to the newest design, when nothing it has done is affected.
+function MoveToNewest({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const u = c.upgrade!
+  const move = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      onDone(await api.moveToNewest(c.id))
+      haptic('success')
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="card glass upgrade-card">
+      <div className="upgrade-row">
+        <span className="icon-well sm"><Icon.layers /></span>
+        <div className="row-main">
+          <div style={{ fontWeight: 500 }}>This case follows design v{c.appVersion}. The newest is v{u.toVersion}.</div>
+          <div className="muted small">{u.canMove ? 'Nothing it has done is affected, so it can move. Its sub-cases move with it and the history records the move.' : u.reason}</div>
+        </div>
+        {u.canMove && <button className="btn" disabled={busy} onClick={move}>{busy ? <Icon.spinner /> : <Icon.arrow />} Move to v{u.toVersion}</button>}
+      </div>
+      {error && <Callout kind="error">{error}</Callout>}
+    </section>
+  )
 }
 
 // Admins can hand an open task to one person; the person who took a task can give it back.
