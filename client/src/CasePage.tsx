@@ -145,6 +145,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
         </section>
       </div>
       {me?.admin && !c.canReopen && <p className="muted small" style={{ marginTop: 18 }}>This case can't be reopened right now.</p>}
+      {me?.admin && <p className="muted small" style={{ marginTop: 12 }}><a href={api.caseExportUrl(c.id)} download><Icon.upload /> <u>Export this case</u></a> (everything about it, as a file)</p>}
     </div>
   )
 }

@@ -284,6 +284,10 @@ export const api = {
     }
   },
   fileUrl: (id: string) => `/api/files/${id}`,
+  caseExportUrl: (id: string) => `/api/admin/cases/${id}/export`,
+  casesCsvUrl: (o: { app?: string; status?: string; from?: string; to?: string }) => '/api/admin/export/cases.csv' + qs(o),
+  retention: () => call<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null }>('GET', '/admin/retention'),
+  runRetention: () => call<{ removed: number }>('POST', '/admin/retention/run'),
 }
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')

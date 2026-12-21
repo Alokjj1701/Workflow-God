@@ -72,7 +72,54 @@ export default function Reports({ me }: { me: Me }) {
           </div>
         </>
       )}
+      <Records app={app} />
     </div>
+  )
+}
+
+// Taking records out (CSV of cases) and how long finished cases are kept.
+function Records({ app }: { app: string }) {
+  const [status, setStatus] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [ret, setRet] = useState<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null } | null>(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api.retention().then(setRet).catch(() => setRet(null)) }, [])
+  const runNow = async () => {
+    if (!ret || !window.confirm(`Remove ${ret.dueNow} finished ${ret.dueNow === 1 ? 'case' : 'cases'} older than ${ret.days} days, with their history and files? This can't be undone.`)) return
+    setBusy(true)
+    try {
+      const r = await api.runRetention()
+      setMsg(`Removed ${r.removed} finished ${r.removed === 1 ? 'case' : 'cases'}.`)
+      setRet(await api.retention())
+    } catch (e) {
+      setMsg((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="card glass">
+      <div className="section-head"><h2 className="h" style={{ fontSize: 22 }}>Records</h2></div>
+      <div className="case-filters" style={{ marginBottom: 10 }}>
+        <select className="input sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+          <option value="">Any status</option><option value="ACTIVE">In progress</option><option value="COMPLETED">Completed</option><option value="REJECTED">Rejected</option>
+        </select>
+        <label className="small muted">Started from <input className="input sm" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="small muted">to <input className="input sm" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <a className="btn sm" href={api.casesCsvUrl({ app: app || undefined, status: status || undefined, from: from || undefined, to: to || undefined })} download><Icon.upload /> Download cases as CSV</a>
+      </div>
+      {ret && (
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          {ret.on
+            ? <>Finished cases are removed {ret.days} days after they finish, with their history and files. {ret.dueNow > 0 ? `${ret.dueNow} ${ret.dueNow === 1 ? 'is' : 'are'} due now. ` : 'None are due now. '}
+              {ret.dueNow > 0 && <button className="btn ghost sm" disabled={busy} onClick={runNow}><Icon.trash /> Remove them now</button>}</>
+            : <>Finished cases are kept for ever. To remove them after a while, set <span className="mono">WG_RETENTION_FINISHED_CASE_DAYS</span> on the server.</>}
+        </p>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
+    </section>
   )
 }
 

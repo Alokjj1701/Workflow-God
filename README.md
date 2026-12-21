@@ -39,6 +39,11 @@ What every app gets:
 - **Saved views.** On My work, anyone can search their tasks, show only overdue ones, and save the
   filters under a name to come back to with one click; admins can do the same on Open work. Each person
   keeps up to 20 views per screen, and only sees their own.
+- **Records.** Admins download any case as one file with everything about it (answers, tasks, history,
+  comments), and cases as a CSV spreadsheet from Reports. Cells that look like spreadsheet formulas are
+  kept as text. Finished cases can be removed after a set number of days (`WG_RETENTION_FINISHED_CASE_DAYS`,
+  off by default); a case goes only when it and all its sub-cases are finished. Exports and removals are
+  in History.
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
@@ -95,6 +100,7 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_SSO_HEADER`, `WG_SSO_TRUSTED_PROXIES` | Company sign-in through a sign-in proxy; see [docs/SSO.md](docs/SSO.md). |
 | `WG_TIME_ZONE` | The organisation's time zone, for example `Asia/Kolkata` (default: the server's). |
 | `WG_UPLOAD_TYPES`, `WG_UPLOAD_MAX_MB` | Which file types people may upload (default: PDF, pictures, office files, text, CSV, email, zip) and the largest size (default 25 MB). |
+| `WG_RETENTION_FINISHED_CASE_DAYS` | Remove finished cases (with sub-cases, history, comments and files) this many days after they finish. 0 keeps everything (default). |
 | `WG_LOGIN_FAILURES_PER_ADDRESS` | Wrong passwords from one address in 10 minutes before sign-in from it pauses (default 20). |
 
 Security notes: passwords are stored as PBKDF2 hashes and must be at least 10 characters, mix letters

@@ -78,3 +78,7 @@ workflow-god.sso:
   auto-create: ${WG_SSO_AUTO_CREATE:false}
   password-login: ${WG_SSO_PASSWORD_LOGIN:true}
 
+
+# How long finished cases are kept. 0 keeps everything (the default). See README, "Records".
+workflow-god.retention:
+  finished-case-days: ${WG_RETENTION_FINISHED_CASE_DAYS:0}
