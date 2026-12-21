@@ -11,6 +11,7 @@ import Flow from './Flow'
 import Report from './Report'
 import OlderVersions from './OlderVersions'
 import BuildGuide from './BuildGuide'
+import FormPreview from './FormPreview'
 import { guideSteps } from './guide'
 import PeopleTab, { PEOPLE_FILE } from './PeopleTab'
 import SettingsTab from './SettingsTab'
@@ -44,6 +45,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
   const [focusFile, setFocusFile] = useState<string | undefined>()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [making, setMaking] = useState(false)
+  const [previewing, setPreviewing] = useState<string | null>(null)
   const past = useRef<Draft[]>([])
   const future = useRef<Draft[]>([])
   const lastPush = useRef(0)
@@ -228,6 +230,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
       setToast((e as Error).message)
     }
   }
+  const previewSteps = (w?.steps || []).filter((st) => !st.isSubflow && m.tasks[st.task]).map((st) => ({ key: st.task, title: m.tasks[st.task].title }))
   const errors = check?.problems.filter((p) => p.severity === 'ERROR').length ?? 0
   const failing = check?.tests.filter((t) => !t.passed).length ?? 0
 
@@ -370,7 +373,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
           </div>
           {selected && w.steps.some((s) => s.task === selected) && (
             <StepInspector m={m} w={w} stepKey={selected} update={update} onClose={() => setSelected(null)}
-              onNewField={(then) => setFieldThen(() => then)} />
+              onNewField={(then) => setFieldThen(() => then)} onPreview={() => setPreviewing(selected)} />
           )}
         </div>
       ) : <Callout kind="error">The app has no workflow file. Add one in Files.</Callout>)}
@@ -389,7 +392,9 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
         </div>
       )}
       {report && <Report check={check} checking={checking} changed={changed} error={checkError} publishing={publishing}
-        onJump={jump} onPublish={publish} onClose={() => setReport(false)} />}
+        onJump={jump} onPublish={publish} onClose={() => setReport(false)}
+        onPreview={previewSteps.length ? () => { setReport(false); setPreviewing(previewSteps[0].key) } : undefined} />}
+      {previewing && <FormPreview draft={draft} steps={previewSteps} first={previewing} onClose={() => setPreviewing(null)} />}
     </div>
     {chat && <AssistantPanel onClose={() => setChat(false)} onDraftChanged={() => { pull() }} onReview={() => setReport(true)} />}
     </div>

@@ -235,6 +235,7 @@ export const api = {
   workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),
   updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean }) =>
     call<{ workflows: WorkflowSummary[] }>('PUT', '/admin/workflows/' + encodeURIComponent(key), body).then((r) => r.workflows),
+  previewDesign: (files: DesignFile[], task: string) => call<unknown>('POST', '/design/preview', { files, task }),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   views: (screen: string) => call<SavedView[]>('GET', '/me/views' + qs({ screen })),
   saveView: (screen: string, name: string, filters: SavedView['filters']) => call<SavedView>('PUT', '/me/views', { screen, name, filters }),

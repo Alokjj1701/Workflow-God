@@ -82,6 +82,22 @@ class NewWorkflowFlowTest {
         assertThat(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "x", "template", "blank")).getStatusCode().value()).isEqualTo(422);
         assertThat(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Valid name", "template", "copy:nope")).getStatusCode().value()).isEqualTo(404);
         assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?group=designs", null)).toString()).contains("Made a new workflow");
+
+        // Preview a step's form from the draft, as its team will see it.
+        JsonNode files = ok(call("meera", HttpMethod.GET, "/api/design", null)).path("files");
+        JsonNode p = ok(call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", files, "task", "approval")));
+        assertThat(p.path("title").asText()).isEqualTo("Approve the request");
+        assertThat(p.path("assignee").asText()).isEqualTo("Approvers");
+        assertThat(p.path("sections").toString()).contains("Your decision", "request_title");
+        assertThat(p.path("returnLabel").isNull()).isFalse();
+        assertThat(call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", files, "task", "nope")).getStatusCode().value()).isEqualTo(404);
+        assertThat(call("asha", HttpMethod.POST, "/api/design/preview", Map.of("files", files, "task", "approval")).getStatusCode().value()).isEqualTo(403);
+        java.util.List<Map<String, String>> broken = new java.util.ArrayList<>();
+        files.forEach(f -> broken.add(Map.of("path", f.path("path").asText(),
+                "content", f.path("path").asText().equals("tasks/approval.yaml") ? "key: [unclosed" : f.path("content").asText())));
+        ResponseEntity<JsonNode> bad = call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", broken, "task", "approval"));
+        assertThat(bad.getStatusCode().value()).isEqualTo(422);
+        assertThat(bad.getBody().toString()).contains("Fix the design");
     }
 
     private static String selected(JsonNode apps) {

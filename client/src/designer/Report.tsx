@@ -9,9 +9,9 @@ const KIND: Record<string, [string, string]> = {
 }
 
 /** The review panel: what changed in plain words, what's wrong, the saved walk-throughs, and publish. */
-export default function Report({ check, checking, changed, error, publishing, onJump, onPublish, onClose }: {
+export default function Report({ check, checking, changed, error, publishing, onJump, onPublish, onClose, onPreview }: {
   check: CheckView | null; checking: boolean; changed: string[]; error: string; publishing: boolean
-  onJump: (p: DesignProblem) => void; onPublish: (note: string, anyway: boolean) => void; onClose: () => void
+  onJump: (p: DesignProblem) => void; onPublish: (note: string, anyway: boolean) => void; onClose: () => void; onPreview?: () => void
 }) {
   const [note, setNote] = useState('')
   const [anyway, setAnyway] = useState(false)
@@ -106,6 +106,7 @@ export default function Report({ check, checking, changed, error, publishing, on
           <textarea className="input" rows={2} aria-label="What changed and why" placeholder="What changed and why (kept with the backup of the old design)" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="sheet-actions" style={{ marginTop: 12 }}>
             <span className="d-hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>New cases use it at once; running cases keep their version.</span>
+            {onPreview && <button className="btn ghost" onClick={onPreview}><Icon.eye /> Preview the forms</button>}
             <button className="btn primary" disabled={!canPublish} onClick={() => onPublish(note, anyway)}>
               {publishing ? <Icon.spinner /> : <Icon.arrow />} Publish
             </button>

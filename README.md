@@ -40,6 +40,9 @@ What every app gets:
   it's for, set up teams, lay out the steps, ask the questions, check and preview, publish), ticked
   off from the draft itself. Each one says why it matters and jumps to where it's done; it folds away
   once you know your way around. Empty lists explain what goes in them.
+- **Preview a form before publishing.** From a step (**Preview**) or from Review & publish (**Preview
+  the forms**), see each step's form from the unpublished draft exactly as its team will, type into it
+  to get a feel, and step through the workflow. Nothing is saved.
 - **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
   Search it, open one in the designer, or **pause new cases** while you fix something (running cases

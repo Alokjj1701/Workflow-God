@@ -83,6 +83,16 @@ public class DesignController {
         return design.check(body.files(), u);
     }
 
+    public record PreviewBody(List<DesignFile> files, String task) {
+    }
+
+    /** One step's form from the draft, as the person doing it will see it. */
+    @PostMapping("/preview")
+    public DesignService.PreviewView preview(User me, @RequestBody PreviewBody body) {
+        design.requireAdmin(me);
+        return design.preview(me, body.files(), body.task());
+    }
+
     public record SaveDraftBody(int baseVersion, int revision, List<DesignFile> files) {
     }
 

@@ -9,8 +9,8 @@ import {
 
 type Update = (fn: (d: Draft) => Draft) => void
 
-export default function StepInspector({ m, w, stepKey, update, onClose, onNewField }: {
-  m: Model; w: WorkflowDef; stepKey: string; update: Update; onClose: () => void
+export default function StepInspector({ m, w, stepKey, update, onClose, onNewField, onPreview }: {
+  m: Model; w: WorkflowDef; stepKey: string; update: Update; onClose: () => void; onPreview?: () => void
   onNewField: (then: (key: string) => void) => void
 }) {
   const [tab, setTab] = useState<'step' | 'form' | 'buttons'>('step')
@@ -27,6 +27,7 @@ export default function StepInspector({ m, w, stepKey, update, onClose, onNewFie
           <div className="eyebrow">Step {t?.number ? String(t.number).padStart(2, '0') : ''} · <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>{stepKey}</span></div>
           <h2 className="h insp-title">{t?.title || stepKey}</h2>
         </div>
+        {t && onPreview && <button className="btn sm ghost" onClick={onPreview} title="See this step's form as people will"><Icon.eye /> Preview</button>}
         <IconBtn title="Close" onClick={onClose}><Icon.x /></IconBtn>
       </div>
       {!t ? (

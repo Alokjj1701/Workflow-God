@@ -1633,3 +1633,12 @@ main:focus { outline: none; }
 .build-guide-folded:focus-visible { outline: 2px solid rgb(var(--aqua-rgb) / 0.7); outline-offset: 2px; }
 @media (max-width: 700px) { .build-guide-now { flex-direction: column; align-items: flex-start; } }
 .build-guide-detail.ok { color: var(--text-2); }
+
+/* Form preview in the designer */
+.preview-sheet { width: min(760px, 100%); }
+.preview-sheet .insp-body { display: flex; flex-direction: column; gap: 14px; }
+.preview-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.preview-nav select { flex: 1; min-width: 180px; }
+.preview-section { padding: 18px; }
+.preview-buttons { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+.preview-buttons .btn { pointer-events: none; }

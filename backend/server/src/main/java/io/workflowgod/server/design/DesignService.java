@@ -264,6 +264,36 @@ public class DesignService {
         return withDraft(user, draft, Checker::check);
     }
 
+    /** A task's form as the person doing it will see it, from an unpublished draft. */
+    public record PreviewView(String taskKey, Integer number, String title, String description, String assignee,
+                              List<io.workflowgod.core.form.ResolvedForm.Section> sections, int hiddenSections,
+                              String submitLabel, String returnLabel, String rejectLabel, boolean attachments, int maxFiles) {
+    }
+
+    /**
+     * Shows a step's form from the draft, empty, as someone in the step's team would see it. Sections
+     * that only show after certain answers are counted in {@code hiddenSections}, not shown.
+     */
+    public PreviewView preview(User user, List<DesignFile> draft, String taskKey) {
+        LoadResult r = load(user, draft);
+        if (!r.ok()) {
+            String first = r.problems().stream().filter(io.workflowgod.core.load.Problem::isError).findFirst()
+                    .map(io.workflowgod.core.load.Problem::message).orElse("the design can't be read");
+            throw new EngineException(EngineException.Kind.INVALID, "Fix the design's problems first, then preview. First problem: " + first);
+        }
+        io.workflowgod.core.model.TaskDef task = r.app().task(taskKey);
+        if (task == null) {
+            throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no step '" + taskKey + "' in this design");
+        }
+        Set<String> groups = task.assignedGroup() == null ? Set.of() : Set.of(task.assignedGroup());
+        var form = new io.workflowgod.core.form.FormResolver(r.app()).resolve(task, new java.util.HashMap<>(), groups, true);
+        int hidden = Math.max(0, task.form().size() - form.sections().size());
+        io.workflowgod.core.model.TaskDef.Buttons b = task.buttons();
+        return new PreviewView(task.key(), task.number(), task.title(), task.description(), task.assigneeLabel(), form.sections(), hidden,
+                b.submitLabel(), b.returnButton() == null ? null : b.returnButton().label(), b.rejectButton() == null ? null : b.rejectButton().label(),
+                task.attachments().allowed(), task.attachments().maxFiles());
+    }
+
     /** Throws unless {@code path} is a file the design may contain. */
     public static void checkPath(String path) {
         validate(List.of(new DesignFile(path, "")));
