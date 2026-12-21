@@ -14,7 +14,9 @@ class ApiErrorsTest {
     void somethingUnexpectedGetsAPlainMessageAndAReference() {
         var r = errors.unexpected(new IllegalStateException("database exploded at line 42"));
         assertThat(r.getStatusCode().value()).isEqualTo(500);
-        assertThat(r.getBody().message()).startsWith("Something went wrong on our side").doesNotContain("database", "42");
+        // The reference is random hex and can itself contain "42", so only the words before it are checked.
+        String words = r.getBody().message().replaceAll("reference: [0-9a-f]{8}$", "");
+        assertThat(words).startsWith("Something went wrong on our side").doesNotContain("database", "exploded", "line 42");
         assertThat(r.getBody().message()).containsPattern("reference: [0-9a-f]{8}$");
     }
 
