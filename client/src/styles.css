@@ -1732,3 +1732,23 @@ section.section[id^='sec-'] { scroll-margin-top: 130px; }
 }
 .nav-links { display: flex; align-items: center; gap: 8px; }
 .nav-links .nav-link { flex: none; }
+
+/* Printing a case or a task: plain black on white, no backgrounds, no buttons or navigation.
+   Every answer and history entry prints, including the ones folded on screen. */
+@media print {
+  :root, [data-theme] { color-scheme: light; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .aura, .grain, .topbar, .dock, .skip-link, .bell-wrap, .switcher, .section-nav, .kept-note,
+  button, .btn, .answers-find, .dropzone, .report-scrim { display: none !important; }
+  .glass, .card, .section, .answers > div, .modal {
+    background: none !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    border: 1px solid #ccc !important; color: #000 !important;
+  }
+  .answers { background: none !important; }
+  .grid-2 { display: block !important; }
+  .card, .section, .answers > div, .timeline li { break-inside: avoid; }
+  .answer-text > div.clamped { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+  * { color: #000 !important; text-shadow: none !important; animation: none !important; transition: none !important; }
+  main { padding: 0 !important; }
+}

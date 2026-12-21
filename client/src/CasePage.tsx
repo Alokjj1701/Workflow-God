@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, statusWord, Answer, CaseView, Comment, Person, Run, Step } from './api'
 import { go } from './App'
-import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic, whileLive, useTitle } from './ui'
+import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic, whileLive, useTitle, usePrinting } from './ui'
 import { ReadTable, show } from './FieldInput'
 
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
@@ -9,6 +9,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   const [error, setError] = useState('')
   const [allEvents, setAllEvents] = useState(false)
   const [findAnswer, setFindAnswer] = useState('')
+  const printing = usePrinting()
   useTitle(c ? `${c.title} · ${c.number}` : 'Case')
 
   const load = () => api.case(caseId).then(setCase).catch((e) => setError(e.message))
@@ -22,7 +23,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   }, [c?.id, c?.steps.map((s) => s.status).join()])
 
   if (!c) return error ? <Callout kind="error">{error}</Callout> : <div className="glass card"><Skeleton title rows={3} /></div>
-  const needle = findAnswer.trim().toLowerCase()
+  const needle = printing ? '' : findAnswer.trim().toLowerCase()
   const shownAnswers = !needle ? c.answers : c.answers.filter((a) => a.label.toLowerCase().includes(needle)
     || (typeof a.value === 'string' ? a.value : a.display).toLowerCase().includes(needle))
 
@@ -151,7 +152,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
               : <span className="seal broken"><Icon.alert /> Tampered with</span>}
           </div>
           <ul className="timeline">
-            {[...c.events].reverse().slice(0, allEvents ? undefined : RECENT).map((e, i) => (
+            {[...c.events].reverse().slice(0, allEvents || printing ? undefined : RECENT).map((e, i) => (
               <li key={i}>
                 <div className="tl-time" title={fullDate(e.at)}>{fullDate(e.at)}</div>
                 <div className="tl-summary">{e.summary}</div>
@@ -169,6 +170,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
         </section>
       </div>
       {me?.admin && !c.canReopen && <p className="muted small" style={{ marginTop: 18 }}>This case can't be reopened right now.</p>}
+      <p className="muted small" style={{ marginTop: 12 }}><button type="button" className="link-btn small" onClick={() => window.print()}><Icon.layers /> Print this case</button> (every answer and the whole history)</p>
       {me?.admin && <p className="muted small" style={{ marginTop: 12 }}><a href={api.caseExportUrl(c.id)} download><Icon.upload /> <u>Export this case</u></a> (everything about it, as a file)</p>}
       {me?.admin && <HoldControl caseId={c.id} />}
     </div>
@@ -180,7 +182,8 @@ const RECENT = 15
 
 function Changes({ list }: { list: string[] }) {
   const [all, setAll] = useState(false)
-  const shown = all || list.length <= 6 ? list : list.slice(0, 5)
+  const printing = usePrinting()
+  const shown = all || printing || list.length <= 6 ? list : list.slice(0, 5)
   return (
     <ul className="tl-changes">
       {shown.map((ch, j) => <li key={j}>{ch}</li>)}

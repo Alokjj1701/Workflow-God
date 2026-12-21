@@ -1,4 +1,5 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Person, statusWord } from './api'
 import { Theme, currentTheme, setTheme } from './theme'
 
@@ -181,6 +182,19 @@ export function Scrim({ onClose, className, backdropCloses = true, children }: {
       {children}
     </div>
   )
+}
+
+/** True while the page is being printed, so folded parts can open up for the paper copy. */
+export function usePrinting() {
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    const on = () => flushSync(() => setPrinting(true))
+    const off = () => setPrinting(false)
+    window.addEventListener('beforeprint', on)
+    window.addEventListener('afterprint', off)
+    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off) }
+  }, [])
+  return printing
 }
 
 export function Callout({ kind, children }: { kind: 'note' | 'error' | 'info'; children: ReactNode }) {
