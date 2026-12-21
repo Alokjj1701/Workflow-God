@@ -69,9 +69,28 @@ public class ApiErrors {
         if (e instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().value() < 500) {
             return spring(er);
         }
+        if (clientWentAway(e)) {
+            // The browser closed the page mid-answer (common with the chat's live stream): nothing to tell anyone.
+            log.debug("Client went away: {}", e.toString());
+            return null;
+        }
         String ref = UUID.randomUUID().toString().substring(0, 8);
         log.error("Unexpected error, reference {}", ref, e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ErrorBody(
                 "Something went wrong on our side. Please try again. If it keeps happening, give your admin this reference: " + ref, Map.of()));
+    }
+
+    private static boolean clientWentAway(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String n = t.getClass().getName();
+            if (n.endsWith("AsyncRequestNotUsableException") || n.endsWith("ClientAbortException") || n.endsWith("EofException")) {
+                return true;
+            }
+            if (t instanceof java.io.IOException && t.getMessage() != null
+                    && (t.getMessage().contains("Broken pipe") || t.getMessage().contains("Connection reset by peer"))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

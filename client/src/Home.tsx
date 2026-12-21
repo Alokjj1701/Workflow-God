@@ -28,16 +28,25 @@ export default function Home({ me }: { me: Me }) {
     if (!items.some((i) => i.mine) && items.some((i) => i.canClaim)) setTab((t) => (t === 'mine' ? 'queue' : t))
   }).catch((e) => setError(e.message))
   useEffect(() => { loadInbox() }, [])
+  // Coming back to the tab, or every two minutes while it's open, picks up tasks that arrived meanwhile.
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') { loadInbox(); setRefresh((n) => n + 1) } }
+    document.addEventListener('visibilitychange', again)
+    const timer = window.setInterval(again, 120_000)
+    return () => { document.removeEventListener('visibilitychange', again); window.clearInterval(timer) }
+  }, [])
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       api.cases({ app: appFilter, q, status, children, limit: 50 }).then((c) => { setCases(c); setMoreCases(c.length === 50) }).catch((e) => setError(e.message))
     }, q ? 250 : 0)
     return () => window.clearTimeout(t)
-  }, [appFilter, q, status, children])
+  }, [appFilter, q, status, children, refresh])
 
   const loadMore = () => api.cases({ app: appFilter, q, status, children, limit: 50, offset: cases?.length ?? 0 })
     .then((c) => { setCases((x) => [...(x || []), ...c]); setMoreCases(c.length === 50) })
+    .catch((e) => setError(e.message))
 
   const start = async (app: string) => {
     setStarting(app)
