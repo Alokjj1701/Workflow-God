@@ -46,6 +46,8 @@ public class AuthController {
     private final io.workflowgod.server.auth.Oidc oidc;
     private final io.workflowgod.server.auth.OidcProperties oidcProps;
     private final String clientUrl;
+    @org.springframework.beans.factory.annotation.Autowired
+    private io.workflowgod.server.setup.Workspace workspace;
 
     public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props, LoginLimiter limiter,
                           SsoGate sso, io.workflowgod.server.auth.Oidc oidc, io.workflowgod.server.auth.OidcProperties oidcProps,
@@ -83,13 +85,13 @@ public class AuthController {
                 .body(new LoginReply(cases.me(s.person()), s.token()));
     }
 
-    public record Options(boolean sso, boolean passwordLogin, boolean oidc, String oidcLabel) {
+    public record Options(boolean sso, boolean passwordLogin, boolean oidc, String oidcLabel, String workspace) {
     }
 
     /** What the sign-in page offers. */
     @org.springframework.web.bind.annotation.GetMapping("/options")
     public Options options() {
-        return new Options(sso.enabled(), sso.passwordLogin(), oidc.enabled(), oidc.enabled() ? oidc.label() : null);
+        return new Options(sso.enabled(), sso.passwordLogin(), oidc.enabled(), oidc.enabled() ? oidc.label() : null, workspace.name());
     }
 
     /** Company sign-in with OpenID Connect: sends the browser to the identity provider. */

@@ -32,6 +32,10 @@ What every app gets:
 - **New workflows from the screens.** Designer → **New workflow**: start from scratch (a working
   request-then-approval flow to build on) or from a copy of a workflow you already run, give it a name,
   and it opens in the designer. It's checked before it goes live; History records who made it.
+- **First-time set-up.** Admins get a six-step checklist on their home screen (and in the account
+  menu): name the workspace, add people, put them in teams, make the first workflow, try a case, and
+  tell people how to sign in (with a ready-to-copy message). Each step ticks itself off from what's in
+  the workspace. The workspace name shows on the sign-in page and at the top of every screen.
 - **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
   Search it, open one in the designer, or **pause new cases** while you fix something (running cases

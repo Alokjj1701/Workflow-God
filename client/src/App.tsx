@@ -10,6 +10,7 @@ import Reports from './admin/Reports'
 import Work from './admin/Work'
 import Tokens from './admin/Tokens'
 import Workflows from './admin/Workflows'
+import SetupPage from './admin/Setup'
 import AwayPage from './Away'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
@@ -93,7 +94,7 @@ export default function App() {
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
   else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
   else if (r[0] === 'admin') page = !me.admin ? <Callout kind="error">Only admins can look after people.</Callout>
-    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows me={me} /> : <Users me={me} />
+    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows key={r[2] || ''} me={me} startNew={r[2] === 'new'} /> : r[1] === 'setup' ? <SetupPage me={me} onNamed={(n) => setMe({ ...me, workspace: n })} /> : <Users me={me} />
   else if (r[0] === 'away') page = <AwayPage me={me} onChange={setMe} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
   else page = <Home key={bump} me={me} />
@@ -104,14 +105,14 @@ export default function App() {
       <header className="topbar glass">
         <a className="brand" href="#/" aria-label="Home">
           <BrandMark />
-          <span className="brand-name">Workflow God</span>
+          <span className="brand-name">{me.workspace || 'Workflow God'}</span>
         </a>
         <nav className="topbar-right" aria-label="Main">
           <NavLink on={!r[0]} href="#/" icon={<Icon.list />} label="My work" />
           {me.admin && (
             <>
               <NavLink on={r[0] === 'admin' && r[1] === 'workflows'} href="#/admin/workflows" icon={<Icon.flow />} label="Workflows" />
-              <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens', 'workflows'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="Users" />
+              <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens', 'workflows', 'setup'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="Users" />
               <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.list />} label="Open work" />
               <NavLink on={r[0] === 'admin' && r[1] === 'reports'} href="#/admin/reports" icon={<Icon.layers />} label="Reports" />
               <NavLink on={r[0] === 'admin' && r[1] === 'history'} href="#/admin/history" icon={<Icon.clock />} label="History" />

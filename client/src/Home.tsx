@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SavedViewsBar } from './SavedViews'
+import { SetupCard } from './admin/Setup'
 import { api, CaseSummary, InboxItem, Me } from './api'
 import { go } from './App'
 import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic } from './ui'
@@ -106,6 +107,8 @@ export default function Home({ me }: { me: Me }) {
       )}
 
       {error && <div style={{ marginBottom: 18 }}><Callout kind="error">{error}</Callout></div>}
+
+      {me.admin && <SetupCard />}
 
       {startable.length > 0 && (
         <section className="card glass start-card">

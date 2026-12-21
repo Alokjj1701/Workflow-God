@@ -40,6 +40,7 @@ public class AdminHistory {
             Map.entry("user.back", new String[]{"people", "Ended out of office"}),
             Map.entry("design.published", new String[]{"designs", "Published a design"}),
             Map.entry("app.created", new String[]{"designs", "Made a new workflow"}),
+            Map.entry("workspace.named", new String[]{"security", "Named the workspace"}),
             Map.entry("app.settings", new String[]{"designs", "Changed how a workflow is looked after"}),
             Map.entry("cases.moved", new String[]{"cases", "Moved running cases to a new version"}),
             Map.entry("case.reopened", new String[]{"cases", "Reopened a case"}),

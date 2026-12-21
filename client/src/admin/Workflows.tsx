@@ -7,14 +7,14 @@ const NONE = '\u0000none'
 
 // Every workflow in one place: what it's for, who looks after it, how busy it is and what's being changed.
 // Admins open one in the designer, pause new cases, or file it under a category so a long list stays easy to scan.
-export default function Workflows({ me }: { me: Me }) {
+export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean }) {
   const [list, setList] = useState<WorkflowSummary[] | null>(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [onlyPaused, setOnlyPaused] = useState(false)
   const [editing, setEditing] = useState<WorkflowSummary | null>(null)
-  const [making, setMaking] = useState(false)
+  const [making, setMaking] = useState(!!startNew)
   const [opening, setOpening] = useState('')
 
   useEffect(() => { api.workflows().then(setList).catch((e) => setError(e.message)) }, [])
@@ -126,7 +126,7 @@ export default function Workflows({ me }: { me: Me }) {
 
       {editing && <SettingsSheet me={me} wf={editing} categories={categories} onClose={() => setEditing(null)}
         onSaved={(l) => { setList(l); setEditing(null) }} />}
-      {making && <NewWorkflow onClose={() => setMaking(false)} onDone={() => { window.location.hash = '#/design' }} />}
+      {making && <NewWorkflow onClose={() => { setMaking(false); if (startNew) window.location.hash = '#/admin/workflows' }} onDone={() => { window.location.hash = '#/design' }} />}
     </div>
   )
 }

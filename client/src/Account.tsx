@@ -49,6 +49,12 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
             <span className="icon-well sm"><Icon.clock /></span>
             <span><div className="who-name">Out of office</div><div className="who-role">{me.away ? `${me.away.now ? 'Away' : 'Away from ' + me.away.startsOn} until ${me.away.endsOn}` : 'Hand your tasks to someone while you are away'}</div></span>
           </button>
+          {me.admin && (
+            <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); go('/admin/setup') }}>
+              <span className="icon-well sm"><Icon.check /></span>
+              <span><div className="who-name">Set-up checklist</div><div className="who-role">The steps to get your team working</div></span>
+            </button>
+          )}
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onSignOut() }}>
             <span className="icon-well sm"><Icon.back /></span><span><div className="who-name">Sign out</div></span>
           </button>

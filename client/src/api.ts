@@ -1,6 +1,8 @@
 // Everything the screens know comes from the server. These types mirror its answers.
 
 export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean }
+export type SetupStep = { key: string; title: string; why: string; done: boolean; detail: string | null; link: string | null }
+export type SetupStatus = { workspace: string | null; hidden: boolean; done: number; total: number; steps: SetupStep[] }
 export type WorkflowSummary = {
   key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean
   version: number; publishedAt: string | null; publishedBy: string | null; steps: number; whoCanStart: string[]
@@ -8,7 +10,7 @@ export type WorkflowSummary = {
 }
 export type Me = {
   id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
-  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]
+  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]; workspace: string | null
   away: Away | null
 }
 export type Away = { startsOn: string; endsOn: string; delegateId: string; delegateName: string; note: string | null; now: boolean }
@@ -168,7 +170,7 @@ export const api = {
   login: (login: string, password: string) => call<{ me: Me; token: string }>('POST', '/auth/login', { login, password }),
   logout: () => call<null>('POST', '/auth/logout'),
   logoutAll: () => call<null>('POST', '/auth/logout-all'),
-  authOptions: () => call<{ sso: boolean; passwordLogin: boolean; oidc: boolean; oidcLabel: string | null }>('GET', '/auth/options'),
+  authOptions: () => call<{ sso: boolean; passwordLogin: boolean; oidc: boolean; oidcLabel: string | null; workspace: string | null }>('GET', '/auth/options'),
   changePassword: (current: string, password: string) => call<Me>('POST', '/auth/password', { current, password }),
   me: () => call<Me>('GET', '/me'),
   setAway: (a: { startsOn: string; endsOn: string; delegate: string; note: string }) => call<Me>('PUT', '/me/away', a),
@@ -228,6 +230,8 @@ export const api = {
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
   designTemplates: () => call<{ key: string; name: string; description: string }[]>('GET', '/design/templates'),
   createDesignApp: (name: string, description: string, template: string) => call<DesignApp[]>('POST', '/design/apps', { name, description, template }),
+  setup: () => call<SetupStatus>('GET', '/admin/setup'),
+  updateSetup: (body: { workspace?: string; hidden?: boolean }) => call<SetupStatus>('PUT', '/admin/setup', body),
   workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),
   updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean }) =>
     call<{ workflows: WorkflowSummary[] }>('PUT', '/admin/workflows/' + encodeURIComponent(key), body).then((r) => r.workflows),

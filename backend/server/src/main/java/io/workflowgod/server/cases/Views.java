@@ -17,7 +17,7 @@ public final class Views {
     }
 
     public record Me(String id, String name, String email, List<String> groups, boolean admin, boolean canStart, String role,
-                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps, AwayView away) {
+                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps, AwayView away, String workspace) {
     }
 
     /** An out-of-office period: from and to which day, and who covers. */

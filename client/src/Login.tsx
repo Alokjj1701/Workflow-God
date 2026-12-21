@@ -12,7 +12,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     if (window.location.search.includes('sso_error')) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
   }, [])
   const [busy, setBusy] = useState(false)
-  const [options, setOptions] = useState<{ sso: boolean; passwordLogin: boolean; oidc?: boolean; oidcLabel?: string | null }>({ sso: false, passwordLogin: true })
+  const [options, setOptions] = useState<{ sso: boolean; passwordLogin: boolean; oidc?: boolean; oidcLabel?: string | null; workspace?: string | null }>({ sso: false, passwordLogin: true })
   useEffect(() => { api.authOptions().then(setOptions).catch(() => {}) }, [])
 
   const submit = async (e: FormEvent) => {
@@ -35,6 +35,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
       <div className="auth-theme"><ThemeSwitch /></div>
       <form className="auth-card glass enter" onSubmit={submit}>
         <div className="auth-brand"><BrandMark /><span className="brand-name">Workflow God</span></div>
+        {options.workspace && <div className="eyebrow">{options.workspace}</div>}
         <h1 className="display auth-title">Sign <em>in</em>.</h1>
         <p className="lede">{options.passwordLogin ? 'Use your user id or email address.' : 'Sign in with your company account.'}</p>
         {options.sso && (
