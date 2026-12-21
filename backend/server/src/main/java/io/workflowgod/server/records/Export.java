@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -100,7 +101,7 @@ public class Export {
                 w.write("\r\n");
                 n[0]++;
             } catch (IOException e) {
-                throw new java.io.UncheckedIOException(e);
+                throw new UncheckedIOException(e);
             }
         }, args.toArray());
         directory.log(admin.id(), "cases.exported", app, n[0] + (n[0] == 1 ? " case" : " cases") + " exported as CSV"

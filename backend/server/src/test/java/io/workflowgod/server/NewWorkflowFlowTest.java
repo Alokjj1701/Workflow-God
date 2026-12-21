@@ -18,6 +18,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +48,7 @@ class NewWorkflowFlowTest {
         copy(Path.of("../../apps/proposal-review").toAbsolutePath().normalize(), root.resolve("proposal-review"));
         registry.add("workflow-god.apps-dir", root::toString);
         registry.add("workflow-god.file-dir", () -> root.resolve("files").toString());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @Autowired TestRestTemplate http;
@@ -100,7 +102,7 @@ class NewWorkflowFlowTest {
         assertThat(p.path("returnLabel").isNull()).isFalse();
         assertThat(call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", files, "task", "nope")).getStatusCode().value()).isEqualTo(404);
         assertThat(call("asha", HttpMethod.POST, "/api/design/preview", Map.of("files", files, "task", "approval")).getStatusCode().value()).isEqualTo(403);
-        java.util.List<Map<String, String>> broken = new java.util.ArrayList<>();
+        List<Map<String, String>> broken = new ArrayList<>();
         files.forEach(f -> broken.add(Map.of("path", f.path("path").asText(),
                 "content", f.path("path").asText().equals("tasks/approval.yaml") ? "key: [unclosed" : f.path("content").asText())));
         ResponseEntity<JsonNode> bad = call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", broken, "task", "approval"));

@@ -25,6 +25,7 @@ import java.security.spec.ECPublicKeySpec;
 import java.security.spec.RSAPublicKeySpec;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -340,8 +341,8 @@ public class Oidc {
         if (rs.length != 64) {
             throw refused("The ID token's signature has the wrong length");
         }
-        byte[] r = der(java.util.Arrays.copyOfRange(rs, 0, 32));
-        byte[] s = der(java.util.Arrays.copyOfRange(rs, 32, 64));
+        byte[] r = der(Arrays.copyOfRange(rs, 0, 32));
+        byte[] s = der(Arrays.copyOfRange(rs, 32, 64));
         byte[] out = new byte[6 + r.length + s.length];
         out[0] = 0x30;
         out[1] = (byte) (4 + r.length + s.length);
@@ -359,7 +360,7 @@ public class Oidc {
         while (i < v.length - 1 && v[i] == 0 && (v[i + 1] & 0x80) == 0) {
             i++;
         }
-        byte[] t = java.util.Arrays.copyOfRange(v, i, v.length);
+        byte[] t = Arrays.copyOfRange(v, i, v.length);
         if ((t[0] & 0x80) != 0) {
             byte[] p = new byte[t.length + 1];
             System.arraycopy(t, 0, p, 1, t.length);

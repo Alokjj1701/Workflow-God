@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Who did what outside of cases: people added, changed or switched off, passwords reset, accounts
@@ -126,7 +127,7 @@ public class AdminHistory {
             String prev = null;
             while (rs.next()) {
                 String expected = hash(prev, rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5));
-                if (!java.util.Objects.equals(prev, rs.getString(6)) || !expected.equals(rs.getString(7))) {
+                if (!Objects.equals(prev, rs.getString(6)) || !expected.equals(rs.getString(7))) {
                     return false;
                 }
                 prev = rs.getString(7);

@@ -21,6 +21,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,7 +48,7 @@ public class AppRegistry {
     private static final Logger log = LoggerFactory.getLogger(AppRegistry.class);
 
     /** Millisecond ticks, so times read back from the database match exactly. */
-    public static final Clock CLOCK = Clock.tickMillis(java.time.ZoneOffset.UTC);
+    public static final Clock CLOCK = Clock.tickMillis(ZoneOffset.UTC);
 
     /** One app: where its files are, the design new cases start on, and its sample people. */
     public record Slot(String key, Path path, AppDefinition current, int version, Map<String, User> sampleUsers) {
@@ -186,7 +188,7 @@ public class AppRegistry {
 
     /** Groups mapped to the apps that define them, for the admin screens. */
     public synchronized Map<String, List<String>> groupApps() {
-        Map<String, List<String>> out = new java.util.TreeMap<>();
+        Map<String, List<String>> out = new TreeMap<>();
         slots.values().forEach(s -> s.current().groups().keySet().forEach(g -> out.computeIfAbsent(g, x -> new ArrayList<>()).add(s.current().app().name())));
         return out;
     }

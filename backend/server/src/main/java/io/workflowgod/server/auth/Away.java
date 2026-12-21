@@ -4,6 +4,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +28,7 @@ public class Away {
 
     private static final String SELECT = "select id, user_id, delegate_id, starts_on, ends_on, note, applied_at is not null from away_periods ";
 
-    private static Period row(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private static Period row(ResultSet rs) throws SQLException {
         return new Period(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getDate(4).toLocalDate(), rs.getDate(5).toLocalDate(),
                 rs.getString(6), rs.getBoolean(7));
     }

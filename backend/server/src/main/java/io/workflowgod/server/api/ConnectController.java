@@ -3,6 +3,7 @@ package io.workflowgod.server.api;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.server.assistant.McpTokens;
+import io.workflowgod.server.auth.AdminHistory;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,12 +38,12 @@ public class ConnectController {
     private final String mcpUrl;
     private final Path bridge;
 
-    private final io.workflowgod.server.auth.AdminHistory history;
+    private final AdminHistory history;
 
     public ConnectController(CaseService cases, DesignService design, McpTokens tokens,
                              @Value("${workflow-god.public-url:http://localhost:${server.port:8080}}") String publicUrl,
                              @Value("${workflow-god.bridge-path:../../tools/claude-desktop-bridge.mjs}") String bridgePath,
-                             io.workflowgod.server.auth.AdminHistory history) {
+                             AdminHistory history) {
         this.history = history;
         this.cases = cases;
         this.design = design;

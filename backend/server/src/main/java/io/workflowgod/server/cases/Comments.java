@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Array;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -132,7 +133,7 @@ public class Comments {
         }
     }
 
-    private static List<String> strings(Array a) throws java.sql.SQLException {
+    private static List<String> strings(Array a) throws SQLException {
         return a == null ? List.of() : List.of((String[]) a.getArray());
     }
 }

@@ -2,6 +2,7 @@ package io.workflowgod.server.assistant;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.workflowgod.server.TestLogin;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.junit.jupiter.api.AfterEach;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -27,6 +28,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -82,7 +84,7 @@ class McpFlowTest {
 
     private JsonNode makeToken(String user, String name) {
         HttpHeaders h = new HttpHeaders();
-        io.workflowgod.server.TestLogin.sign(http, h, user);
+        TestLogin.sign(http, h, user);
         h.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<JsonNode> r = http.exchange("/api/connect/tokens", HttpMethod.POST, new HttpEntity<>(Map.of("name", name), h), JsonNode.class);
         return r.getBody();
@@ -102,7 +104,7 @@ class McpFlowTest {
     }
 
     private JsonNode call(String method, Map<String, Object> params) {
-        Map<String, Object> msg = new java.util.LinkedHashMap<>(Map.of("jsonrpc", "2.0", "id", 7, "method", method));
+        Map<String, Object> msg = new LinkedHashMap<>(Map.of("jsonrpc", "2.0", "id", 7, "method", method));
         if (params != null) {
             msg.put("params", params);
         }
@@ -171,7 +173,7 @@ class McpFlowTest {
         assertThat(mcp(token, Map.of("jsonrpc", "2.0", "id", 1, "method", "ping"), "http://localhost:5173").getStatusCode()).isEqualTo(HttpStatus.OK);
 
         HttpHeaders h = new HttpHeaders();
-        io.workflowgod.server.TestLogin.sign(http, h, "meera");
+        TestLogin.sign(http, h, "meera");
         JsonNode info = http.exchange("/api/connect", HttpMethod.GET, new HttpEntity<>(h), JsonNode.class).getBody();
         long id = info.path("tokens").get(0).path("id").asLong();
         assertThat(info.toString()).doesNotContain(token);

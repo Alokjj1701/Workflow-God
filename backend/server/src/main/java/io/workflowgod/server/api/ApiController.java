@@ -5,8 +5,12 @@ import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.server.auth.Directory;
 import io.workflowgod.server.cases.CaseService;
+import io.workflowgod.server.cases.Comments;
 import io.workflowgod.server.cases.Views;
 import io.workflowgod.server.notify.NotificationService;
+import io.workflowgod.server.prefs.SavedViews;
+import io.workflowgod.server.setup.Welcome;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -25,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,17 +42,17 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ApiController {
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private io.workflowgod.server.setup.Welcome welcome;
+    @Autowired
+    private Welcome welcome;
 
     private final CaseService cases;
     private final NotificationService notices;
     private final Directory directory;
-    private final io.workflowgod.server.cases.Comments comments;
-    private final io.workflowgod.server.prefs.SavedViews views;
+    private final Comments comments;
+    private final SavedViews views;
 
-    public ApiController(CaseService cases, NotificationService notices, Directory directory, io.workflowgod.server.cases.Comments comments,
-                         io.workflowgod.server.prefs.SavedViews views) {
+    public ApiController(CaseService cases, NotificationService notices, Directory directory, Comments comments,
+                         SavedViews views) {
         this.comments = comments;
         this.views = views;
         this.cases = cases;
@@ -63,7 +68,7 @@ public class ApiController {
     public record Preferences(Boolean emailNotifications) {
     }
 
-    public record AwayRequest(java.time.LocalDate startsOn, java.time.LocalDate endsOn, String delegate, String note) {
+    public record AwayRequest(LocalDate startsOn, LocalDate endsOn, String delegate, String note) {
     }
 
     @PutMapping("/me/away")
@@ -255,12 +260,12 @@ public class ApiController {
 
     /** Your saved searches and filters for one screen ({@code home}, or {@code work} for admins). */
     @GetMapping("/me/views")
-    public List<io.workflowgod.server.prefs.SavedViews.View> views(@RequestParam String screen, User me) {
+    public List<SavedViews.View> views(@RequestParam String screen, User me) {
         return views.list(me, screen);
     }
 
     @PutMapping("/me/views")
-    public io.workflowgod.server.prefs.SavedViews.View saveView(@RequestBody ViewBody body, User me) {
+    public SavedViews.View saveView(@RequestBody ViewBody body, User me) {
         return views.save(me, body.screen(), body.name(), body.filters());
     }
 

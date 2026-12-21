@@ -2,6 +2,7 @@ package io.workflowgod.server.files;
 
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.WgProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -61,7 +62,7 @@ public class UploadPolicy {
     private final Set<String> allowed;
     private final long maxBytes;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public UploadPolicy(WgProperties props) {
         this(props.uploadTypes(), props.uploadMaxMbOrDefault());
     }

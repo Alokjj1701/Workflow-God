@@ -1,5 +1,6 @@
 package io.workflowgod.core.model;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -33,7 +34,7 @@ public record FieldDef(
 
     /** Every column of a table: the ones people fill in, then the ones child cases fill in. */
     public List<String> allColumns() {
-        List<String> all = new java.util.ArrayList<>(columns);
+        List<String> all = new ArrayList<>(columns);
         all.addAll(resultColumns);
         return all;
     }

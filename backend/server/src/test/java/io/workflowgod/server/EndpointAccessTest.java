@@ -1,26 +1,29 @@
 package io.workflowgod.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.workflowgod.server.auth.LoginLimiter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.web.method.HandlerMethod;
-import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,7 +54,7 @@ class EndpointAccessTest {
     static void props(DynamicPropertyRegistry registry) throws Exception {
         registry.add("spring.datasource.url", () -> TEST_DB);
         registry.add("workflow-god.file-dir", () -> tmp());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     private static String tmp() {
@@ -64,12 +67,12 @@ class EndpointAccessTest {
 
     @Autowired TestRestTemplate http;
     @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
-    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void theGuessingPauseHoldsAcrossServers() {
-        io.workflowgod.server.auth.LoginLimiter serverA = new io.workflowgod.server.auth.LoginLimiter(5, jdbc);
-        io.workflowgod.server.auth.LoginLimiter serverB = new io.workflowgod.server.auth.LoginLimiter(5, jdbc);
+        LoginLimiter serverA = new LoginLimiter(5, jdbc);
+        LoginLimiter serverB = new LoginLimiter(5, jdbc);
         String address = "203.0.113." + (int) (Math.random() * 200);
         jdbc.update("delete from login_failures where address = ?", address);
         for (int i = 0; i < 5; i++) {

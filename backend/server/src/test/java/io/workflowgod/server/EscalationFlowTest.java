@@ -2,7 +2,6 @@ package io.workflowgod.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.workflowgod.server.cases.CaseService;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -20,6 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
@@ -49,7 +50,7 @@ class EscalationFlowTest {
                 "assigned_to: group:Requesters\ndue_in: 1h\nescalate:\n  after: 1h\n  to: group:Approvers");
         registry.add("workflow-god.app-dir", dir::toString);
         registry.add("workflow-god.file-dir", () -> dir.resolve("files").toString());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("workflow-god.sla-delay-ms", () -> "86400000");
     }
 

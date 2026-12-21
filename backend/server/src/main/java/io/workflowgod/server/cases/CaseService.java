@@ -18,22 +18,37 @@ import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.app.AppSettings;
+import io.workflowgod.server.auth.Away;
 import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.files.UploadPolicy;
 import io.workflowgod.server.notify.NotificationService;
+import io.workflowgod.server.notify.Webhooks;
+import io.workflowgod.server.setup.Welcome;
+import io.workflowgod.server.setup.Workspace;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 
@@ -51,21 +66,21 @@ public class CaseService {
     private final Directory directory;
     private final NotificationService notices;
 
-    private final io.workflowgod.server.files.UploadPolicy uploads;
-    private final io.workflowgod.server.auth.Away away;
-    private final io.workflowgod.server.notify.Webhooks webhooks;
-    private final org.springframework.transaction.support.TransactionTemplate tx;
-    @org.springframework.beans.factory.annotation.Autowired
-    private io.workflowgod.server.app.AppSettings appSettings;
-    @org.springframework.beans.factory.annotation.Autowired
-    private io.workflowgod.server.setup.Workspace workspace;
-    @org.springframework.beans.factory.annotation.Autowired
-    private io.workflowgod.server.setup.Welcome welcome;
+    private final UploadPolicy uploads;
+    private final Away away;
+    private final Webhooks webhooks;
+    private final TransactionTemplate tx;
+    @Autowired
+    private AppSettings appSettings;
+    @Autowired
+    private Workspace workspace;
+    @Autowired
+    private Welcome welcome;
     private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
-                       io.workflowgod.server.files.UploadPolicy uploads, io.workflowgod.server.auth.Away away,
-                       io.workflowgod.server.notify.Webhooks webhooks, org.springframework.transaction.support.TransactionTemplate tx) {
+                       UploadPolicy uploads, Away away,
+                       Webhooks webhooks, TransactionTemplate tx) {
         this.tx = tx;
         this.webhooks = webhooks;
         this.uploads = uploads;
@@ -93,10 +108,10 @@ public class CaseService {
     }
 
     public List<Views.AppRef> appRefs(User u) {
-        Map<String, io.workflowgod.server.app.AppSettings.Settings> all = appSettings.all();
+        Map<String, AppSettings.Settings> all = appSettings.all();
         return apps.slots().stream().map(s -> {
             List<String> starters = s.current().app().whoCanStart();
-            var st = all.getOrDefault(s.key(), io.workflowgod.server.app.AppSettings.Settings.NONE);
+            var st = all.getOrDefault(s.key(), AppSettings.Settings.NONE);
             return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(),
                     st.startable() && (starters.isEmpty() || u.inAny(starters)), st.category(), st.paused(), st.retired());
         }).toList();
@@ -361,8 +376,8 @@ public class CaseService {
         CaseState s = store.loadOrFail(caseId);
         Engine engine = apps.engine(s.appKey, s.appVersion);
         UUID fileId = UUID.randomUUID();
-        io.workflowgod.server.files.UploadPolicy.Accepted accepted;
-        try (java.io.InputStream in = file.getInputStream()) {
+        UploadPolicy.Accepted accepted;
+        try (InputStream in = file.getInputStream()) {
             accepted = uploads.check(file.getOriginalFilename(), file.getSize(), in);
         }
         String name = accepted.name();
@@ -409,15 +424,15 @@ public class CaseService {
     // ---------------------------------------------------------------- out of office
 
     public Views.AwayView awayView(String userId) {
-        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+        LocalDate today = LocalDate.now(props.zone());
         return away.currentOrNext(userId, today).map(p -> new Views.AwayView(p.startsOn(), p.endsOn(), p.delegateId(),
                 directory.name(p.delegateId()), p.note(), p.covers(today))).orElse(null);
     }
 
     /** Sets someone's out-of-office period. {@code by} is the person themselves or an admin. */
     @Transactional
-    public Views.AwayView setAway(String userId, String delegateId, java.time.LocalDate from, java.time.LocalDate to, String note, User by) {
-        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+    public Views.AwayView setAway(String userId, String delegateId, LocalDate from, LocalDate to, String note, User by) {
+        LocalDate today = LocalDate.now(props.zone());
         if (from == null || to == null) {
             throw new EngineException(EngineException.Kind.INVALID, "Say from and to which day you are away");
         }
@@ -436,7 +451,7 @@ public class CaseService {
         Directory.Person delegate = directory.find(delegateId).filter(Directory.Person::active)
                 .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + delegateId + "'", Map.of("delegate", "Unknown")));
         String cleanNote = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(note.strip().length(), 300));
-        io.workflowgod.server.auth.Away.Period p = away.set(userId, delegate.id(), from, to, cleanNote, by.id(), today);
+        Away.Period p = away.set(userId, delegate.id(), from, to, cleanNote, by.id(), today);
         directory.log(by.id(), "user.away", userId, from + " to " + to + ", tasks to " + delegate.name());
         if (p.covers(today)) {
             handOverForAway(p);
@@ -446,7 +461,7 @@ public class CaseService {
 
     @Transactional
     public void cancelAway(String userId, User by) {
-        if (away.cancel(userId, java.time.LocalDate.now(props.zone()))) {
+        if (away.cancel(userId, LocalDate.now(props.zone()))) {
             directory.log(by.id(), "user.back", userId, null);
         }
     }
@@ -462,12 +477,12 @@ public class CaseService {
 
     /** Who should get a task meant for this person today: the person themselves, or whoever covers for them. */
     private Optional<Directory.Person> coverFor(String userId) {
-        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+        LocalDate today = LocalDate.now(props.zone());
         String current = userId;
-        Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         Directory.Person cover = null;
         while (current != null && seen.add(current) && seen.size() <= 5) {
-            Optional<io.workflowgod.server.auth.Away.Period> p = away.on(current, today);
+            Optional<Away.Period> p = away.on(current, today);
             if (p.isEmpty()) {
                 break;
             }
@@ -484,7 +499,7 @@ public class CaseService {
     /** Tasks that just opened for someone who is away go straight to the person covering for them. */
     private void redirectForAway(List<CaseFlow.Touched> touched) {
         for (CaseFlow.Touched t : touched) {
-            Set<String> opened = new java.util.HashSet<>();
+            Set<String> opened = new HashSet<>();
             t.outcome().events().stream().filter(e -> "task.opened".equals(e.type()) && e.runId() != null).forEach(e -> opened.add(e.runId()));
             for (TaskRun r : List.copyOf(t.state().runs)) {
                 String with = r.claimedBy != null ? r.claimedBy : r.assignedUser;
@@ -499,11 +514,11 @@ public class CaseService {
 
     /** Hands every open task that is with someone who has gone away to the person covering for them. */
     @Transactional
-    public int handOverForAway(io.workflowgod.server.auth.Away.Period p) {
+    public int handOverForAway(Away.Period p) {
         Directory.Person cover = coverFor(p.userId()).orElse(null);
         int moved = 0;
         if (cover != null) {
-            Map<String, List<String>> byCase = new java.util.LinkedHashMap<>();
+            Map<String, List<String>> byCase = new LinkedHashMap<>();
             for (String[] row : away.openRunsWith(p.userId())) {
                 byCase.computeIfAbsent(row[1], k -> new ArrayList<>()).add(row[0]);
             }
@@ -581,7 +596,7 @@ public class CaseService {
     @Transactional
     public Views.BulkResultView bulkReassign(List<String> runIds, String toUserId, String note, User admin) {
         requireAdmin(admin, "reassign tasks");
-        List<String> ids = runIds == null ? List.of() : runIds.stream().filter(java.util.Objects::nonNull).map(String::strip).distinct().toList();
+        List<String> ids = runIds == null ? List.of() : runIds.stream().filter(Objects::nonNull).map(String::strip).distinct().toList();
         if (ids.isEmpty()) {
             throw new EngineException(EngineException.Kind.INVALID, "Pick at least one task");
         }
@@ -592,7 +607,7 @@ public class CaseService {
                 .map(Directory.Person::asUser)
                 .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
         List<Views.SkippedView> skipped = new ArrayList<>();
-        Map<UUID, List<String>> byCase = new java.util.LinkedHashMap<>();
+        Map<UUID, List<String>> byCase = new LinkedHashMap<>();
         for (String id : ids) {
             repo.caseIdForRun(id).ifPresentOrElse(c -> byCase.computeIfAbsent(c, k -> new ArrayList<>()).add(id),
                     () -> skipped.add(new Views.SkippedView(id, "There is no such task")));
@@ -663,8 +678,8 @@ public class CaseService {
     /** A case and every sub-case under it: they always follow the same version, so they move together. */
     private List<CaseState> family(Store store, CaseState root) {
         List<CaseState> out = new ArrayList<>();
-        java.util.ArrayDeque<CaseState> todo = new java.util.ArrayDeque<>(List.of(root));
-        Set<String> seen = new java.util.HashSet<>();
+        ArrayDeque<CaseState> todo = new ArrayDeque<>(List.of(root));
+        Set<String> seen = new HashSet<>();
         while (!todo.isEmpty()) {
             CaseState s = todo.pop();
             if (!seen.add(s.id)) {
@@ -749,7 +764,7 @@ public class CaseService {
     public Views.UpgradePlanView upgradePlan(String appKey, User user) {
         requireAdminRole(user);
         AppRegistry.Slot slot = apps.slot(appKey);
-        Map<Integer, List<CaseRepository.OnVersion>> byVersion = new java.util.TreeMap<>();
+        Map<Integer, List<CaseRepository.OnVersion>> byVersion = new TreeMap<>();
         repo.runningOnOlderVersions(appKey, slot.version()).forEach(c -> byVersion.computeIfAbsent(c.version(), k -> new ArrayList<>()).add(c));
         Map<Integer, AppDiff.Result> diffs = new HashMap<>();
         List<Views.VersionPlanView> plans = new ArrayList<>();
@@ -871,7 +886,7 @@ public class CaseService {
         for (FieldDef f : app.fields().values()) {
             if (visible.contains(f.key()) && s.answers.containsKey(f.key()) && s.answers.get(f.key()) != null) {
                 Object v = s.answers.get(f.key());
-                List<Views.ColumnView> cols = f.isTable() ? f.allColumns().stream().map(app::field).filter(java.util.Objects::nonNull)
+                List<Views.ColumnView> cols = f.isTable() ? f.allColumns().stream().map(app::field).filter(Objects::nonNull)
                         .map(c -> new Views.ColumnView(c.key(), c.label(), c.type())).toList() : List.of();
                 answers.add(new Views.AnswerView(f.key(), f.label(), Values.display(f, v), v, f.type(), cols));
             }
@@ -880,7 +895,7 @@ public class CaseService {
         Views.CaseRefView parent = s.parentId == null ? null : repo.ref(UUID.fromString(s.parentId))
                 .map(p -> new Views.CaseRefView(p.id(), p.number(), p.title())).orElse(null);
         List<Views.ChildView> children = new ArrayList<>();
-        Set<String> current = new java.util.HashSet<>();
+        Set<String> current = new HashSet<>();
         s.children.stream().filter(c -> c.round == s.rounds.getOrDefault(c.stepKey, 0)).forEach(c -> current.add(c.caseId));
         for (CaseRepository.ChildRow c : repo.children(caseId)) {
             if (!current.contains(c.id().toString()) && !"ACTIVE".equals(c.status())) {

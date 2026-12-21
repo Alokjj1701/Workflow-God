@@ -4,12 +4,18 @@ import io.workflowgod.core.check.Checker;
 import io.workflowgod.core.diff.AppDiff;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
+import io.workflowgod.core.form.FormResolver;
+import io.workflowgod.core.form.ResolvedForm;
 import io.workflowgod.core.load.LoadResult;
+import io.workflowgod.core.load.Problem;
+import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.replay.ReplayRunner;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.auth.AdminHistory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -22,9 +28,12 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -73,12 +82,12 @@ public class DesignService {
     private final AppRegistry registry;
     private final DraftStore drafts;
     private final Path historyDir;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc;
 
-    private final io.workflowgod.server.auth.AdminHistory history;
+    private final AdminHistory history;
 
-    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc,
-                         io.workflowgod.server.auth.AdminHistory history) {
+    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, JdbcTemplate jdbc,
+                         AdminHistory history) {
         this.history = history;
         this.registry = registry;
         this.drafts = drafts;
@@ -145,7 +154,7 @@ public class DesignService {
     }
 
     /** A workflow as one file, to bring into another Workflow God (say, from a test server to the live one). */
-    public record WorkflowFile(String format, String key, String name, String description, int version, java.time.Instant exportedAt, List<DesignFile> files) {
+    public record WorkflowFile(String format, String key, String name, String description, int version, Instant exportedAt, List<DesignFile> files) {
         public static final String FORMAT = "workflow-god/workflow-1";
     }
 
@@ -153,7 +162,7 @@ public class DesignService {
         requireAdmin(user);
         AppRegistry.Slot slot = registry.slot(key);
         var app = slot.current().app();
-        return new WorkflowFile(WorkflowFile.FORMAT, slot.key(), app.name(), app.description(), slot.version(), java.time.Instant.now(), files(slot.path()));
+        return new WorkflowFile(WorkflowFile.FORMAT, slot.key(), app.name(), app.description(), slot.version(), Instant.now(), files(slot.path()));
     }
 
     /** {@code imported} holds the files when {@code template} is "import" (a workflow file from another server). */
@@ -165,7 +174,7 @@ public class DesignService {
         }
         String n = name == null ? "" : name.strip().replaceAll("\\s+", " ");
         if (n.length() < 3 || n.length() > 60) {
-            throw new EngineException(EngineException.Kind.INVALID, "Give the workflow a name of 3 to 60 characters", java.util.Map.of("name", "3 to 60 characters"));
+            throw new EngineException(EngineException.Kind.INVALID, "Give the workflow a name of 3 to 60 characters", Map.of("name", "3 to 60 characters"));
         }
         String base = n.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
         if (base.isEmpty() || !Character.isLetter(base.charAt(0))) {
@@ -178,7 +187,7 @@ public class DesignService {
         }
         String desc = description == null ? "" : description.strip();
         if (desc.length() > 300) {
-            throw new EngineException(EngineException.Kind.INVALID, "Keep the description under 300 characters", java.util.Map.of("description", "Too long"));
+            throw new EngineException(EngineException.Kind.INVALID, "Keep the description under 300 characters", Map.of("description", "Too long"));
         }
         List<DesignFile> files;
         String t = template == null || template.isBlank() ? "blank" : template;
@@ -260,7 +269,7 @@ public class DesignService {
 
     // ---------------------------------------------------------------- drafts
 
-    public record DraftView(int baseVersion, int liveVersion, int revision, List<DesignFile> files, String updatedVia, java.time.Instant updatedAt) {
+    public record DraftView(int baseVersion, int liveVersion, int revision, List<DesignFile> files, String updatedVia, Instant updatedAt) {
     }
 
     /** The admin's saved draft, or null when they have none. */
@@ -299,7 +308,7 @@ public class DesignService {
 
     /** A task's form as the person doing it will see it, from an unpublished draft. */
     public record PreviewView(String taskKey, Integer number, String title, String description, String assignee,
-                              List<io.workflowgod.core.form.ResolvedForm.Section> sections, int hiddenSections,
+                              List<ResolvedForm.Section> sections, int hiddenSections,
                               String submitLabel, String returnLabel, String rejectLabel, boolean attachments, int maxFiles) {
     }
 
@@ -310,18 +319,18 @@ public class DesignService {
     public PreviewView preview(User user, List<DesignFile> draft, String taskKey) {
         LoadResult r = load(user, draft);
         if (!r.ok()) {
-            String first = r.problems().stream().filter(io.workflowgod.core.load.Problem::isError).findFirst()
-                    .map(io.workflowgod.core.load.Problem::message).orElse("the design can't be read");
+            String first = r.problems().stream().filter(Problem::isError).findFirst()
+                    .map(Problem::message).orElse("the design can't be read");
             throw new EngineException(EngineException.Kind.INVALID, "Fix the design's problems first, then preview. First problem: " + first);
         }
-        io.workflowgod.core.model.TaskDef task = r.app().task(taskKey);
+        TaskDef task = r.app().task(taskKey);
         if (task == null) {
             throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no step '" + taskKey + "' in this design");
         }
         Set<String> groups = task.assignedGroup() == null ? Set.of() : Set.of(task.assignedGroup());
-        var form = new io.workflowgod.core.form.FormResolver(r.app()).resolve(task, new java.util.HashMap<>(), groups, true);
+        var form = new FormResolver(r.app()).resolve(task, new HashMap<>(), groups, true);
         int hidden = Math.max(0, task.form().size() - form.sections().size());
-        io.workflowgod.core.model.TaskDef.Buttons b = task.buttons();
+        TaskDef.Buttons b = task.buttons();
         return new PreviewView(task.key(), task.number(), task.title(), task.description(), task.assigneeLabel(), form.sections(), hidden,
                 b.submitLabel(), b.returnButton() == null ? null : b.returnButton().label(), b.rejectButton() == null ? null : b.rejectButton().label(),
                 task.attachments().allowed(), task.attachments().maxFiles());
@@ -383,7 +392,7 @@ public class DesignService {
     }
 
     /** Writes the draft into a scratch copy of the app folder, runs {@code work} on it, then removes it. */
-    private <T> T withDraft(User user, List<DesignFile> draft, java.util.function.Function<Path, T> work) {
+    private <T> T withDraft(User user, List<DesignFile> draft, Function<Path, T> work) {
         List<DesignFile> files = complete(user, draft);
         Path tmp = null;
         try {

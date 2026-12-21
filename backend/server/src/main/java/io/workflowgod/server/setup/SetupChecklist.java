@@ -1,5 +1,6 @@
 package io.workflowgod.server.setup;
 
+import io.workflowgod.server.auth.Directory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +29,7 @@ public class SetupChecklist {
         this.jdbc = jdbc;
     }
 
-    public Status status(io.workflowgod.server.auth.Directory.Person me) {
+    public Status status(Directory.Person me) {
         String name = workspace.name();
         int people = count("select count(*) from users where active and not is_test and role = 'worker'");
         int inTeams = count("select count(distinct g.user_id) from user_groups g join users u on u.id = g.user_id where u.active and not u.is_test");

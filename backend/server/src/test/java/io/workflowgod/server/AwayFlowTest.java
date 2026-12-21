@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,7 +39,7 @@ class AwayFlowTest {
     static void props(DynamicPropertyRegistry registry) throws Exception {
         registry.add("spring.datasource.url", () -> TEST_DB);
         registry.add("workflow-god.file-dir", () -> tmp());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("workflow-god.away-delay-ms", () -> "3600000");
     }
 

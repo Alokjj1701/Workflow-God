@@ -14,7 +14,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,7 +42,7 @@ class SsoFlowTest {
         registry.add("spring.datasource.url", () -> TEST_DB);
         String files = Files.createTempDirectory("wg-sso").toString();
         registry.add("workflow-god.file-dir", () -> files);
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("workflow-god.sso.header", () -> "X-Forwarded-Email");
         registry.add("workflow-god.sso.name-header", () -> "X-Forwarded-User");
         registry.add("workflow-god.sso.trusted-proxies", () -> "127.0.0.1, ::1");
@@ -61,10 +66,10 @@ class SsoFlowTest {
         HttpHeaders h = new HttpHeaders();
         h.add("X-Forwarded-Email", email);
         h.add("X-Forwarded-User", "New Starter");
-        var raw = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
-        var r = raw.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + "/api/auth/sso"))
+        var raw = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        var r = raw.send(HttpRequest.newBuilder(URI.create(http.getRootUri() + "/api/auth/sso"))
                 .header("X-Forwarded-Email", email).header("X-Forwarded-User", "New Starter").GET().build(),
-                java.net.http.HttpResponse.BodyHandlers.discarding());
+                HttpResponse.BodyHandlers.discarding());
         assertThat(r.statusCode()).isEqualTo(302);
         assertThat(r.headers().firstValue("Location")).contains("/");
         String cookie = r.headers().firstValue("Set-Cookie").orElseThrow();

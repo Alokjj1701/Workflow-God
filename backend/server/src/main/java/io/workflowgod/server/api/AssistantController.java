@@ -5,6 +5,7 @@ import io.workflowgod.core.engine.User;
 import io.workflowgod.server.assistant.ApiKeyStore;
 import io.workflowgod.server.assistant.ChatService;
 import io.workflowgod.server.assistant.ChatStore;
+import io.workflowgod.server.auth.AdminHistory;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.springframework.http.ResponseEntity;
@@ -49,9 +50,9 @@ public class AssistantController {
     private final ChatService chat;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    private final io.workflowgod.server.auth.AdminHistory history;
+    private final AdminHistory history;
 
-    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat, io.workflowgod.server.auth.AdminHistory history) {
+    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat, AdminHistory history) {
         this.history = history;
         this.cases = cases;
         this.design = design;

@@ -16,6 +16,7 @@ import io.workflowgod.core.model.GroupDef;
 import io.workflowgod.core.model.QuestionSet;
 import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
+import io.workflowgod.core.model.WorkingHours;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -144,11 +145,11 @@ public final class AppLoader {
         return new LoadResult(new AppDefinition(info, groups, fields, sets, tasks, workflows, contentHash(dir)), problems);
     }
 
-    private io.workflowgod.core.model.WorkingHours workingHours(JsonNode n) {
+    private WorkingHours workingHours(JsonNode n) {
         if (n == null || n.isNull()) {
             return null;
         }
-        var wh = new io.workflowgod.core.model.WorkingHours(text(n, "time_zone"), strings(n.get("days")), text(n, "from"), text(n, "to"),
+        var wh = new WorkingHours(text(n, "time_zone"), strings(n.get("days")), text(n, "from"), text(n, "to"),
                 strings(n.get("holidays")));
         String problem = wh.problem();
         if (problem != null) {

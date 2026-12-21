@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** The admins' overview of every workflow: what it is, who owns it, how busy it is and what's changing. */
 @Service
@@ -96,10 +97,10 @@ public class Workflows {
         if (p != old.paused()) {
             what.add(p ? "new cases paused" : "new cases allowed again");
         }
-        if (!java.util.Objects.equals(emptyToNull(cat), old.category())) {
+        if (!Objects.equals(emptyToNull(cat), old.category())) {
             what.add("category " + (emptyToNull(cat) == null ? "removed" : cat.strip()));
         }
-        if (!java.util.Objects.equals(emptyToNull(owner), old.ownerId())) {
+        if (!Objects.equals(emptyToNull(owner), old.ownerId())) {
             what.add("owner " + (emptyToNull(owner) == null ? "removed" : directory.name(owner)));
         }
         return slot.current().app().name() + ": " + (what.isEmpty() ? "no change" : String.join(", ", what));

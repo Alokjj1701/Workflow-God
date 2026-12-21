@@ -1,5 +1,8 @@
 package io.workflowgod.server.design;
 
+import io.workflowgod.core.engine.EngineException;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -28,11 +31,11 @@ final class AppTemplates {
     /** The files of a starter, as they are written in its folder. */
     static List<DesignService.DesignFile> starter(String id) {
         if (STARTERS.stream().noneMatch(st -> st.id().equals(id))) {
-            throw new io.workflowgod.core.engine.EngineException(io.workflowgod.core.engine.EngineException.Kind.NOT_FOUND, "There is no starter '" + id + "'");
+            throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no starter '" + id + "'");
         }
         String prefix = "starters/" + id + "/";
         try {
-            var resolver = new org.springframework.core.io.support.PathMatchingResourcePatternResolver(AppTemplates.class.getClassLoader());
+            var resolver = new PathMatchingResourcePatternResolver(AppTemplates.class.getClassLoader());
             List<DesignService.DesignFile> out = new ArrayList<>();
             for (var r : resolver.getResources("classpath*:" + prefix + "**/*.yaml")) {
                 String url = r.getURL().toString();

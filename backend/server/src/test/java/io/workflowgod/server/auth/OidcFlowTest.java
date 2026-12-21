@@ -14,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.io.IOException;
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -31,6 +32,7 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -246,7 +248,7 @@ class OidcFlowTest {
         }
     }
 
-    private static void send(com.sun.net.httpserver.HttpExchange ex, Object body) throws java.io.IOException {
+    private static void send(com.sun.net.httpserver.HttpExchange ex, Object body) throws IOException {
         byte[] b = JSON.writeValueAsBytes(body);
         ex.getResponseHeaders().add("Content-Type", "application/json");
         ex.sendResponseHeaders(200, b.length);
@@ -267,7 +269,7 @@ class OidcFlowTest {
 
     private static byte[] unsigned(BigInteger v) {
         byte[] b = v.toByteArray();
-        return b[0] == 0 ? java.util.Arrays.copyOfRange(b, 1, b.length) : b;
+        return b[0] == 0 ? Arrays.copyOfRange(b, 1, b.length) : b;
     }
 
     private static byte[] fixed(BigInteger v) {

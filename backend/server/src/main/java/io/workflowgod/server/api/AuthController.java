@@ -6,19 +6,29 @@ import io.workflowgod.server.auth.Accounts;
 import io.workflowgod.server.auth.AuthFilter;
 import io.workflowgod.server.auth.Directory;
 import io.workflowgod.server.auth.LoginLimiter;
-import io.workflowgod.server.auth.SsoGate;
+import io.workflowgod.server.auth.Oidc;
+import io.workflowgod.server.auth.OidcProperties;
 import io.workflowgod.server.auth.Sessions;
+import io.workflowgod.server.auth.SsoGate;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.cases.Views;
+import io.workflowgod.server.setup.Workspace;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /** Signing in and out, and changing your own password. */
@@ -43,15 +53,15 @@ public class AuthController {
     private final WgProperties props;
     private final LoginLimiter limiter;
     private final SsoGate sso;
-    private final io.workflowgod.server.auth.Oidc oidc;
-    private final io.workflowgod.server.auth.OidcProperties oidcProps;
+    private final Oidc oidc;
+    private final OidcProperties oidcProps;
     private final String clientUrl;
-    @org.springframework.beans.factory.annotation.Autowired
-    private io.workflowgod.server.setup.Workspace workspace;
+    @Autowired
+    private Workspace workspace;
 
     public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props, LoginLimiter limiter,
-                          SsoGate sso, io.workflowgod.server.auth.Oidc oidc, io.workflowgod.server.auth.OidcProperties oidcProps,
-                          @org.springframework.beans.factory.annotation.Value("${workflow-god.client-url:/}") String clientUrl) {
+                          SsoGate sso, Oidc oidc, OidcProperties oidcProps,
+                          @Value("${workflow-god.client-url:/}") String clientUrl) {
         this.oidc = oidc;
         this.oidcProps = oidcProps;
         this.sso = sso;
@@ -89,16 +99,16 @@ public class AuthController {
     }
 
     /** What the sign-in page offers. */
-    @org.springframework.web.bind.annotation.GetMapping("/options")
+    @GetMapping("/options")
     public Options options() {
         return new Options(sso.enabled(), sso.passwordLogin(), oidc.enabled(), oidc.enabled() ? oidc.label() : null, workspace.name());
     }
 
     /** Company sign-in with OpenID Connect: sends the browser to the identity provider. */
-    @org.springframework.web.bind.annotation.GetMapping("/oidc/start")
+    @GetMapping("/oidc/start")
     public ResponseEntity<Void> oidcStart() {
         try {
-            io.workflowgod.server.auth.Oidc.Start st = oidc.start();
+            Oidc.Start st = oidc.start();
             return ResponseEntity.status(302).header(HttpHeaders.LOCATION, st.redirect())
                     .header(HttpHeaders.SET_COOKIE, flowCookie(st.cookie(), Duration.ofMinutes(10)).toString()).build();
         } catch (EngineException e) {
@@ -107,35 +117,35 @@ public class AuthController {
     }
 
     /** The identity provider sends the browser back here. Signs the person in and goes to the screens. */
-    @org.springframework.web.bind.annotation.GetMapping("/oidc/callback")
-    public ResponseEntity<Void> oidcCallback(@org.springframework.web.bind.annotation.RequestParam(required = false) String code,
-                                             @org.springframework.web.bind.annotation.RequestParam(required = false) String state,
-                                             @org.springframework.web.bind.annotation.RequestParam(required = false) String error,
+    @GetMapping("/oidc/callback")
+    public ResponseEntity<Void> oidcCallback(@RequestParam(required = false) String code,
+                                             @RequestParam(required = false) String state,
+                                             @RequestParam(required = false) String error,
                                              HttpServletRequest http) {
         String flow = null;
         if (http.getCookies() != null) {
-            for (jakarta.servlet.http.Cookie c : http.getCookies()) {
-                if (io.workflowgod.server.auth.Oidc.COOKIE.equals(c.getName())) {
+            for (Cookie c : http.getCookies()) {
+                if (Oidc.COOKIE.equals(c.getName())) {
                     flow = c.getValue();
                 }
             }
         }
         try {
-            io.workflowgod.server.auth.Oidc.Identity who = oidc.finish(code, state, error, flow);
+            Oidc.Identity who = oidc.finish(code, state, error, flow);
             Accounts.SignedIn s = accounts.ssoLogin(who.login(), who.name(), oidcProps.autoCreateOrDefault(), http.getHeader(HttpHeaders.USER_AGENT));
             return ResponseEntity.status(302).header(HttpHeaders.LOCATION, screens())
                     .header(HttpHeaders.SET_COOKIE, cookie(s.token(), Duration.ofDays(30)).toString())
                     .header(HttpHeaders.SET_COOKIE, flowCookie("", Duration.ZERO).toString()).build();
         } catch (EngineException e) {
             return ResponseEntity.status(302).header(HttpHeaders.LOCATION, screens() + (screens().contains("?") ? "&" : "?") + "sso_error="
-                            + java.net.URLEncoder.encode(e.getMessage(), java.nio.charset.StandardCharsets.UTF_8))
+                            + URLEncoder.encode(e.getMessage(), StandardCharsets.UTF_8))
                     .header(HttpHeaders.SET_COOKIE, flowCookie("", Duration.ZERO).toString()).build();
         }
     }
 
     private ResponseEntity<Void> backToScreens(String message) {
         return ResponseEntity.status(302).header(HttpHeaders.LOCATION, screens() + (screens().contains("?") ? "&" : "?") + "sso_error="
-                + java.net.URLEncoder.encode(message, java.nio.charset.StandardCharsets.UTF_8)).build();
+                + URLEncoder.encode(message, StandardCharsets.UTF_8)).build();
     }
 
     private String screens() {
@@ -143,7 +153,7 @@ public class AuthController {
     }
 
     private ResponseCookie flowCookie(String value, Duration maxAge) {
-        return ResponseCookie.from(io.workflowgod.server.auth.Oidc.COOKIE, value).httpOnly(true).secure(props.secure()).sameSite("Lax")
+        return ResponseCookie.from(Oidc.COOKIE, value).httpOnly(true).secure(props.secure()).sameSite("Lax")
                 .path("/api/auth/oidc").maxAge(maxAge).build();
     }
 
@@ -151,7 +161,7 @@ public class AuthController {
      * Company sign-in: the sign-in proxy sends the browser here with the person's identity in a
      * header. Starts a session and goes to the screens.
      */
-    @org.springframework.web.bind.annotation.GetMapping("/sso")
+    @GetMapping("/sso")
     public ResponseEntity<Void> sso(HttpServletRequest http) {
         String who = sso.identity(http.getRemoteAddr(), http::getHeader);
         Accounts.SignedIn s = accounts.ssoLogin(who, sso.name(http::getHeader), sso.autoCreate(), http.getHeader(HttpHeaders.USER_AGENT));

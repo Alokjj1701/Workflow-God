@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -219,7 +220,7 @@ public final class Engine {
         }
         List<Object> copy = new ArrayList<>();
         for (Object r : rows) {
-            copy.add(r instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>(m) : r);
+            copy.add(r instanceof Map<?, ?> m ? new LinkedHashMap<>(m) : r);
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> row = (Map<String, Object>) copy.get(item);
@@ -666,7 +667,7 @@ public final class Engine {
         int round = s.rounds.merge(step.key(), 1, Integer::sum);
         WorkflowDef sub = app.workflow(step.subflow());
         String name = sub.title() == null ? sub.key() : sub.title();
-        Map<String, Object> base = new java.util.LinkedHashMap<>(s.answers);
+        Map<String, Object> base = new LinkedHashMap<>(s.answers);
         if (step.forEach() == null) {
             s.steps.put(step.key(), ACTIVE);
             out.children().add(new ChildRequest(s.id, step.key(), sub.key(), null, round, base));
@@ -685,7 +686,7 @@ public final class Engine {
         }
         s.steps.put(step.key(), ACTIVE);
         for (int i = 0; i < rows.size(); i++) {
-            Map<String, Object> answers = new java.util.LinkedHashMap<>(base);
+            Map<String, Object> answers = new LinkedHashMap<>(base);
             if (rows.get(i) instanceof Map<?, ?> row) {
                 row.forEach((k, v) -> answers.put(String.valueOf(k), v));
             }

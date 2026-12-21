@@ -16,6 +16,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.nio.file.Files;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +38,7 @@ class SavedViewsFlowTest {
     static void props(DynamicPropertyRegistry registry) throws Exception {
         registry.add("spring.datasource.url", () -> TEST_DB);
         registry.add("workflow-god.file-dir", () -> tmp());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     private static String tmp() {
@@ -68,7 +70,7 @@ class SavedViewsFlowTest {
         // Plain values only, a few of them, on known screens.
         assertThat(call("asha", HttpMethod.PUT, "/api/me/views", Map.of("screen", "home", "name", "x", "filters", Map.of("a", Map.of("b", 1))))
                 .getStatusCode().value()).isEqualTo(422);
-        Map<String, Object> many = new java.util.HashMap<>();
+        Map<String, Object> many = new HashMap<>();
         for (int i = 0; i < 13; i++) {
             many.put("f" + i, true);
         }

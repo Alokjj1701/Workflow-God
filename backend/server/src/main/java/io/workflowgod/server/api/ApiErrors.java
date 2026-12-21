@@ -1,11 +1,18 @@
 package io.workflowgod.server.api;
 
 import io.workflowgod.core.engine.EngineException;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,8 +28,8 @@ public class ApiErrors {
         this(25);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public ApiErrors(@org.springframework.beans.factory.annotation.Value("${workflow-god.upload-max-mb:25}") int maxUploadMb) {
+    @Autowired
+    public ApiErrors(@Value("${workflow-god.upload-max-mb:25}") int maxUploadMb) {
         this.maxUploadMb = maxUploadMb;
     }
 
@@ -42,24 +49,24 @@ public class ApiErrors {
     }
 
     /** A body that isn't valid JSON or doesn't fit: say so plainly, without the parser's details. */
-    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorBody> unreadable(Exception e) {
         return ResponseEntity.badRequest().body(new ErrorBody("That request couldn't be read. Reload the page and try again", Map.of()));
     }
 
-    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorBody> tooBig(Exception e) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new ErrorBody("That file is too big. Files can be up to " + maxUploadMb + " MB", Map.of()));
     }
 
     /** A value in the address of the wrong kind, like a case id that isn't one. */
-    @ExceptionHandler(org.springframework.beans.TypeMismatchException.class)
+    @ExceptionHandler(TypeMismatchException.class)
     public ResponseEntity<ErrorBody> wrongKind(Exception e) {
         return ResponseEntity.badRequest().body(new ErrorBody("That address isn't right. Check the link and try again", Map.of()));
     }
 
     /** Spring's own errors (a missing address, a wrong method) keep their status with a plain message. */
-    private static ResponseEntity<ErrorBody> spring(org.springframework.web.ErrorResponse e) {
+    private static ResponseEntity<ErrorBody> spring(ErrorResponse e) {
         int code = e.getStatusCode().value();
         String message = switch (code) {
             case 400 -> "That request is missing something. Reload the page and try again";
@@ -77,7 +84,7 @@ public class ApiErrors {
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorBody> unexpected(Exception e) {
-        if (e instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().value() < 500) {
+        if (e instanceof ErrorResponse er && er.getStatusCode().value() < 500) {
             return spring(er);
         }
         if (clientWentAway(e)) {
@@ -97,7 +104,7 @@ public class ApiErrors {
             if (n.endsWith("AsyncRequestNotUsableException") || n.endsWith("ClientAbortException") || n.endsWith("EofException")) {
                 return true;
             }
-            if (t instanceof java.io.IOException && t.getMessage() != null
+            if (t instanceof IOException && t.getMessage() != null
                     && (t.getMessage().contains("Broken pipe") || t.getMessage().contains("Connection reset by peer"))) {
                 return true;
             }

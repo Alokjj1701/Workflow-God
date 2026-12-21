@@ -1,5 +1,6 @@
 package io.workflowgod.server.records;
 
+import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.auth.Directory;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -37,25 +39,25 @@ public class Retention {
     }
 
     /** Puts a case on hold, or takes it off. Returns its number and title for the history line. */
-    public String setHold(java.util.UUID caseId, boolean hold, String reason, String by) {
+    public String setHold(UUID caseId, boolean hold, String reason, String by) {
         String r = reason == null ? "" : reason.strip();
         if (hold && r.isEmpty()) {
-            throw new io.workflowgod.core.engine.EngineException(io.workflowgod.core.engine.EngineException.Kind.INVALID,
-                    "Say why the case is on hold", java.util.Map.of("reason", "Required"));
+            throw new EngineException(EngineException.Kind.INVALID,
+                    "Say why the case is on hold", Map.of("reason", "Required"));
         }
         if (r.length() > 500) {
-            throw new io.workflowgod.core.engine.EngineException(io.workflowgod.core.engine.EngineException.Kind.INVALID, "Keep the reason under 500 characters");
+            throw new EngineException(EngineException.Kind.INVALID, "Keep the reason under 500 characters");
         }
         String label = jdbc.query("update cases set on_hold = ?, hold_reason = ?, hold_by = ?, hold_at = case when ? then now() else null end "
                         + "where id = ? returning '#' || number || ' ' || title",
                 rs -> rs.next() ? rs.getString(1) : null, hold, hold ? r : null, hold ? by : null, hold, caseId);
         if (label == null) {
-            throw new io.workflowgod.core.engine.EngineException(io.workflowgod.core.engine.EngineException.Kind.NOT_FOUND, "There is no such case");
+            throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no such case");
         }
         return label;
     }
 
-    public Hold hold(java.util.UUID caseId) {
+    public Hold hold(UUID caseId) {
         return jdbc.query("select on_hold, hold_reason, hold_by, hold_at from cases where id = ?",
                 rs -> rs.next() ? new Hold(rs.getBoolean(1), rs.getString(2), rs.getString(3) == null ? null : directory.name(rs.getString(3)),
                         rs.getTimestamp(4) == null ? null : rs.getTimestamp(4).toInstant()) : null, caseId);

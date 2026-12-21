@@ -2,9 +2,12 @@ package io.workflowgod.server.auth;
 
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.WgProperties;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,17 +33,17 @@ public class LoginLimiter {
     private final int maxFailures;
     private final Clock clock;
     private final Map<String, Deque<Instant>> failures = new ConcurrentHashMap<>();
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    public LoginLimiter(WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    @Autowired
+    public LoginLimiter(WgProperties props, JdbcTemplate jdbc) {
         this.maxFailures = props.loginFailuresPerAddressOrDefault();
         this.clock = Clock.systemUTC();
         this.jdbc = jdbc;
     }
 
     /** A limiter sharing the database counts with a different limit (tests). */
-    public LoginLimiter(int maxFailures, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    public LoginLimiter(int maxFailures, JdbcTemplate jdbc) {
         this.maxFailures = maxFailures;
         this.clock = Clock.systemUTC();
         this.jdbc = jdbc;
@@ -57,7 +60,7 @@ public class LoginLimiter {
     public void check(String address) {
         if (jdbc != null) {
             Integer n = jdbc.queryForObject("select count(*) from login_failures where address = ? and at > ?", Integer.class,
-                    key(address), java.sql.Timestamp.from(clock.instant().minus(WINDOW)));
+                    key(address), Timestamp.from(clock.instant().minus(WINDOW)));
             if (n != null && n >= maxFailures) {
                 throw new EngineException(EngineException.Kind.TOO_MANY,
                         "Too many wrong passwords from your network. Wait a few minutes and try again");
@@ -79,7 +82,7 @@ public class LoginLimiter {
 
     public void failed(String address) {
         if (jdbc != null) {
-            jdbc.update("insert into login_failures (address, at) values (?, ?)", key(address), java.sql.Timestamp.from(clock.instant()));
+            jdbc.update("insert into login_failures (address, at) values (?, ?)", key(address), Timestamp.from(clock.instant()));
             return;
         }
         Deque<Instant> d = failures.computeIfAbsent(key(address), k -> new ArrayDeque<>());
@@ -92,7 +95,7 @@ public class LoginLimiter {
     @Scheduled(fixedDelay = 600_000)
     void forgetOld() {
         if (jdbc != null) {
-            jdbc.update("delete from login_failures where at < ?", java.sql.Timestamp.from(clock.instant().minus(WINDOW)));
+            jdbc.update("delete from login_failures where at < ?", Timestamp.from(clock.instant().minus(WINDOW)));
             return;
         }
         failures.values().removeIf(d -> {

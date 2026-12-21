@@ -3,8 +3,15 @@ package io.workflowgod.server.api;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.app.AppRegistry;
 import io.workflowgod.server.auth.Accounts;
+import io.workflowgod.server.auth.AdminHistory;
+import io.workflowgod.server.auth.ApiTokens;
 import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.cases.CaseRepository;
+import io.workflowgod.server.cases.CaseService;
+import io.workflowgod.server.cases.Views;
+import io.workflowgod.server.reports.Reports;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,16 +62,16 @@ public class AdminController {
     private final Directory directory;
     private final AppRegistry apps;
 
-    private final io.workflowgod.server.auth.AdminHistory history;
+    private final AdminHistory history;
 
-    private final io.workflowgod.server.cases.CaseService cases;
+    private final CaseService cases;
 
-    private final io.workflowgod.server.auth.ApiTokens apiTokens;
-    private final io.workflowgod.server.reports.Reports reports;
+    private final ApiTokens apiTokens;
+    private final Reports reports;
 
-    public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history,
-                           io.workflowgod.server.cases.CaseService cases, io.workflowgod.server.reports.Reports reports,
-                           io.workflowgod.server.auth.ApiTokens apiTokens) {
+    public AdminController(Accounts accounts, Directory directory, AppRegistry apps, AdminHistory history,
+                           CaseService cases, Reports reports,
+                           ApiTokens apiTokens) {
         this.apiTokens = apiTokens;
         this.reports = reports;
         this.cases = cases;
@@ -90,29 +97,29 @@ public class AdminController {
 
     /** Someone's current or next out-of-office period, or nothing. */
     @GetMapping("/users/{id}/away")
-    public io.workflowgod.server.cases.Views.AwayView away(Directory.Person me, @PathVariable String id) {
+    public Views.AwayView away(Directory.Person me, @PathVariable String id) {
         admin(me);
         directory.find(id).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no person '" + id + "'"));
         return cases.awayView(id);
     }
 
     @PutMapping("/users/{id}/away")
-    public io.workflowgod.server.cases.Views.AwayView setAway(Directory.Person me, @PathVariable String id, @RequestBody ApiController.AwayRequest req) {
+    public Views.AwayView setAway(Directory.Person me, @PathVariable String id, @RequestBody ApiController.AwayRequest req) {
         admin(me);
         directory.find(id).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no person '" + id + "'"));
         return cases.setAway(id, req.delegate(), req.startsOn(), req.endsOn(), req.note(), me.asUser());
     }
 
     @DeleteMapping("/users/{id}/away")
-    public org.springframework.http.ResponseEntity<Void> cancelAway(Directory.Person me, @PathVariable String id) {
+    public ResponseEntity<Void> cancelAway(Directory.Person me, @PathVariable String id) {
         admin(me);
         cases.cancelAway(id, me.asUser());
-        return org.springframework.http.ResponseEntity.noContent().build();
+        return ResponseEntity.noContent().build();
     }
 
     /** Figures for one app: cases, how long they take, where work waits, and weekly flow. */
     @GetMapping("/reports")
-    public io.workflowgod.server.reports.Reports.Report report(Directory.Person me, @RequestParam(required = false) String app) {
+    public Reports.Report report(Directory.Person me, @RequestParam(required = false) String app) {
         admin(me);
         return reports.report(app);
     }
@@ -127,7 +134,7 @@ public class AdminController {
     public record CreatedTokenView(TokenView info, String token) {
     }
 
-    private TokenView tokenView(io.workflowgod.server.auth.ApiTokens.TokenInfo t) {
+    private TokenView tokenView(ApiTokens.TokenInfo t) {
         return new TokenView(t.id(), t.userId(), directory.name(t.userId()), t.name(), t.last4(), t.scopes(), directory.name(t.createdBy()),
                 t.createdAt(), t.expiresAt(), t.lastUsedAt(), t.live());
     }
@@ -164,19 +171,19 @@ public class AdminController {
 
     /** Every open task in running cases, filtered, for rebalancing work. */
     @GetMapping("/work")
-    public io.workflowgod.server.cases.Views.WorkPageView work(Directory.Person me, @RequestParam(required = false) String app,
+    public Views.WorkPageView work(Directory.Person me, @RequestParam(required = false) String app,
                                                                @RequestParam(required = false) String task, @RequestParam(required = false) String holder,
                                                                @RequestParam(required = false) String group, @RequestParam(defaultValue = "false") boolean overdue,
                                                                @RequestParam(defaultValue = "false") boolean unheld, @RequestParam(required = false) String q,
                                                                @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "100") int limit) {
         admin(me);
-        return cases.openWork(me.asUser(), new io.workflowgod.server.cases.CaseRepository.WorkFilter(app, task, holder, group, overdue, unheld, q),
+        return cases.openWork(me.asUser(), new CaseRepository.WorkFilter(app, task, holder, group, overdue, unheld, q),
                 offset, limit);
     }
 
     /** Gives the picked tasks to one person, or with no {@code to} puts them back in their team's queue. */
     @PostMapping("/work/reassign")
-    public io.workflowgod.server.cases.Views.BulkResultView reassign(Directory.Person me, @RequestBody BulkBody body) {
+    public Views.BulkResultView reassign(Directory.Person me, @RequestBody BulkBody body) {
         admin(me);
         return cases.bulkReassign(body.runIds(), body.to(), body.note(), me.asUser());
     }

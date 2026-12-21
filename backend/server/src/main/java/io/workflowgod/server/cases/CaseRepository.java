@@ -14,9 +14,14 @@ import org.springframework.stereotype.Repository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -73,7 +78,7 @@ public class CaseRepository {
 
     private void afterChange(CaseState s, Outcome out) {
         UUID caseId = UUID.fromString(s.id);
-        List<Object[]> rows = new java.util.ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         for (TaskRun r : s.runs) {
             rows.add(new Object[]{r.id, caseId, r.stepKey, r.taskKey, r.assignedGroup, r.assignedUser, r.claimedBy, r.status.name(),
                     Timestamp.from(r.openedAt), r.closedAt == null ? null : Timestamp.from(r.closedAt),
@@ -138,7 +143,7 @@ public class CaseRepository {
             String at = ((Timestamp) r.get("created_at")).toInstant().toString();
             String expected = sha256(String.join("|", String.valueOf(prev), caseId.toString(), String.valueOf(seq), (String) r.get("type"),
                     String.valueOf(r.get("actor_id")), (String) r.get("summary"), changes, String.valueOf(r.get("note")), at));
-            if (seq != expectedSeq++ || !expected.equals(r.get("hash")) || !java.util.Objects.equals(prev, r.get("prev_hash"))) {
+            if (seq != expectedSeq++ || !expected.equals(r.get("hash")) || !Objects.equals(prev, r.get("prev_hash"))) {
                 return false;
             }
             prev = (String) r.get("hash");
@@ -146,8 +151,8 @@ public class CaseRepository {
         return true;
     }
 
-    public record Summary(UUID id, long number, String appKey, String title, String status, String startedBy, java.time.Instant startedAt,
-                          java.time.Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
+    public record Summary(UUID id, long number, String appKey, String title, String status, String startedBy, Instant startedAt,
+                          Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
     }
 
     /** Who may see a case: admins every case; others the ones they started or have (had) a task in. */
@@ -162,7 +167,7 @@ public class CaseRepository {
                 select c.id, c.number, c.app_key, c.title, c.status, c.started_by, c.created_at, c.updated_at, c.parent_id, p.number,
                        (select count(*) from task_runs r where r.case_id = c.id and r.status = 'OPEN')
                 from cases c left join cases p on p.id = c.parent_id where """).append(VISIBLE);
-        List<Object> args = new java.util.ArrayList<>(List.of(admin, userId, groups.toArray(String[]::new), userId, userId));
+        List<Object> args = new ArrayList<>(List.of(admin, userId, groups.toArray(String[]::new), userId, userId));
         if (app != null && !app.isBlank()) {
             sql.append(" and c.app_key = ?");
             args.add(app);
@@ -193,7 +198,7 @@ public class CaseRepository {
     }
 
     public record InboxItem(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, int appVersion, String taskKey,
-                            String assignedGroup, String assignedUser, String claimedBy, java.time.Instant openedAt, java.time.Instant dueAt,
+                            String assignedGroup, String assignedUser, String claimedBy, Instant openedAt, Instant dueAt,
                             String reason, UUID parentId) {
     }
 
@@ -255,7 +260,7 @@ public class CaseRepository {
                 order by r.due_at nulls last, r.opened_at, r.id
                 offset ? limit ?""";
         Object[] base = workArgs(f);
-        Object[] args = java.util.Arrays.copyOf(base, base.length + 2);
+        Object[] args = Arrays.copyOf(base, base.length + 2);
         args[base.length] = Math.max(0, offset);
         args[base.length + 1] = Math.max(1, Math.min(limit, 500));
         return jdbc.query(sql, (rs, i) -> new InboxItem(rs.getString(1), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5),
@@ -336,7 +341,7 @@ public class CaseRepository {
 
     /** Open runs past their due time that nobody has been told about yet. */
     public record Overdue(String runId, UUID caseId, String appKey, int appVersion, String caseTitle, String taskKey, String assignedGroup,
-                          String assignedUser, String claimedBy, java.time.Instant dueAt) {
+                          String assignedUser, String claimedBy, Instant dueAt) {
     }
 
     public List<Overdue> overdueToNotify(int limit) {
@@ -355,7 +360,7 @@ public class CaseRepository {
 
     /** File ids that really belong to a case, so answers can only point at the case's own uploads. */
     public Set<UUID> fileIdsOfCase(UUID caseId) {
-        return new java.util.HashSet<>(jdbc.queryForList("select id from files where case_id = ?", UUID.class, caseId));
+        return new HashSet<>(jdbc.queryForList("select id from files where case_id = ?", UUID.class, caseId));
     }
 
     // ---------------------------------------------------------------- files

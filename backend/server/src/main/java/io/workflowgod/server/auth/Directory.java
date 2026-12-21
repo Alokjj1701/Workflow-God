@@ -5,7 +5,10 @@ import io.workflowgod.core.engine.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -42,7 +45,7 @@ public class Directory {
     }
 
     private final JdbcTemplate jdbc;
-    static final java.time.Duration CACHE_TTL = java.time.Duration.ofSeconds(15);
+    static final Duration CACHE_TTL = Duration.ofSeconds(15);
 
     private record Cached(Optional<Person> person, long loadedAt) {
     }
@@ -62,7 +65,7 @@ public class Directory {
                    coalesce((select string_agg(g.group_name, '|' order by g.group_name) from user_groups g where g.user_id = u.id), '') as grps
             from users u""";
 
-    private Person row(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private Person row(ResultSet rs) throws SQLException {
         Set<String> groups = new LinkedHashSet<>();
         for (String g : rs.getString("grps").split("\\|")) {
             if (!g.isBlank()) {

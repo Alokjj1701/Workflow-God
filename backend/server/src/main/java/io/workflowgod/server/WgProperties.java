@@ -3,6 +3,7 @@ package io.workflowgod.server;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.nio.file.Path;
+import java.time.ZoneId;
 
 /**
  * @param appDir           run only this app folder (mainly for tests); empty to run every app in {@code appsDir}
@@ -57,7 +58,7 @@ public record WgProperties(String appDir, String appsDir, String fileDir, Boolea
         return uploadMaxMb == null || uploadMaxMb < 1 ? 25 : uploadMaxMb;
     }
 
-    public java.time.ZoneId zone() {
-        return timeZone == null || timeZone.isBlank() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(timeZone.strip());
+    public ZoneId zone() {
+        return timeZone == null || timeZone.isBlank() ? ZoneId.systemDefault() : ZoneId.of(timeZone.strip());
     }
 }

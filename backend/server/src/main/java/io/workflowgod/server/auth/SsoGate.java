@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Decides who a request from the sign-in proxy is. Only requests whose network address is one of
@@ -47,7 +48,7 @@ public class SsoGate {
     }
 
     /** The identity the proxy vouches for: user id or email, lower case. */
-    public String identity(String remoteAddress, java.util.function.Function<String, String> headers) {
+    public String identity(String remoteAddress, Function<String, String> headers) {
         if (!props.enabled()) {
             throw new EngineException(EngineException.Kind.NOT_FOUND, "Company sign-in isn't set up on this server");
         }
@@ -61,7 +62,7 @@ public class SsoGate {
         return who.strip().toLowerCase(Locale.ROOT);
     }
 
-    public String name(java.util.function.Function<String, String> headers) {
+    public String name(Function<String, String> headers) {
         return props.nameHeader() == null || props.nameHeader().isBlank() ? null : headers.apply(props.nameHeader());
     }
 

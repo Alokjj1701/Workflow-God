@@ -1,6 +1,11 @@
 package io.workflowgod.server.design;
 
+import io.workflowgod.core.check.Checker;
+import io.workflowgod.core.replay.ReplayRunner;
 import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,19 +24,19 @@ class AppTemplatesTest {
         for (AppTemplates.Starter st : AppTemplates.STARTERS) {
             var files = AppTemplates.renamed(AppTemplates.starter(st.id()), "my_" + st.id().replace('-', '_'), "My " + st.name(), "");
             assertThat(files).extracting(DesignService.DesignFile::path).contains("app.yaml", "groups.yaml", "workflows/main.yaml");
-            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("wg-starter");
+            Path dir = Files.createTempDirectory("wg-starter");
             for (var f : files) {
-                java.nio.file.Path to = dir.resolve(f.path());
-                java.nio.file.Files.createDirectories(to.getParent());
-                java.nio.file.Files.writeString(to, f.content());
+                Path to = dir.resolve(f.path());
+                Files.createDirectories(to.getParent());
+                Files.writeString(to, f.content());
             }
-            var r = io.workflowgod.core.check.Checker.check(dir);
+            var r = Checker.check(dir);
             assertThat(r.ok()).as(st.id() + ": " + r.problems()).isTrue();
             assertThat(r.app().app().key()).isEqualTo("my_" + st.id().replace('-', '_'));
             assertThat(r.app().app().description()).isNotBlank();
-            var people = People.parse(java.nio.file.Files.readString(dir.resolve(People.FILE)), r.app().groups().keySet());
+            var people = People.parse(Files.readString(dir.resolve(People.FILE)), r.app().groups().keySet());
             assertThat(people.problems()).as(st.id()).isEmpty();
-            var runs = new io.workflowgod.core.replay.ReplayRunner(r.app(), people.people()).runAll(dir);
+            var runs = new ReplayRunner(r.app(), people.people()).runAll(dir);
             assertThat(runs).as(st.id() + " has walk-throughs").isNotEmpty();
             assertThat(runs).allSatisfy(t -> assertThat(t.passed()).as(st.id() + ": " + t.name() + " " + t.message()).isTrue());
         }

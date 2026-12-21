@@ -12,10 +12,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -84,7 +86,7 @@ public class Accounts {
             }
             String name = displayName == null || displayName.isBlank() ? identity : displayName.strip();
             directory.insert(id, name, identity.contains("@") ? identity : null, Directory.Role.worker, false,
-                    Passwords.hash(Passwords.random()), false, java.util.Set.of());
+                    Passwords.hash(Passwords.random()), false, Set.of());
             directory.log(null, "user.created", id, "worker, added by company sign-in");
             p = directory.find(id).orElseThrow();
         }
@@ -215,7 +217,7 @@ public class Accounts {
         List<Map<String, String>> rows = parseCsv(csv, problems);
         Map<String, String> hashes = new HashMap<>();
         Set<String> known = apps.allGroups();
-        Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         record Row(int line, String id, String name, String email, Directory.Role role, Set<String> groups, String password) {
         }
         List<Row> valid = new ArrayList<>();
@@ -285,7 +287,7 @@ public class Accounts {
                     temps.add(new Created(directory.find(r.id()).orElseThrow(), temp));
                 }
             } else {
-                boolean same = existing.name().equals(r.name()) && java.util.Objects.equals(blank(existing.email()), blank(r.email()))
+                boolean same = existing.name().equals(r.name()) && Objects.equals(blank(existing.email()), blank(r.email()))
                         && existing.role() == r.role() && existing.groups().equals(r.groups());
                 if (same) {
                     unchanged++;

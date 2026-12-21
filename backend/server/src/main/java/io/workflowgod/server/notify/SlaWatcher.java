@@ -4,6 +4,8 @@ import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.server.app.AppRegistry;
 import io.workflowgod.server.auth.Sessions;
 import io.workflowgod.server.cases.CaseRepository;
+import io.workflowgod.server.cases.CaseService;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,10 +19,10 @@ public class SlaWatcher {
     private final AppRegistry apps;
     private final TransactionTemplate tx;
     private final Sessions sessions;
-    private final io.workflowgod.server.cases.CaseService cases;
+    private final CaseService cases;
 
     public SlaWatcher(CaseRepository repo, NotificationService notices, AppRegistry apps, TransactionTemplate tx, Sessions sessions,
-                      @org.springframework.context.annotation.Lazy io.workflowgod.server.cases.CaseService cases) {
+                      @Lazy CaseService cases) {
         this.cases = cases;
         this.repo = repo;
         this.notices = notices;

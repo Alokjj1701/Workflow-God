@@ -19,8 +19,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,7 +54,7 @@ class VersionedFormsFlowTest {
         replace(appDir.resolve("app.yaml"), "key: proposal_review_app", "key: " + KEY);
         registry.add("workflow-god.app-dir", appDir::toString);
         registry.add("workflow-god.file-dir", () -> appDir.resolve("files").toString());
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @Autowired TestRestTemplate http;

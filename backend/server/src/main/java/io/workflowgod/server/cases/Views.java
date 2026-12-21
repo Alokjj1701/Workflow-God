@@ -4,7 +4,9 @@ import io.workflowgod.core.engine.AuditEvent;
 import io.workflowgod.core.form.ResolvedForm;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** What the API sends to the browser. Hidden answers are never put in these. */
@@ -21,7 +23,7 @@ public final class Views {
     }
 
     /** An out-of-office period: from and to which day, and who covers. */
-    public record AwayView(java.time.LocalDate startsOn, java.time.LocalDate endsOn, String delegateId, String delegateName, String note, boolean now) {
+    public record AwayView(LocalDate startsOn, LocalDate endsOn, String delegateId, String delegateName, String note, boolean now) {
     }
 
     public record PersonRef(String id, String name) {
@@ -116,7 +118,7 @@ public final class Views {
                            List<ResolvedForm.Section> sections, ButtonsView buttons, AttachmentsView attachments, CaseRefView parent) {
     }
 
-    public static EventView event(AuditEvent e, java.util.Set<String> visibleFields) {
+    public static EventView event(AuditEvent e, Set<String> visibleFields) {
         List<String> shown = e.changes().stream().filter(c -> visibleFields.contains(c.field())).map(AuditEvent.Change::sentence).toList();
         return new EventView(e.at(), e.actorName(), e.summary(), shown, e.note(), e.changes().size() - shown.size());
     }

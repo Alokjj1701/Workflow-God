@@ -7,12 +7,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,7 +45,7 @@ public class AuthFilter extends OncePerRequestFilter {
     private static final Set<String> WHILE_CHANGING_PASSWORD = Set.of("/api/auth/password", "/api/auth/logout", "/api/me", "/api/auth/me");
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Addresses only admins may use. Each handler checks too; this is a second lock on the same door. */
-    static final java.util.List<String> ADMIN_ONLY = java.util.List.of("/api/admin/", "/api/design", "/api/connect/", "/api/assistant/");
+    static final List<String> ADMIN_ONLY = List.of("/api/admin/", "/api/design", "/api/connect/", "/api/assistant/");
 
     public static final String API_TOKEN_ATTRIBUTE = "wg.apiToken";
 
@@ -54,7 +56,7 @@ public class AuthFilter extends OncePerRequestFilter {
     private final String clientUrl;
 
     public AuthFilter(Sessions sessions, Directory directory, ApiTokens apiTokens,
-                      @org.springframework.beans.factory.annotation.Value("${workflow-god.client-url:}") String clientUrl) {
+                      @Value("${workflow-god.client-url:}") String clientUrl) {
         this.sessions = sessions;
         this.directory = directory;
         this.apiTokens = apiTokens;

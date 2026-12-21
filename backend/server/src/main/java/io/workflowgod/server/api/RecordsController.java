@@ -2,6 +2,7 @@ package io.workflowgod.server.api;
 
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.cases.Views;
 import io.workflowgod.server.records.Export;
 import io.workflowgod.server.records.Retention;
 import jakarta.servlet.http.HttpServletResponse;
@@ -12,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +25,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Admins: export cases, and see or run the clean-up of old finished cases. */
@@ -50,7 +54,7 @@ public class RecordsController {
     public ResponseEntity<Map<String, Object>> exportCase(Directory.Person me, @PathVariable UUID id) {
         admin(me);
         Map<String, Object> body = export.oneCase(id, me.asUser());
-        Object number = ((io.workflowgod.server.cases.Views.CaseView) body.get("case")).number();
+        Object number = ((Views.CaseView) body.get("case")).number();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"case-" + number + ".json\"")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -64,7 +68,7 @@ public class RecordsController {
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                             HttpServletResponse res) throws IOException {
         admin(me);
-        if (status != null && !status.isBlank() && !java.util.Set.of("ACTIVE", "COMPLETED", "REJECTED", "CANCELLED").contains(status.toUpperCase())) {
+        if (status != null && !status.isBlank() && !Set.of("ACTIVE", "COMPLETED", "REJECTED", "CANCELLED").contains(status.toUpperCase())) {
             throw new EngineException(EngineException.Kind.INVALID, "Status is one of ACTIVE, COMPLETED, REJECTED, CANCELLED");
         }
         res.setContentType("text/csv; charset=utf-8");
@@ -89,8 +93,8 @@ public class RecordsController {
         return h;
     }
 
-    @org.springframework.web.bind.annotation.PutMapping("/cases/{id}/hold")
-    public Retention.Hold setHold(Directory.Person me, @PathVariable UUID id, @org.springframework.web.bind.annotation.RequestBody HoldBody body) {
+    @PutMapping("/cases/{id}/hold")
+    public Retention.Hold setHold(Directory.Person me, @PathVariable UUID id, @RequestBody HoldBody body) {
         admin(me);
         String label = retention.setHold(id, body.hold(), body.reason(), me.id());
         directory.log(me.id(), body.hold() ? "case.held" : "case.unheld", id.toString(), label + (body.hold() ? ": " + body.reason().strip() : ""));

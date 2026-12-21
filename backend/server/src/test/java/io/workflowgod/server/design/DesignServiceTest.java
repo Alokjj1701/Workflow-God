@@ -4,6 +4,7 @@ import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.server.design.DesignService.DesignFile;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class DesignServiceTest {
 
     private static List<DesignFile> files(String... paths) {
-        return java.util.Arrays.stream(paths).map(p -> new DesignFile(p, "x: 1\n")).toList();
+        return Arrays.stream(paths).map(p -> new DesignFile(p, "x: 1\n")).toList();
     }
 
     @Test

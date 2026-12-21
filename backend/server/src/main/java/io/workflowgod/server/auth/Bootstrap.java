@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -47,7 +48,7 @@ public class Bootstrap {
         }
         if (!props.seed()) {
             long leftOver = apps.slots().stream().flatMap(slot -> slot.sampleUsers().keySet().stream()).distinct()
-                    .map(directory::find).flatMap(java.util.Optional::stream).filter(p -> p.test() && p.active()).count();
+                    .map(directory::find).flatMap(Optional::stream).filter(p -> p.test() && p.active()).count();
             if (leftOver > 0) {
                 log.warn("{} sample people from sample-users.yaml are still active and share the sample password."
                         + " Remove them with Users > Remove test people unless this is a test setup", leftOver);

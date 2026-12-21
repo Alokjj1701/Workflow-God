@@ -1,5 +1,7 @@
 package io.workflowgod.core.engine;
 
+import io.workflowgod.core.model.WorkingHours;
+
 import java.time.Duration;
 
 /** Reads due_in values: 30m, 8h, 2d, 1w (calendar time). */
@@ -22,7 +24,7 @@ public final class Durations {
     }
 
     /** A due_in as working time: hours and minutes as they are, a day is one working day, a week the working days of a week. */
-    public static Duration working(String s, io.workflowgod.core.model.WorkingHours wh) {
+    public static Duration working(String s, WorkingHours wh) {
         long n = Long.parseLong(s.substring(0, s.length() - 1));
         return switch (s.charAt(s.length() - 1)) {
             case 'd' -> wh.dayLength().multipliedBy(n);
