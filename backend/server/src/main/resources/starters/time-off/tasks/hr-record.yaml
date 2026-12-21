@@ -1,0 +1,15 @@
+key: hr_record
+number: 3
+title: Record the time off
+description: Add the approved time off to the HR system.
+assigned_to: group:HR
+due_in: 3d
+form:
+  - section: The time off
+    read_only: true
+    columns: 2
+    fields: [leave_type, first_day, last_day, manager_comment]
+  - section: Done
+    fields: [recorded]
+buttons:
+  submit: { label: Recorded }

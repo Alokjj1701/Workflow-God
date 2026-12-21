@@ -1,0 +1,6 @@
+Managers:
+  description: Approve access for their team
+ITSupport:
+  description: Set up access to systems
+Admins:
+  description: Can reopen cases and fix answers

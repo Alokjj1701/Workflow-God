@@ -1,0 +1,8 @@
+key: main
+title: Access request
+steps:
+  - task: request
+  - task: manager_approval
+    after: request
+  - task: it_setup
+    after: manager_approval

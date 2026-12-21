@@ -1,0 +1,11 @@
+key: request
+number: 1
+title: Ask for access
+description: Say which system, what you need to do in it and why.
+assigned_to: starter
+form:
+  - section: Your request
+    columns: 2
+    fields: [system_name, access_level, access_reason, access_until]
+buttons:
+  submit: { label: Send to my manager }

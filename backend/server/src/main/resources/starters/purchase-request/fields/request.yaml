@@ -1,0 +1,21 @@
+item_name:
+  label: What do you want to buy?
+  type: text
+  help: A short name, shown in lists
+  rules: { required: true, max_length: 120 }
+purchase_amount:
+  label: Total cost
+  type: money
+  rules: { required: true, min: 0 }
+supplier:
+  label: Supplier
+  type: text
+  rules: { max_length: 120 }
+purchase_reason:
+  label: Why is it needed?
+  type: long_text
+  rules: { required: true, max_length: 4000 }
+quote_file:
+  label: Quote or price list
+  type: file
+  rules: { max_files: 3 }

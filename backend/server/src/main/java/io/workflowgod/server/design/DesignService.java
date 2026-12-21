@@ -127,6 +127,9 @@ public class DesignService {
         requireAdmin(user);
         List<Template> out = new ArrayList<>();
         out.add(new Template("blank", "Start from scratch", "Two steps to build on: someone makes a request, then a team approves or rejects it."));
+        for (AppTemplates.Starter st : AppTemplates.STARTERS) {
+            out.add(new Template("starter:" + st.id(), st.name(), st.description()));
+        }
         for (AppRegistry.Slot s : registry.slots()) {
             out.add(new Template("copy:" + s.key(), "Copy of " + s.current().app().name(), s.current().app().description()));
         }
@@ -164,6 +167,8 @@ public class DesignService {
         String t = template == null || template.isBlank() ? "blank" : template;
         if (t.equals("blank")) {
             files = AppTemplates.blank(key, n, desc);
+        } else if (t.startsWith("starter:")) {
+            files = AppTemplates.renamed(AppTemplates.starter(t.substring("starter:".length())), key, n, desc);
         } else if (t.startsWith("copy:")) {
             AppRegistry.Slot from = registry.slot(t.substring("copy:".length()));
             files = AppTemplates.renamed(files(from.path()), key, n, desc);
@@ -188,7 +193,8 @@ public class DesignService {
             throw e;
         }
         selectApp(user, key);
-        history.log(user.id(), "app.created", key, n + (t.equals("blank") ? " (from scratch)" : " (copy of " + t.substring(5) + ")"));
+        history.log(user.id(), "app.created", key, n + (t.equals("blank") ? " (from scratch)"
+                : t.startsWith("starter:") ? " (ready-made " + t.substring(8) + ")" : " (copy of " + t.substring(5) + ")"));
         return key;
     }
 

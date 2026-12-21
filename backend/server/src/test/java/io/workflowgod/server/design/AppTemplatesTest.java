@@ -15,6 +15,24 @@ class AppTemplatesTest {
     }
 
     @Test
+    void everyStarterLoadsAndPassesItsChecks() throws Exception {
+        for (AppTemplates.Starter st : AppTemplates.STARTERS) {
+            var files = AppTemplates.renamed(AppTemplates.starter(st.id()), "my_" + st.id().replace('-', '_'), "My " + st.name(), "");
+            assertThat(files).extracting(DesignService.DesignFile::path).contains("app.yaml", "groups.yaml", "workflows/main.yaml");
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("wg-starter");
+            for (var f : files) {
+                java.nio.file.Path to = dir.resolve(f.path());
+                java.nio.file.Files.createDirectories(to.getParent());
+                java.nio.file.Files.writeString(to, f.content());
+            }
+            var r = io.workflowgod.core.check.Checker.check(dir);
+            assertThat(r.ok()).as(st.id() + ": " + r.problems()).isTrue();
+            assertThat(r.app().app().key()).isEqualTo("my_" + st.id().replace('-', '_'));
+            assertThat(r.app().app().description()).isNotBlank();
+        }
+    }
+
+    @Test
     void quotedTextIsSafeYaml() {
         assertThat(AppTemplates.quote("a: b # c\nd\\e")).isEqualTo("\"a: b # c\\nd\\\\e\"");
     }

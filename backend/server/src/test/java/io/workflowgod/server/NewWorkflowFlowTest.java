@@ -69,6 +69,13 @@ class NewWorkflowFlowTest {
         assertThat(run.path("stepKey").asText()).isEqualTo("request");
         assertThat(run.path("canWork").asBoolean()).isTrue();
 
+        // A ready-made starter for a common job.
+        assertThat(templates.toString()).contains("starter:purchase-request", "Time off request");
+        apps = ok(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Purchases " + suffix, "template", "starter:purchase-request")));
+        JsonNode pc = ok(call("asha", HttpMethod.POST, "/api/cases", Map.of("app", "purchases_" + suffix)));
+        assertThat(pc.path("runs").get(0).path("stepKey").asText()).isEqualTo("request");
+        assertThat(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Nope here", "template", "starter:nope")).getStatusCode().value()).isEqualTo(404);
+
         // A copy of an existing app, under its own name and key.
         apps = ok(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Proposal review EU " + suffix, "template", "copy:proposal_review_app")));
         assertThat(apps.toString()).contains("proposal_review_eu_" + suffix, "Proposal review EU " + suffix);

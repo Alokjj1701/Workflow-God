@@ -1,12 +1,51 @@
 package io.workflowgod.server.design;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** The files a new workflow starts with. */
 final class AppTemplates {
 
     private AppTemplates() {
+    }
+
+    /** A ready-made workflow for a common job, kept under {@code starters/<id>/} on the classpath. */
+    record Starter(String id, String name, String description) {
+    }
+
+    static final List<Starter> STARTERS = List.of(
+            new Starter("purchase-request", "Purchase request",
+                    "Ask to buy something. The manager approves, Finance checks amounts over 5,000, and Purchasing places the order."),
+            new Starter("time-off", "Time off request",
+                    "Ask for time off. The manager approves the dates and HR records them."),
+            new Starter("access-request", "Access request",
+                    "Ask for access to a system. The manager approves and IT sets it up."));
+
+    /** The files of a starter, as they are written in its folder. */
+    static List<DesignService.DesignFile> starter(String id) {
+        if (STARTERS.stream().noneMatch(st -> st.id().equals(id))) {
+            throw new io.workflowgod.core.engine.EngineException(io.workflowgod.core.engine.EngineException.Kind.NOT_FOUND, "There is no starter '" + id + "'");
+        }
+        String prefix = "starters/" + id + "/";
+        try {
+            var resolver = new org.springframework.core.io.support.PathMatchingResourcePatternResolver(AppTemplates.class.getClassLoader());
+            List<DesignService.DesignFile> out = new ArrayList<>();
+            for (var r : resolver.getResources("classpath*:" + prefix + "**/*.yaml")) {
+                String url = r.getURL().toString();
+                String path = url.substring(url.lastIndexOf(prefix) + prefix.length());
+                try (var in = r.getInputStream()) {
+                    out.add(new DesignService.DesignFile(path, new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+                }
+            }
+            out.sort(Comparator.comparing(DesignService.DesignFile::path));
+            return out;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** A small, working two-step workflow to build on: a request, then an approval. */

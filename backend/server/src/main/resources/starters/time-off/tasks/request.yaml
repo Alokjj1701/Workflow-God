@@ -1,0 +1,11 @@
+key: request
+number: 1
+title: Ask for time off
+description: Pick the kind of time off and the dates.
+assigned_to: starter
+form:
+  - section: Your time off
+    columns: 2
+    fields: [leave_type, first_day, last_day, leave_notes]
+buttons:
+  submit: { label: Send to my manager }

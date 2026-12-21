@@ -1,0 +1,17 @@
+key: manager_approval
+number: 2
+title: Approve the time off
+description: Check the dates work for the team.
+assigned_to: group:Managers
+due_in: 2d
+form:
+  - section: The request
+    read_only: true
+    columns: 2
+    fields: [leave_type, first_day, last_day, leave_notes]
+  - section: Your decision
+    fields: [manager_comment]
+buttons:
+  submit: { label: Approve }
+  return: { label: Ask for other dates, to: [request], comment: required }
+  reject: { label: Decline, reason: required }

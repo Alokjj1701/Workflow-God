@@ -50,8 +50,8 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
           <div className="start-grid template-grid" role="radiogroup" aria-label="Start from">
             {templates.map((t) => (
               <button key={t.key} type="button" role="radio" aria-checked={template === t.key} className={'start-tile' + (template === t.key ? ' on' : '')}
-                onClick={() => setTemplate(t.key)} onDoubleClick={() => { setTemplate(t.key); setStep(2) }}>
-                <span className="icon-well">{t.key === 'blank' ? <Icon.plus /> : <Icon.copy />}</span>
+                onClick={() => setTemplate(t.key)} onDoubleClick={() => { setTemplate(t.key); if (!name.trim() && t.key.startsWith('starter:')) setName(t.name); setStep(2) }}>
+                <span className="icon-well">{t.key === 'blank' ? <Icon.plus /> : t.key.startsWith('starter:') ? <Icon.flow /> : <Icon.copy />}</span>
                 <span><div className="row-title">{t.name}</div>{t.description && <div className="row-sub clamp-2">{t.description}</div>}</span>
               </button>
             ))}
@@ -69,7 +69,11 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
         <div className="sheet-actions">
           <button className="btn ghost" onClick={step === 1 ? onClose : () => setStep(1)}>{step === 1 ? 'Cancel' : <><Icon.back /> Back</>}</button>
           {step === 1
-            ? <button className="btn primary" disabled={!template} onClick={() => setStep(2)}>Next <Icon.arrow /></button>
+            ? <button className="btn primary" disabled={!template} onClick={() => {
+              const t = templates.find((x) => x.key === template)
+              if (!name.trim() && t && t.key.startsWith('starter:')) setName(t.name)
+              setStep(2)
+            }}>Next <Icon.arrow /></button>
             : <button className="btn primary" disabled={busy || name.trim().length < 3} onClick={create}>{busy ? <Icon.spinner /> : <Icon.check />} Make the workflow</button>}
         </div>
       </section>

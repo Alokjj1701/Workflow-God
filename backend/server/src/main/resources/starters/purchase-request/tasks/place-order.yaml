@@ -1,0 +1,16 @@
+key: place_order
+number: 4
+title: Place the order
+description: Order it from the supplier and note the purchase order number.
+assigned_to: group:Purchasing
+due_in: 3d
+form:
+  - section: The request
+    read_only: true
+    columns: 2
+    fields: [item_name, purchase_amount, supplier, quote_file]
+  - section: The order
+    columns: 2
+    fields: [po_number, expected_delivery]
+buttons:
+  submit: { label: Order placed }

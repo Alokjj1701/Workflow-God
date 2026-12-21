@@ -30,7 +30,9 @@ What every app gets:
 - **Reports.** Admins see, per app, running cases, how long cases usually take, cases started and
   finished each week, and which tasks and teams have work waiting or overdue.
 - **New workflows from the screens.** Designer → **New workflow**: start from scratch (a working
-  request-then-approval flow to build on) or from a copy of a workflow you already run, give it a name,
+  request-then-approval flow to build on), from a ready-made workflow for a common job (purchase
+  request, time off, access request; kept in `backend/server/src/main/resources/starters/`), or from a
+  copy of a workflow you already run, give it a name,
   and it opens in the designer. It's checked before it goes live; History records who made it.
 - **A welcome on first sign-in.** A four-card tour in plain words: for people doing tasks, where their
   work is, how team queues and tasks work, and out of office; for admins, the set-up checklist,

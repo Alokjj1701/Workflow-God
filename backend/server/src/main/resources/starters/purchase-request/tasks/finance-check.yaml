@@ -1,0 +1,17 @@
+key: finance_check
+number: 3
+title: Finance check
+description: For purchases over 5,000. Confirm the budget it comes from.
+assigned_to: group:Finance
+due_in: 3d
+form:
+  - section: The request
+    read_only: true
+    columns: 2
+    fields: [item_name, purchase_amount, supplier, purchase_reason, quote_file, manager_notes]
+  - section: Budget
+    fields: [budget_line, finance_notes]
+buttons:
+  submit: { label: Approve the spend }
+  return: { label: Ask for changes, to: [request], comment: required }
+  reject: { label: Reject, reason: required }

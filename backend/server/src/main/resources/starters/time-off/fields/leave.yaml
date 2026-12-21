@@ -1,0 +1,24 @@
+leave_type:
+  label: Kind of time off
+  type: choice
+  options: [Holiday, Sick leave, Parental leave, Unpaid leave, Other]
+  rules: { required: true }
+first_day:
+  label: First day off
+  type: date
+  rules: { required: true }
+last_day:
+  label: Last day off
+  type: date
+  rules: { required: true }
+leave_notes:
+  label: Anything your manager should know?
+  type: long_text
+  rules: { max_length: 2000 }
+manager_comment:
+  label: Comment for the person
+  type: long_text
+recorded:
+  label: Recorded in the HR system
+  type: yes_no
+  rules: { required: true }
