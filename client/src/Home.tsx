@@ -8,6 +8,9 @@ import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic
 
 type Tab = 'mine' | 'queue' | 'others'
 
+// The server sends at most this many open tasks for My work (its default).
+const INBOX_LIMIT = 300
+
 export default function Home({ me }: { me: Me }) {
   const [inbox, setInbox] = useState<InboxItem[] | null>(null)
   const [cases, setCases] = useState<CaseSummary[] | null>(null)
@@ -181,6 +184,11 @@ export default function Home({ me }: { me: Me }) {
               </a>
             ))}
           </div>
+        )}
+        {inbox && inbox.length >= INBOX_LIMIT && (
+          <p className="muted small" style={{ marginTop: 12 }}>
+            Showing the first {INBOX_LIMIT} tasks: your own first, then the soonest due.{me.admin ? ' Open work lists every open task, with filters.' : ' Finish or hand on some to see the rest.'}
+          </p>
         )}
       </section>
 
