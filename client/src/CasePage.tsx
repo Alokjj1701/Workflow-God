@@ -10,6 +10,13 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
 
   const load = () => api.case(caseId).then(setCase).catch((e) => setError(e.message))
   useEffect(() => { load() }, [caseId])
+  // Long workflows don't fit across the page: bring the step that's happening now into view.
+  const stepperRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = stepperRef.current
+    const now = el?.querySelector<HTMLElement>('.step.active')
+    if (el && now) el.scrollLeft = Math.max(0, now.offsetLeft - el.offsetLeft - el.clientWidth / 3)
+  }, [c?.id, c?.steps.map((s) => s.status).join()])
 
   if (!c) return error ? <Callout kind="error">{error}</Callout> : <div className="glass card"><Skeleton title rows={3} /></div>
 
@@ -34,9 +41,10 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
           </div>
           <Status s={c.status} />
         </div>
-        <div className="stepper">
+        <WhereItStands c={c} />
+        <div className="stepper" ref={stepperRef}>
           {c.steps.map((s) => (
-            <div key={s.key} className={'step ' + (s.status || 'pending').toLowerCase()}>
+            <div key={s.key} className={'step ' + (s.status || 'pending').toLowerCase()} aria-current={s.status === 'ACTIVE' ? 'step' : undefined}>
               <div className="step-rail">
                 <span className="step-node">{s.status === 'DONE' ? <Icon.check /> : s.status === 'SKIPPED' ? null : s.status === 'ACTIVE' ? null : s.kind === 'subflow' ? <Icon.branch /> : <span className="mono small">{s.number}</span>}</span>
                 <span className="step-line" />
@@ -477,6 +485,31 @@ function HoldControl({ caseId }: { caseId: string }) {
       <button className="btn primary sm" disabled={!reason.trim()} onClick={() => save(true)}><Icon.check /> Put on hold</button>
       <button className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
       {error && <span className="field-error" role="alert"><Icon.alert />{error}</span>}
+    </div>
+  )
+}
+
+// One plain line on where a case stands: what's happening now, with whom, and how far along it is.
+function WhereItStands({ c }: { c: CaseView }) {
+  const done = c.steps.filter((s) => s.status === 'DONE' || s.status === 'SKIPPED').length
+  const now = c.steps.filter((s) => s.status === 'ACTIVE')
+  const total = c.steps.length
+  let text: string
+  if (c.status === 'COMPLETED') text = 'Finished. Every step is done.'
+  else if (c.status === 'REJECTED') text = `Rejected after ${done} of ${total} steps.`
+  else if (c.status === 'CANCELLED') text = `Cancelled after ${done} of ${total} steps.`
+  else if (now.length === 0) text = `${done} of ${total} steps done.`
+  else {
+    const who = [...new Set(now.map((s) => (s.kind === 'subflow' ? 'sub-cases' : s.group)))].join(', ')
+    const what = now.length === 1 ? now[0].title : `${now.length} steps at once (${now.slice(0, 3).map((s) => s.title).join(', ')}${now.length > 3 ? '…' : ''})`
+    text = `Now: ${what}, with ${who}. ${done} of ${total} steps done.`
+  }
+  return (
+    <div className="case-now">
+      <div className="case-now-bar" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+        <span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+      </div>
+      <p>{text}</p>
     </div>
   )
 }
