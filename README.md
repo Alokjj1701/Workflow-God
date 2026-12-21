@@ -57,7 +57,8 @@ What every app gets:
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
   Search it, open one in the designer, **pause new cases** while you fix something, or **retire** one
   nobody should start any more (hidden from lists, nothing deleted, can be brought back); running cases
-  carry on either way. Category, owner and pause are kept outside the design, so changing them publishes nothing;
+  carry on either way. **Download** saves a workflow as one file; **New workflow → Bring in from a file**
+  makes it on another server (test to live, say), checked first and recorded in History. Category, owner and pause are kept outside the design, so changing them publishes nothing;
   categories also group the start tiles on everyone's home screen.
 - **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
   taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.

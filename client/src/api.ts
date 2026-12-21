@@ -1,6 +1,7 @@
 // Everything the screens know comes from the server. These types mirror its answers.
 
 export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean; retired: boolean }
+export type WorkflowFile = { format: string; key: string; name: string; description: string | null; version: number; exportedAt: string; files: DesignFile[] }
 export type SetupStep = { key: string; title: string; why: string; done: boolean; detail: string | null; link: string | null }
 export type SetupStatus = { workspace: string | null; hidden: boolean; done: number; total: number; steps: SetupStep[] }
 export type WorkflowSummary = {
@@ -247,7 +248,8 @@ export const api = {
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
   designTemplates: () => call<{ key: string; name: string; description: string }[]>('GET', '/design/templates'),
-  createDesignApp: (name: string, description: string, template: string) => call<DesignApp[]>('POST', '/design/apps', { name, description, template }),
+  createDesignApp: (name: string, description: string, template: string, files?: DesignFile[]) => call<DesignApp[]>('POST', '/design/apps', { name, description, template, files }),
+  exportWorkflow: (key: string) => call<WorkflowFile>('GET', '/admin/workflows/' + encodeURIComponent(key) + '/export'),
   setup: () => call<SetupStatus>('GET', '/admin/setup'),
   updateSetup: (body: { workspace?: string; hidden?: boolean }) => call<SetupStatus>('PUT', '/admin/setup', body),
   workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),

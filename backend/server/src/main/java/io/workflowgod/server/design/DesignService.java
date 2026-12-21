@@ -141,6 +141,23 @@ public class DesignService {
      * starts running it. The admin's designer switches to it. Returns its key.
      */
     public synchronized String createApp(User user, String name, String description, String template) {
+        return createApp(user, name, description, template, null);
+    }
+
+    /** A workflow as one file, to bring into another Workflow God (say, from a test server to the live one). */
+    public record WorkflowFile(String format, String key, String name, String description, int version, java.time.Instant exportedAt, List<DesignFile> files) {
+        public static final String FORMAT = "workflow-god/workflow-1";
+    }
+
+    public WorkflowFile export(User user, String key) {
+        requireAdmin(user);
+        AppRegistry.Slot slot = registry.slot(key);
+        var app = slot.current().app();
+        return new WorkflowFile(WorkflowFile.FORMAT, slot.key(), app.name(), app.description(), slot.version(), java.time.Instant.now(), files(slot.path()));
+    }
+
+    /** {@code imported} holds the files when {@code template} is "import" (a workflow file from another server). */
+    public synchronized String createApp(User user, String name, String description, String template, List<DesignFile> imported) {
         requireAdmin(user);
         Path root = registry.appsRoot();
         if (root == null) {
@@ -167,6 +184,15 @@ public class DesignService {
         String t = template == null || template.isBlank() ? "blank" : template;
         if (t.equals("blank")) {
             files = AppTemplates.blank(key, n, desc);
+        } else if (t.equals("import")) {
+            if (imported == null || imported.isEmpty()) {
+                throw new EngineException(EngineException.Kind.INVALID, "Pick a workflow file to bring in");
+            }
+            validate(imported);
+            if (imported.stream().noneMatch(f -> f.path().equals("app.yaml"))) {
+                throw new EngineException(EngineException.Kind.INVALID, "That file has no app.yaml, so it isn't a Workflow God workflow");
+            }
+            files = AppTemplates.renamed(imported, key, n, desc);
         } else if (t.startsWith("starter:")) {
             files = AppTemplates.renamed(AppTemplates.starter(t.substring("starter:".length())), key, n, desc);
         } else if (t.startsWith("copy:")) {
@@ -194,6 +220,7 @@ public class DesignService {
         }
         selectApp(user, key);
         history.log(user.id(), "app.created", key, n + (t.equals("blank") ? " (from scratch)"
+                : t.equals("import") ? " (brought in from a file)"
                 : t.startsWith("starter:") ? " (ready-made " + t.substring(8) + ")" : " (copy of " + t.substring(5) + ")"));
         return key;
     }

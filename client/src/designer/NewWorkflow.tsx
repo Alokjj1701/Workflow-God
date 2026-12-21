@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, DesignFile, WorkflowFile } from '../api'
 import { Callout, Icon, haptic } from '../ui'
 
 type Template = { key: string; name: string; description: string }
@@ -13,13 +13,16 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [imported, setImported] = useState<WorkflowFile | null>(null)
   useEffect(() => { api.designTemplates().then(setTemplates).catch((e) => setError(e.message)) }, [])
 
   const create = async () => {
     setBusy(true)
     setError('')
     try {
-      const apps = await api.createDesignApp(name.trim(), description.trim(), template)
+      const apps = template === 'import'
+        ? await api.createDesignApp(name.trim(), description.trim(), 'import', imported?.files as DesignFile[])
+        : await api.createDesignApp(name.trim(), description.trim(), template)
       haptic('success')
       onDone(apps.find((a) => a.selected)?.key || '')
     } catch (e) {
@@ -27,6 +30,23 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
       setError((e as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  // A workflow file downloaded from another Workflow God (Workflows → Download).
+  const readFile = async (f: File | undefined) => {
+    if (!f) return
+    setError('')
+    try {
+      if (f.size > 5_000_000) throw new Error('That file is too big to be a workflow.')
+      const data = JSON.parse(await f.text()) as WorkflowFile
+      if (data.format !== 'workflow-god/workflow-1' || !Array.isArray(data.files)) throw new Error("That isn't a workflow file. Download one from Workflows on the other server.")
+      setImported(data)
+      setTemplate('import')
+      if (!name.trim()) setName(data.name)
+      setStep(2)
+    } catch (e) {
+      setError(e instanceof SyntaxError ? "That isn't a workflow file. Download one from Workflows on the other server." : (e as Error).message)
     }
   }
 
@@ -55,6 +75,11 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
                 <span><div className="row-title">{t.name}</div>{t.description && <div className="row-sub clamp-2">{t.description}</div>}</span>
               </button>
             ))}
+            <label className={'start-tile' + (template === 'import' ? ' on' : '')}>
+              <span className="icon-well"><Icon.upload /></span>
+              <span><div className="row-title">Bring in from a file</div><div className="row-sub clamp-2">A workflow downloaded from another Workflow God, such as your test server.</div></span>
+              <input type="file" accept=".json,application/json" className="sr-only" aria-label="Pick a workflow file" onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
           </div>
         ) : (
           <>
@@ -63,6 +88,7 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
               <div className="help">What people pick when they start one. You can change it later.</div></div>
             <div className="field"><label htmlFor="nw-desc">What it's for <span className="muted small">(optional)</span></label>
               <textarea id="nw-desc" className="input" rows={2} maxLength={300} value={description} placeholder="One sentence, shown under the name" onChange={(e) => setDescription(e.target.value)} /></div>
+            {template === 'import' && imported && <p className="small">From the file: {imported.name}, version {imported.version}, {imported.files.length} files. It's checked before it's made.</p>}
             <p className="muted small">It's live as soon as it's made, so people can start it. Change the steps and questions in the designer, then publish.</p>
           </>
         )}

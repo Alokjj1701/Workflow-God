@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -105,6 +106,21 @@ class NewWorkflowFlowTest {
         ResponseEntity<JsonNode> bad = call("meera", HttpMethod.POST, "/api/design/preview", Map.of("files", broken, "task", "approval"));
         assertThat(bad.getStatusCode().value()).isEqualTo(422);
         assertThat(bad.getBody().toString()).contains("Fix the design");
+
+        // Move a workflow between servers: download it as one file, bring it in as a new workflow.
+        JsonNode file = ok(call("meera", HttpMethod.GET, "/api/admin/workflows/proposal_review_app/export", null));
+        assertThat(file.path("format").asText()).isEqualTo("workflow-god/workflow-1");
+        assertThat(file.path("files").toString()).contains("app.yaml", "workflows/");
+        assertThat(call("asha", HttpMethod.GET, "/api/admin/workflows/proposal_review_app/export", null).getStatusCode().value()).isEqualTo(403);
+        apps = ok(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Imported review " + suffix, "template", "import", "files", file.path("files"))));
+        String imported = "imported_review_" + suffix;
+        assertThat(selected(apps)).isEqualTo(imported);
+        assertThat(ok(call("asha", HttpMethod.POST, "/api/cases", Map.of("app", imported))).path("runs").get(0).path("stepKey").asText()).isEqualTo("proposal_intake");
+        assertThat(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "Sneaky one", "template", "import",
+                "files", List.of(Map.of("path", "../etc/passwd", "content", "x")))).getStatusCode().value()).isEqualTo(422);
+        assertThat(call("meera", HttpMethod.POST, "/api/design/apps", Map.of("name", "No app file", "template", "import",
+                "files", List.of(Map.of("path", "groups.yaml", "content", "A: {}")))).getBody().path("message").asText()).contains("no app.yaml");
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?group=designs", null)).toString()).contains("Downloaded a workflow", "brought in from a file");
     }
 
     private static String selected(JsonNode apps) {

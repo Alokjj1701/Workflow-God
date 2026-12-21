@@ -40,6 +40,21 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
   const totals = live.reduce((t, w) => ({ running: t.running + w.running, paused: t.paused + (w.paused ? 1 : 0), drafts: t.drafts + (w.draftsBy.length ? 1 : 0) }),
     { running: 0, paused: 0, drafts: 0 })
 
+  // One file with the whole workflow, to bring into another Workflow God with New workflow.
+  const download = async (key: string) => {
+    try {
+      const f = await api.exportWorkflow(key)
+      const blob = new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = f.key.replace(/_/g, '-') + '.workflow.json'
+      a.click()
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   const openInDesigner = async (key: string) => {
     setOpening(key)
     try {
@@ -121,6 +136,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
                   <div className="wf-actions">
                     <button className="btn sm" onClick={() => openInDesigner(w.key)} disabled={!!opening}>{opening === w.key ? <Icon.spinner /> : <Icon.flow />} Open in designer</button>
                     <button className="btn sm ghost" onClick={() => setEditing(w)} aria-label={`Settings for ${w.name}`}><Icon.gear /> Settings</button>
+                    <button className="btn sm ghost" onClick={() => download(w.key)} aria-label={`Download ${w.name} as a file`} title="To bring into another Workflow God, such as from a test server to the live one"><Icon.down /> Download</button>
                   </div>
                 </li>
               ))}
