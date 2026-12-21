@@ -95,8 +95,22 @@ class WorkflowsFlowTest {
             ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", APP)));
 
             assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?q=paused", null)).toString()).contains("new cases paused");
+
+            // Retired: can't be started, says so plainly, and comes back on request.
+            JsonNode retired = find(ok(call("meera", HttpMethod.PUT, "/api/admin/workflows/" + APP, Map.of("retired", true))).path("workflows"), APP);
+            assertThat(retired.path("retired").asBoolean()).isTrue();
+            assertThat(retired.path("paused").asBoolean()).isFalse();
+            ResponseEntity<JsonNode> gone = call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", APP));
+            assertThat(gone.getStatusCode().value()).isEqualTo(409);
+            assertThat(gone.getBody().toString()).contains("retired");
+            JsonNode retiredTile = find(ok(call("requesters", HttpMethod.GET, "/api/apps", null)), APP);
+            assertThat(retiredTile.path("retired").asBoolean()).isTrue();
+            assertThat(retiredTile.path("canStart").asBoolean()).isFalse();
+            ok(call("meera", HttpMethod.PUT, "/api/admin/workflows/" + APP, Map.of("retired", false)));
+            ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", APP)));
+            assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?q=retire", null)).toString()).contains("brought back from retirement");
         } finally {
-            call("meera", HttpMethod.PUT, "/api/admin/workflows/" + APP, Map.of("paused", false, "category", "", "owner", ""));
+            call("meera", HttpMethod.PUT, "/api/admin/workflows/" + APP, Map.of("paused", false, "retired", false, "category", "", "owner", ""));
         }
     }
 

@@ -1652,3 +1652,4 @@ main:focus { outline: none; }
 .welcome-dots { display: flex; gap: 6px; }
 .welcome-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--w) / 0.18); transition: width 0.3s var(--ease); }
 .welcome-dots i.on { width: 18px; border-radius: 999px; background: var(--aqua); }
+.wf-row.retired .wf-main { opacity: 0.7; }

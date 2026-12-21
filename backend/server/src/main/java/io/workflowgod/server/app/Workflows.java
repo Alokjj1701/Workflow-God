@@ -17,7 +17,7 @@ import java.util.Map;
 @Service
 public class Workflows {
 
-    public record Summary(String key, String name, String description, String category, String ownerId, String owner, boolean paused,
+    public record Summary(String key, String name, String description, String category, String ownerId, String owner, boolean paused, boolean retired,
                           int version, Instant publishedAt, String publishedBy, int steps, List<String> whoCanStart,
                           int running, int openTasks, int overdue, int finishedLast30, List<String> draftsBy) {
     }
@@ -69,7 +69,7 @@ public class Workflows {
             Object[] pub = published.get(s.key());
             Instant at = pub != null ? (Instant) pub[0] : jdbc.query("select created_at from app_versions where app_key = ? and version = ?",
                     rs -> rs.next() ? rs.getTimestamp(1).toInstant() : null, s.key(), s.version());
-            out.add(new Summary(s.key(), a.app().name(), a.app().description(), st.category(), st.ownerId(), directory.name(st.ownerId()), st.paused(),
+            out.add(new Summary(s.key(), a.app().name(), a.app().description(), st.category(), st.ownerId(), directory.name(st.ownerId()), st.paused(), st.retired(),
                     s.version(), at, pub == null ? null : directory.name((String) pub[1]), a.tasks().size(), a.app().whoCanStart(),
                     c[0], c[1], c[2], c[3], drafts.getOrDefault(s.key(), List.of())));
         }
@@ -78,7 +78,7 @@ public class Workflows {
     }
 
     /** Changes a workflow's category, owner or pause. Returns a line for the history. */
-    public String update(String key, String category, String ownerId, Boolean paused, String by) {
+    public String update(String key, String category, String ownerId, Boolean paused, Boolean retired, String by) {
         AppRegistry.Slot slot = apps.slot(key);
         AppSettings.Settings old = settings.get(key);
         String owner = ownerId == null ? old.ownerId() : ownerId.strip();
@@ -86,9 +86,13 @@ public class Workflows {
             throw new EngineException(EngineException.Kind.INVALID, "There is no active person '" + owner + "'", Map.of("owner", "Unknown person"));
         }
         boolean p = paused == null ? old.paused() : paused;
+        boolean r = retired == null ? old.retired() : retired;
         String cat = category == null ? old.category() : category;
-        settings.save(key, cat, owner, p, by);
+        settings.save(key, cat, owner, p, r, by);
         List<String> what = new ArrayList<>();
+        if (r != old.retired()) {
+            what.add(r ? "retired" : "brought back from retirement");
+        }
         if (p != old.paused()) {
             what.add(p ? "new cases paused" : "new cases allowed again");
         }

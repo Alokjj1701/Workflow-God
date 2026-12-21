@@ -19,7 +19,7 @@ import java.util.Map;
 public class WorkflowsController {
 
     /** Any field left out stays as it is. An empty category or owner removes it. */
-    public record SettingsBody(String category, String owner, Boolean paused) {
+    public record SettingsBody(String category, String owner, Boolean paused, Boolean retired) {
     }
 
     private final Workflows workflows;
@@ -45,7 +45,7 @@ public class WorkflowsController {
     @PutMapping("/{key}")
     public Map<String, List<Workflows.Summary>> update(Directory.Person me, @PathVariable String key, @RequestBody SettingsBody body) {
         admin(me);
-        String line = workflows.update(key, body.category(), body.owner(), body.paused(), me.id());
+        String line = workflows.update(key, body.category(), body.owner(), body.paused(), body.retired(), me.id());
         directory.log(me.id(), "app.settings", key, line);
         return Map.of("workflows", workflows.list());
     }

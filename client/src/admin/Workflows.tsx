@@ -13,6 +13,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [onlyPaused, setOnlyPaused] = useState(false)
+  const [showRetired, setShowRetired] = useState(false)
   const [editing, setEditing] = useState<WorkflowSummary | null>(null)
   const [making, setMaking] = useState(!!startNew)
   const [opening, setOpening] = useState('')
@@ -21,8 +22,10 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
 
   const categories = useMemo(() => [...new Set((list || []).map((w) => w.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b)), [list])
   const words = q.trim().toLowerCase()
+  const retiredCount = (list || []).filter((w) => w.retired).length
   const shown = (list || []).filter((w) =>
-    (!category || (category === NONE ? !w.category : w.category === category))
+    (showRetired || !w.retired)
+    && (!category || (category === NONE ? !w.category : w.category === category))
     && (!onlyPaused || w.paused)
     && (!words || `${w.name} ${w.description || ''} ${w.category || ''} ${w.owner || ''}`.toLowerCase().includes(words)))
   const groups = useMemo(() => {
@@ -33,7 +36,8 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
     }
     return [...m.entries()]
   }, [shown])
-  const totals = (list || []).reduce((t, w) => ({ running: t.running + w.running, paused: t.paused + (w.paused ? 1 : 0), drafts: t.drafts + (w.draftsBy.length ? 1 : 0) }),
+  const live = (list || []).filter((w) => !w.retired)
+  const totals = live.reduce((t, w) => ({ running: t.running + w.running, paused: t.paused + (w.paused ? 1 : 0), drafts: t.drafts + (w.draftsBy.length ? 1 : 0) }),
     { running: 0, paused: 0, drafts: 0 })
 
   const openInDesigner = async (key: string) => {
@@ -55,7 +59,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
         <p className="lede">Every workflow people can start. Open one to change its steps and questions, pause new cases while you fix something, or give it a category and an owner so everyone knows who looks after it.</p>
         {list && (
           <div className="hero-meta">
-            <span><b>{list.length}</b>{list.length === 1 ? 'workflow' : 'workflows'}</span>
+            <span><b>{live.length}</b>{live.length === 1 ? 'workflow' : 'workflows'}</span>
             <span><b>{totals.running}</b>cases running</span>
             {totals.paused > 0 && <span className="hot"><b>{totals.paused}</b>paused</span>}
             {totals.drafts > 0 && <span><b>{totals.drafts}</b>being changed</span>}
@@ -81,6 +85,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
         <div className="case-filters" style={{ marginBottom: 6 }}>
           <input className="input sm" type="search" placeholder="Name, owner or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search workflows" />
           <label className="toggle compact"><input type="checkbox" checked={onlyPaused} onChange={(e) => setOnlyPaused(e.target.checked)} /><span className="track" /><span>Paused only</span></label>
+          {retiredCount > 0 && <label className="toggle compact"><input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /><span className="track" /><span>Show retired ({retiredCount})</span></label>}
         </div>
         {error && <Callout kind="error">{error}</Callout>}
         {!list ? <Skeleton rows={4} /> : list.length === 0 ? (
@@ -92,11 +97,11 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
             {(categories.length > 0) && <h2 className="wf-group-title">{cat || 'No category'} <span className="count">{items.length}</span></h2>}
             <ul className="wf-list">
               {items.map((w) => (
-                <li key={w.key} className="wf-row">
+                <li key={w.key} className={'wf-row' + (w.retired ? ' retired' : '')}>
                   <div className="wf-main">
                     <div className="wf-title">
                       <span className="row-title">{w.name}</span>
-                      {w.paused ? <span className="status warn">New cases paused</span> : <span className="status good">Live</span>}
+                      {w.retired ? <span className="status quiet">Retired</span> : w.paused ? <span className="status warn">New cases paused</span> : <span className="status good">Live</span>}
                       {w.draftsBy.length > 0 && <span className="tag" title="Unpublished changes">Being changed by {w.draftsBy.join(', ')}</span>}
                     </div>
                     {w.description && <div className="row-sub clamp-2">{w.description}</div>}
@@ -139,6 +144,7 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
   const [ownerQ, setOwnerQ] = useState('')
   const [matches, setMatches] = useState<{ id: string; name: string }[]>([])
   const [paused, setPaused] = useState(wf.paused)
+  const [confirmRetire, setConfirmRetire] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -147,6 +153,20 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
     const t = window.setTimeout(() => api.people(ownerQ.trim()).then(setMatches).catch(() => setMatches([])), 250)
     return () => window.clearTimeout(t)
   }, [ownerQ])
+
+  const retire = async (retired: boolean) => {
+    setBusy(true)
+    setError('')
+    try {
+      const l = await api.updateWorkflow(wf.key, { retired })
+      haptic('success')
+      onSaved(l)
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
 
   const save = async () => {
     setBusy(true)
@@ -198,6 +218,23 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
           <div className="help">{paused
             ? `Nobody can start a new ${wf.name} case. The ${wf.running} already running carry on as normal.`
             : 'Use this while you fix something. Cases already running carry on, and you can switch it back at any time.'}</div></div>
+        <div className="field">
+          <label>{wf.retired ? 'Retired' : 'Retire'}</label>
+          {wf.retired ? (
+            <>
+              <div className="help">Nobody can start it and it's hidden from the list. Bring it back to make it startable again.</div>
+              <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => retire(false)}><Icon.undo /> Bring it back</button>
+            </>
+          ) : (
+            <>
+              <div className="help">For a workflow nobody should start any more. It's hidden from the list and the start screen{wf.running ? `; the ${wf.running} running ${wf.running === 1 ? 'case carries' : 'cases carry'} on to the end` : ''}. Nothing is deleted, and you can bring it back.</div>
+              <button type="button" className={'btn sm ' + (confirmRetire ? 'danger solid' : 'danger')} style={{ alignSelf: 'flex-start' }} disabled={busy}
+                onClick={() => { if (confirmRetire) retire(true); else { setConfirmRetire(true); window.setTimeout(() => setConfirmRetire(false), 4000) } }}>
+                {confirmRetire ? `Yes, retire ${wf.name}` : 'Retire this workflow'}
+              </button>
+            </>
+          )}
+        </div>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary" disabled={busy} onClick={save}>{busy ? <Icon.spinner /> : <Icon.check />} Save</button>

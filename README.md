@@ -48,8 +48,9 @@ What every app gets:
   to get a feel, and step through the workflow. Nothing is saved.
 - **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
-  Search it, open one in the designer, or **pause new cases** while you fix something (running cases
-  carry on). Category, owner and pause are kept outside the design, so changing them publishes nothing;
+  Search it, open one in the designer, **pause new cases** while you fix something, or **retire** one
+  nobody should start any more (hidden from lists, nothing deleted, can be brought back); running cases
+  carry on either way. Category, owner and pause are kept outside the design, so changing them publishes nothing;
   categories also group the start tiles on everyone's home screen.
 - **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
   taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.

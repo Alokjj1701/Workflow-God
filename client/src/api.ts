@@ -1,10 +1,10 @@
 // Everything the screens know comes from the server. These types mirror its answers.
 
-export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean }
+export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean; retired: boolean }
 export type SetupStep = { key: string; title: string; why: string; done: boolean; detail: string | null; link: string | null }
 export type SetupStatus = { workspace: string | null; hidden: boolean; done: number; total: number; steps: SetupStep[] }
 export type WorkflowSummary = {
-  key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean
+  key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean; retired: boolean
   version: number; publishedAt: string | null; publishedBy: string | null; steps: number; whoCanStart: string[]
   running: number; openTasks: number; overdue: number; finishedLast30: number; draftsBy: string[]
 }
@@ -234,7 +234,7 @@ export const api = {
   setup: () => call<SetupStatus>('GET', '/admin/setup'),
   updateSetup: (body: { workspace?: string; hidden?: boolean }) => call<SetupStatus>('PUT', '/admin/setup', body),
   workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),
-  updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean }) =>
+  updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean; retired?: boolean }) =>
     call<{ workflows: WorkflowSummary[] }>('PUT', '/admin/workflows/' + encodeURIComponent(key), body).then((r) => r.workflows),
   previewDesign: (files: DesignFile[], task: string) => call<unknown>('POST', '/design/preview', { files, task }),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),

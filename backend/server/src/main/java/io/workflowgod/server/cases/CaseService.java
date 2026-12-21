@@ -98,7 +98,7 @@ public class CaseService {
             List<String> starters = s.current().app().whoCanStart();
             var st = all.getOrDefault(s.key(), io.workflowgod.server.app.AppSettings.Settings.NONE);
             return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(),
-                    !st.paused() && (starters.isEmpty() || u.inAny(starters)), st.category(), st.paused());
+                    st.startable() && (starters.isEmpty() || u.inAny(starters)), st.category(), st.paused(), st.retired());
         }).toList();
     }
 
@@ -180,7 +180,11 @@ public class CaseService {
             key = startable.get(0).key();
         }
         AppRegistry.Slot slot = apps.slot(key);
-        if (appSettings.get(key).paused()) {
+        var settings = appSettings.get(key);
+        if (settings.retired()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, slot.current().app().name() + " has been retired, so new cases can't be started. Ask an admin");
+        }
+        if (settings.paused()) {
             throw new EngineException(EngineException.Kind.CONFLICT, "New cases of " + slot.current().app().name() + " are paused for now. Ask an admin");
         }
         Store store = new Store();
