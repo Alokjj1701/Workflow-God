@@ -11,6 +11,7 @@ import Work from './admin/Work'
 import Tokens from './admin/Tokens'
 import Workflows from './admin/Workflows'
 import SetupPage from './admin/Setup'
+import Welcome from './Welcome'
 import AwayPage from './Away'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
@@ -126,6 +127,7 @@ export default function App() {
         </nav>
       </header>
       <main id="main" tabIndex={-1} ref={mainRef}>{page}</main>
+      {!me.welcomed && <Welcome me={me} onDone={setMe} />}
     </div>
   )
 }

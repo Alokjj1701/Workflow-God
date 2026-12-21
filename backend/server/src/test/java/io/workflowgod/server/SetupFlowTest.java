@@ -89,6 +89,17 @@ class SetupFlowTest {
         }
     }
 
+    @Test
+    void theWelcomeShowsOnceAndCanBeShownAgain() {
+        ok(call("requester2", HttpMethod.PUT, "/api/me/welcome", Map.of("seen", false)));
+        assertThat(ok(call("requester2", HttpMethod.GET, "/api/me", null)).path("welcomed").asBoolean()).isFalse();
+        assertThat(ok(call("requester2", HttpMethod.PUT, "/api/me/welcome", Map.of("seen", true))).path("welcomed").asBoolean()).isTrue();
+        assertThat(ok(call("requester2", HttpMethod.GET, "/api/me", null)).path("welcomed").asBoolean()).isTrue();
+        // Someone else's stays as it was.
+        ok(call("budgetowners", HttpMethod.PUT, "/api/me/welcome", Map.of("seen", false)));
+        assertThat(ok(call("requester2", HttpMethod.GET, "/api/me", null)).path("welcomed").asBoolean()).isTrue();
+    }
+
     private static JsonNode find(JsonNode list, String key) {
         for (JsonNode n : list) {
             if (key.equals(n.path("key").asText())) {

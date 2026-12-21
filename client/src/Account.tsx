@@ -55,6 +55,10 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
               <span><div className="who-name">Set-up checklist</div><div className="who-role">The steps to get your team working</div></span>
             </button>
           )}
+          <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); api.welcome(false).then(onChange).catch(() => {}) }}>
+            <span className="icon-well sm"><Icon.play /></span>
+            <span><div className="who-name">Show the tour again</div><div className="who-role">A quick look at what's where</div></span>
+          </button>
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onSignOut() }}>
             <span className="icon-well sm"><Icon.back /></span><span><div className="who-name">Sign out</div></span>
           </button>

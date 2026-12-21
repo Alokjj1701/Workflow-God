@@ -10,7 +10,7 @@ export type WorkflowSummary = {
 }
 export type Me = {
   id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
-  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]; workspace: string | null
+  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]; workspace: string | null; welcomed: boolean
   away: Away | null
 }
 export type Away = { startsOn: string; endsOn: string; delegateId: string; delegateName: string; note: string | null; now: boolean }
@@ -176,6 +176,7 @@ export const api = {
   setAway: (a: { startsOn: string; endsOn: string; delegate: string; note: string }) => call<Me>('PUT', '/me/away', a),
   cancelAway: () => call<Me>('DELETE', '/me/away'),
   people: (q: string) => call<{ id: string; name: string }[]>('GET', '/people' + qs({ q })),
+  welcome: (seen: boolean) => call<Me>('PUT', '/me/welcome', { seen }),
   preferences: (emailNotifications: boolean) => call<Me>('PUT', '/me/preferences', { emailNotifications }),
   app: (key?: string) => call<AppInfo>('GET', '/app' + qs({ key })),
   inbox: (o: { includeTaken?: boolean; app?: string } = {}) => call<InboxItem[]>('GET', '/inbox' + qs(o)),

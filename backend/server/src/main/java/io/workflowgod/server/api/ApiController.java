@@ -37,6 +37,9 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ApiController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private io.workflowgod.server.setup.Welcome welcome;
+
     private final CaseService cases;
     private final NotificationService notices;
     private final Directory directory;
@@ -79,6 +82,20 @@ public class ApiController {
     @GetMapping("/people")
     public List<Views.PersonRef> people(@RequestParam(required = false) String q, User me) {
         return cases.findPeople(q);
+    }
+
+    public record WelcomeBody(boolean seen) {
+    }
+
+    /** Marks the first-time welcome as seen, or (seen false) shows it again next time. */
+    @PutMapping("/me/welcome")
+    public Views.Me welcome(Directory.Person me, @RequestBody WelcomeBody body) {
+        if (body.seen()) {
+            welcome.markSeen(me.id());
+        } else {
+            welcome.reset(me.id());
+        }
+        return cases.me(me);
     }
 
     @PutMapping("/me/preferences")

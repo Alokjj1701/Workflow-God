@@ -59,6 +59,8 @@ public class CaseService {
     private io.workflowgod.server.app.AppSettings appSettings;
     @org.springframework.beans.factory.annotation.Autowired
     private io.workflowgod.server.setup.Workspace workspace;
+    @org.springframework.beans.factory.annotation.Autowired
+    private io.workflowgod.server.setup.Welcome welcome;
     private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
@@ -87,7 +89,7 @@ public class CaseService {
         User u = p.asUser();
         List<Views.AppRef> refs = appRefs(u);
         return new Views.Me(p.id(), p.name(), p.email(), List.copyOf(p.groups()), u.admin(), refs.stream().anyMatch(Views.AppRef::canStart),
-                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()), workspace.name());
+                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()), workspace.name(), welcome.seen(p.id()));
     }
 
     public List<Views.AppRef> appRefs(User u) {
