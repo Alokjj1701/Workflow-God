@@ -42,8 +42,11 @@ public class Directory {
     private final JdbcTemplate jdbc;
     private final Map<String, Optional<Person>> cache = new ConcurrentHashMap<>();
 
-    public Directory(JdbcTemplate jdbc) {
+    private final AdminHistory history;
+
+    public Directory(JdbcTemplate jdbc, AdminHistory history) {
         this.jdbc = jdbc;
+        this.history = history;
     }
 
     private static final String SELECT = """
@@ -221,7 +224,7 @@ public class Directory {
     }
 
     public void log(String actor, String action, String target, String detail) {
-        jdbc.update("insert into directory_events (actor_id, action, target_id, detail) values (?, ?, ?, ?)", actor, action, target, detail);
+        history.log(actor, action, target, detail);
     }
 
     /** Names for ids, for showing who did what. Unknown ids come back as themselves. */

@@ -64,6 +64,10 @@ export type AdminPerson = {
 }
 export type GroupInfo = { name: string; apps: string[]; members: number }
 export type ImportResult = { created: number; updated: number; unchanged: number; problems: string[]; temporaryPasswords: { person: AdminPerson; temporaryPassword: string }[] }
+export type HistoryEntry = {
+  at: string; actorId: string | null; actorName: string; action: string; label: string; group: string
+  targetId: string | null; targetName: string | null; detail: string | null
+}
 export type DesignApp = { key: string; name: string; selected: boolean }
 
 export type DesignFile = { path: string; content: string }
@@ -165,6 +169,8 @@ export const api = {
   },
   deleteTestUsers: () => call<{ deleted: number }>('DELETE', '/admin/users/test'),
   groups: () => call<GroupInfo[]>('GET', '/admin/groups'),
+  history: (o: { group?: string; q?: string; offset?: number; limit?: number }) =>
+    call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   case: (id: string) => call<CaseView>('GET', `/cases/${id}`),

@@ -5,6 +5,7 @@ import CasePage from './CasePage'
 import TaskPage from './TaskPage'
 import Designer from './designer/Designer'
 import Users from './admin/Users'
+import History from './admin/History'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
 import { BrandMark, Callout, Icon, Skeleton, ThemeSwitch } from './ui'
@@ -77,7 +78,8 @@ export default function App() {
   let page
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
   else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
-  else if (r[0] === 'admin') page = me.admin ? <Users me={me} /> : <Callout kind="error">Only admins can look after people.</Callout>
+  else if (r[0] === 'admin') page = !me.admin ? <Callout kind="error">Only admins can look after people.</Callout>
+    : r[1] === 'history' ? <History /> : <Users me={me} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
   else page = <Home key={bump} me={me} />
 
@@ -92,7 +94,8 @@ export default function App() {
           <a className={'nav-link' + (!r[0] ? ' on' : '')} href="#/"><Icon.list /> <span>My work</span></a>
           {me.admin && (
             <>
-              <a className={'nav-link' + (r[0] === 'admin' ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
+              <a className={'nav-link' + (r[0] === 'admin' && r[1] !== 'history' ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
+              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'history' ? ' on' : '')} href="#/admin/history"><Icon.clock /> <span>History</span></a>
               <a className={'nav-link' + (r[0] === 'design' ? ' on' : '')} href="#/design"><Icon.flow /> <span>Design</span></a>
             </>
           )}

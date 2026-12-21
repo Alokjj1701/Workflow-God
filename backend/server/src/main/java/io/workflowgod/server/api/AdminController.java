@@ -55,7 +55,10 @@ public class AdminController {
     private final Directory directory;
     private final AppRegistry apps;
 
-    public AdminController(Accounts accounts, Directory directory, AppRegistry apps) {
+    private final io.workflowgod.server.auth.AdminHistory history;
+
+    public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history) {
+        this.history = history;
         this.accounts = accounts;
         this.directory = directory;
         this.apps = apps;
@@ -66,6 +69,25 @@ public class AdminController {
             throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can look after people");
         }
         return me;
+    }
+
+    public record HistoryEntry(Instant at, String actorId, String actorName, String action, String label, String group,
+                               String targetId, String targetName, String detail) {
+    }
+
+    public record HistoryView(List<HistoryEntry> entries, boolean intact) {
+    }
+
+    /** Who did what outside cases, newest first, with a check that nothing in it was changed. */
+    @GetMapping("/history")
+    public HistoryView history(Directory.Person me, @RequestParam(required = false) String group, @RequestParam(required = false) String q,
+                               @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "50") int limit) {
+        admin(me);
+        List<HistoryEntry> entries = history.list(group, q, offset, limit).stream().map(e -> new HistoryEntry(e.at(), e.actorId(),
+                e.actorId() == null ? "System" : directory.name(e.actorId()), e.action(), e.label(), e.group(),
+                e.targetId(), e.targetId() == null || e.action().startsWith("design.") || e.action().startsWith("case") ? e.targetId() : directory.name(e.targetId()),
+                e.detail())).toList();
+        return new HistoryView(entries, offset == 0 ? history.intact() : true);
     }
 
     @GetMapping("/users")

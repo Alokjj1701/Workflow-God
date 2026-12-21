@@ -133,6 +133,18 @@ class EnterpriseFlowTest {
         assertThat(bearer(t, HttpMethod.GET, "/api/inbox", null).getStatusCode().value()).isEqualTo(401);
         // An admin can't switch themselves off.
         assertThat(call("meera", HttpMethod.PUT, "/api/admin/users/meera/active", Map.of("active", false)).getStatusCode().value()).isEqualTo(409);
+
+        // Every change is in the admin history, which only admins can read and which shows tampering.
+        assertThat(call("asha", HttpMethod.GET, "/api/admin/history", null).getStatusCode().value()).isEqualTo(403);
+        JsonNode hist = ok(call("meera", HttpMethod.GET, "/api/admin/history?group=people&q=" + id, null));
+        assertThat(hist.path("intact").asBoolean()).isTrue();
+        assertThat(hist.path("entries").toString()).contains("Added a person").contains("Switched a person off").contains("Meera");
+        Long last = jdbc.queryForObject("select max(id) from directory_events where hash is not null", Long.class);
+        String detail = jdbc.queryForObject("select detail from directory_events where id = ?", String.class, last);
+        jdbc.update("update directory_events set detail = ? where id = ?", "changed quietly", last);
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history", null)).path("intact").asBoolean()).isFalse();
+        jdbc.update("update directory_events set detail = ? where id = ?", detail, last);
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history", null)).path("intact").asBoolean()).isTrue();
     }
 
     @Test

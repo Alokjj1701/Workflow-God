@@ -49,7 +49,10 @@ public class AssistantController {
     private final ChatService chat;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat) {
+    private final io.workflowgod.server.auth.AdminHistory history;
+
+    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat, io.workflowgod.server.auth.AdminHistory history) {
+        this.history = history;
         this.cases = cases;
         this.design = design;
         this.keys = keys;
@@ -82,12 +85,14 @@ public class AssistantController {
             throw new EngineException(EngineException.Kind.INVALID, problem);
         }
         keys.save(u.id(), key);
+        history.log(u.id(), "apikey.saved", u.id(), "ending " + key.substring(key.length() - 4));
         return status(me);
     }
 
     @DeleteMapping("/key")
     public ResponseEntity<Void> deleteKey(User me) {
         keys.delete(admin(me).id());
+        history.log(me.id(), "apikey.removed", me.id(), null);
         return ResponseEntity.noContent().build();
     }
 

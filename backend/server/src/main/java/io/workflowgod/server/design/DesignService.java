@@ -75,7 +75,11 @@ public class DesignService {
     private final Path historyDir;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    private final io.workflowgod.server.auth.AdminHistory history;
+
+    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc,
+                         io.workflowgod.server.auth.AdminHistory history) {
+        this.history = history;
         this.registry = registry;
         this.drafts = drafts;
         this.jdbc = jdbc;
@@ -295,6 +299,8 @@ public class DesignService {
             int version = registry.reload(slot.key());
             drafts.delete(draftKey(by));
             log.info("{} published the design: version {} (was {}). Old files kept in {}", by.id(), version, before, backup);
+            history.log(by.id(), "design.published", slot.key(), slot.current().app().name() + " version " + version + " (was " + before + ")"
+                    + (note == null || note.isBlank() ? "" : ": " + note.strip()));
             return new PublishView(version, true, check);
         } catch (RuntimeException | IOException e) {
             log.error("Publishing failed; putting the previous files back from {}", backup, e);

@@ -1473,3 +1473,11 @@ table.grid .cell-value.empty { color: var(--text-4); font-style: italic; }
 .blocked-list a { font-size: 13.5px; }
 .blocked-list a:hover { color: var(--aqua); }
 @media (max-width: 720px) { .version-detail { padding-left: 12px; } .upgrade-row { flex-wrap: wrap; } }
+
+/* admin history */
+.history-list .tl-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.history-tag { margin-left: auto; font-size: 11px; padding: 2px 8px; }
+.history-tag.security { color: var(--amber); }
+.history-tag.designs { color: var(--lilac); }
+.history-tag.cases { color: var(--aqua); }
+.hero-meta .seal { font-size: 13px; }

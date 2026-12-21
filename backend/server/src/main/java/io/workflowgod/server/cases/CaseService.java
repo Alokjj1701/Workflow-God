@@ -228,11 +228,13 @@ public class CaseService {
     public UUID assign(String runId, String toUserId, String note, User admin) {
         User to = directory.find(toUserId).filter(Directory.Person::active).map(Directory.Person::asUser)
                 .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
-        return onRun(runId, admin, (engine, s) -> {
+        UUID caseId = onRun(runId, admin, (engine, s) -> {
             Outcome out = Outcome.empty();
             engine.assign(s, runId, to, admin, note, out);
             return out;
         });
+        directory.log(admin.id(), "task.assigned", to.id(), "run " + runId);
+        return caseId;
     }
 
     @Transactional
@@ -242,6 +244,7 @@ public class CaseService {
         Outcome out = Outcome.empty();
         apps.engine(s.appKey, s.appVersion).reopen(s, step, mode, keepAnswers, reason, user, out);
         store.settle(s, out, false, user);
+        directory.log(user.id(), "case.reopened", s.appKey, "#" + s.number + " from " + step + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()));
     }
 
     public List<Views.StepView> reopenPreview(UUID caseId, String step, Engine.ReopenMode mode, User user) {
@@ -470,7 +473,9 @@ public class CaseService {
         if (!v.canMove()) {
             throw new EngineException(EngineException.Kind.CONFLICT, v.reason());
         }
+        int from = root.appVersion;
         move(store, fam, user);
+        directory.log(user.id(), "cases.moved", root.appKey, "#" + root.number + " from version " + from + " to " + root.appVersion);
     }
 
     /** For each older version that still has running cases: what changed since and how many can move. */
@@ -529,6 +534,10 @@ public class CaseService {
             } else {
                 kept++;
             }
+        }
+        if (moved > 0) {
+            directory.log(user.id(), "cases.moved", appKey, moved + " moved from version " + fromVersion + " to " + slot.version()
+                    + (kept > 0 ? ", " + kept + " kept" : ""));
         }
         return new Views.UpgradeResultView(moved, kept);
     }

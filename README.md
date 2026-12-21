@@ -87,6 +87,8 @@ Ten wrong passwords lock an account for 15 minutes, and 20 wrong passwords from 
 `server.forward-headers-strategy: framework`). Every page and API call checks the person's role and
 teams. Answers carry strict browser headers (no framing, no type guessing, no scripts in API answers or
 downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-site (CORS) permissions.
+Admins see a **History** screen of who added or changed people, published designs, moved or reopened
+cases and changed passwords or keys; like case histories, each line is chained so changes show.
 Uploads must be an allowed type and really be what their name says (a program renamed to `.pdf` is
 refused); names are cleaned, and files always download as attachments with a type the server chose. Email, Teams or Slack can be added as another notification channel without touching
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).

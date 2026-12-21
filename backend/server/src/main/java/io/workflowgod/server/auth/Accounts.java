@@ -55,6 +55,9 @@ public class Accounts {
         if (p == null || !p.active() || !Passwords.matches(password, p.passwordHash())) {
             if (p != null && p.active()) {
                 directory.loginFailed(p.id(), MAX_FAILURES, now.plus(LOCK));
+                if (directory.find(p.id()).map(x -> x.locked(now)).orElse(false)) {
+                    directory.log(null, "user.locked", p.id(), "Locked for " + LOCK.toMinutes() + " minutes after " + MAX_FAILURES + " wrong passwords");
+                }
             }
             throw new EngineException(EngineException.Kind.NOT_ALLOWED, "That user id or password isn't right");
         }
