@@ -31,18 +31,8 @@ export function haptic(kind: 'tap' | 'success' | 'warn' = 'tap') {
 }
 
 // ── Time ─────────────────────────────────────────────────────────────────────
-export function ago(iso: string | null) {
-  if (!iso) return ''
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 45) return 'just now'
-  const m = s / 60
-  if (m < 60) return `${Math.round(m)}m ago`
-  const h = m / 60
-  if (h < 24) return `${Math.round(h)}h ago`
-  const d = h / 24
-  if (d < 7) return `${Math.round(d)}d ago`
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
+export { ago } from './time'
+
 export const fullDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''
 
