@@ -8,6 +8,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   const [c, setCase] = useState<CaseView | null>(null)
   const [error, setError] = useState('')
   const [allEvents, setAllEvents] = useState(false)
+  const [findAnswer, setFindAnswer] = useState('')
   useTitle(c ? `${c.title} · ${c.number}` : 'Case')
 
   const load = () => api.case(caseId).then(setCase).catch((e) => setError(e.message))
@@ -21,6 +22,9 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
   }, [c?.id, c?.steps.map((s) => s.status).join()])
 
   if (!c) return error ? <Callout kind="error">{error}</Callout> : <div className="glass card"><Skeleton title rows={3} /></div>
+  const needle = findAnswer.trim().toLowerCase()
+  const shownAnswers = !needle ? c.answers : c.answers.filter((a) => a.label.toLowerCase().includes(needle)
+    || (typeof a.value === 'string' ? a.value : a.display).toLowerCase().includes(needle))
 
   return (
     <div className="enter">
@@ -119,10 +123,15 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
 
       <div className="grid-2">
         <section className="card glass">
-          <div className="section-head"><h2 className="h">Answers so far</h2></div>
-          {c.answers.length === 0 ? <p className="muted">Nothing yet.</p> : (
+          <div className="section-head"><h2 className="h">Answers so far</h2>
+            {c.answers.length > 20 && <span className="muted small mono">{c.answers.length}</span>}</div>
+          {c.answers.length > 20 && (
+            <input className="input sm answers-find" type="search" aria-label="Find an answer" placeholder="Find an answer by question or text"
+              value={findAnswer} onChange={(e) => setFindAnswer(e.target.value)} />
+          )}
+          {c.answers.length === 0 ? <p className="muted">Nothing yet.</p> : shownAnswers.length === 0 ? <p className="muted">No answer matches “{findAnswer}”.</p> : (
             <dl className="answers">
-              {c.answers.map((a) => (
+              {shownAnswers.map((a) => (
                 <div key={a.key} className={a.display.length > 48 || (typeof a.value === 'string' && (a.value.length > 48 || a.value.includes('\n'))) || a.type === 'long_text' || a.type === 'table' || a.type === 'file' ? 'wide' : undefined}>
                   <dt>{a.label}</dt>
                   <AnswerValue a={a} />
