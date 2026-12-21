@@ -38,6 +38,7 @@ export default function StepInspector({ m, w, stepKey, update, onClose, onNewFie
             <Pills value={tab} onChange={setTab} options={[['step', 'Step'], ['form', 'Form'], ['buttons', 'Buttons']]} />
           </div>
           <div className="insp-body">
+            <div className="d-hint d-tab-intro">{tab === 'step' ? 'Who does this step, and when it happens.' : tab === 'form' ? 'The questions this person answers, in sections. Show earlier answers read-only so they have what they need.' : 'What the person can do when they’re finished with the form.'}</div>
             {tab === 'step' && <StepTab m={m} w={w} t={t} index={index} update={update} onDeleted={onClose} />}
             {tab === 'form' && <FormTab m={m} t={t} update={update} onNewField={onNewField} />}
             {tab === 'buttons' && <ButtonsTab m={m} w={w} t={t} update={update} />}
@@ -115,13 +116,13 @@ function StepTab({ m, w, t, index, update, onDeleted }: { m: Model; w: WorkflowD
 
   return (
     <>
-      <Row label="Title"><Text value={t.title} onChange={(v) => update((d) => set(d, t.file, ['title'], v || t.key))} /></Row>
-      <Row label="What the person should do"><Text multiline value={t.description} placeholder="Shown at the top of the form" onChange={(v) => update((d) => set(d, t.file, ['description'], v))} /></Row>
+      <Row label="Title" hint="What people see in their task list and at the top of the form."><Text value={t.title} onChange={(v) => update((d) => set(d, t.file, ['title'], v || t.key))} /></Row>
+      <Row label="What the person should do" hint="A sentence or two of instructions, in the words you'd use with a new colleague."><Text multiline value={t.description} placeholder="Shown at the top of the form" onChange={(v) => update((d) => set(d, t.file, ['description'], v))} /></Row>
       <div className="d-grid2">
-        <Row label="Done by">
+        <Row label="Done by" hint="Everyone in this team sees the task in their queue, and one of them takes it.">
           <Select value={groupOf(t.assigned_to)} options={Object.keys(m.groups)} onChange={(v) => update((d) => set(d, t.file, ['assigned_to'], 'group:' + v))} />
         </Row>
-        <Row label="Task number"><Num min={1} value={t.number} onChange={(v) => update((d) => set(d, t.file, ['number'], v))} /></Row>
+        <Row label="Task number" hint="Optional. Shown as “Task 3” so people can talk about steps."><Num min={1} value={t.number} onChange={(v) => update((d) => set(d, t.file, ['number'], v))} /></Row>
       </div>
       <Row label="Starts after" hint={after.length ? (after.length > 1 ? 'Opens once all of these are done or skipped.' : undefined) : 'Opens as soon as a case starts.'}>
         <Chips value={after}
@@ -134,7 +135,7 @@ function StepTab({ m, w, t, index, update, onDeleted }: { m: Model; w: WorkflowD
       <Row label="Only runs" hint={step.when ? 'Skipped when this is false; steps after it still go ahead.' : 'Always runs. Add a condition to skip it sometimes.'}>
         <Condition value={step.when} fields={fieldKeys} onChange={(v) => update((d) => set(d, w.file, ['steps', index, 'when'], v))} />
       </Row>
-      <Row label="Attachments">
+      <Row label="Attachments" hint={t.attachments?.allowed ? 'Files are kept with the case. Uploads are checked for type and size.' : 'Off: this step has no place for extra files. A question can still ask for a file.'}>
         <div className="d-inline">
           <Switch checked={!!t.attachments?.allowed} label="People can attach files"
             onChange={(v) => update((d) => set(d, t.file, ['attachments'], v ? { allowed: true, max_files: t.attachments?.max_files ?? 5 } : undefined))} />
@@ -185,7 +186,7 @@ function FormTab({ m, t, update, onNewField }: { m: Model; t: TaskDef; update: U
             <IconBtn title="Remove section" danger onClick={() => { update((d) => edit(d, t.file, (doc) => doc.deleteIn(['form', i]))); setWhenOpen(new Set()) }}><Icon.trash /></IconBtn>
           </>}>
           <div className="d-grid2">
-            <Row label="Question set">
+            <Row label="Question set" hint="A ready-made group of questions you can reuse on several steps.">
               <Select value={s.include} placeholder="None" options={Object.values(m.questionSets).map((q) => [q.key, q.label || q.key])}
                 onChange={(v) => update((d) => edit(d, t.file, (doc) => {
                   put(doc, ['form', i, 'include'], v)
@@ -229,6 +230,7 @@ function FormTab({ m, t, update, onNewField }: { m: Model; t: TaskDef; update: U
           </div>
         </Card>
       ))}
+      {t.form.length === 0 && <div className="d-hint d-empty-help">No questions on this step yet. Add a section, give it a heading people will understand (like “Your request”), then add questions to it. A question you've already made can be reused here.</div>}
       <button className="btn sm" onClick={() => update((d) => edit(d, t.file, (doc) => {
         if (!doc.hasIn(['form'])) put(doc, ['form'], [])
         doc.addIn(['form'], doc.createNode({ section: 'New section', fields: [] }))
@@ -296,7 +298,7 @@ function ButtonsTab({ m, w, t, update }: { m: Model; w: WorkflowDef; t: TaskDef;
   return (
     <>
       <Card title={<><span className="d-dot ok" /> Submit</>}>
-        <Row label="Button label"><Text value={b.submit?.label} placeholder="Submit" onChange={(v) => setB(['submit'], v ? { label: v } : undefined)} /></Row>
+        <Row label="Button label" hint="Passes the case on to the next step. Name it after what it does, like “Send for approval”."><Text value={b.submit?.label} placeholder="Submit" onChange={(v) => setB(['submit'], v ? { label: v } : undefined)} /></Row>
       </Card>
 
       <Card tone={b.return ? 'warn' : undefined} title={<><span className="d-dot warn" /> Send back</>}
@@ -310,7 +312,7 @@ function ButtonsTab({ m, w, t, update }: { m: Model; w: WorkflowDef; t: TaskDef;
               <Chips value={b.return.to} empty="No earlier steps." options={earlier.map((k) => ({ key: k, label: m.tasks[k]?.title || k }))}
                 onChange={(v) => setB(['return', 'to'], v)} />
             </Row>
-            <Row label="Comment"><Pills value={b.return.comment || 'optional'} onChange={(v) => setB(['return', 'comment'], v)} options={[['required', 'Required'], ['optional', 'Optional']]} /></Row>
+            <Row label="Comment" hint="Asking for a comment tells the earlier step what to fix."><Pills value={b.return.comment || 'optional'} onChange={(v) => setB(['return', 'comment'], v)} options={[['required', 'Required'], ['optional', 'Optional']]} /></Row>
           </>
         )}
       </Card>
@@ -321,7 +323,7 @@ function ButtonsTab({ m, w, t, update }: { m: Model; w: WorkflowDef; t: TaskDef;
         {b.reject && (
           <>
             <Row label="Button label"><Text value={b.reject.label} placeholder="Reject" onChange={(v) => setB(['reject', 'label'], v)} /></Row>
-            <Row label="Reason"><Pills value={b.reject.reason || 'optional'} onChange={(v) => setB(['reject', 'reason'], v)} options={[['required', 'Required'], ['optional', 'Optional']]} /></Row>
+            <Row label="Reason" hint="Rejecting ends the case. The reason is kept on its history."><Pills value={b.reject.reason || 'optional'} onChange={(v) => setB(['reject', 'reason'], v)} options={[['required', 'Required'], ['optional', 'Optional']]} /></Row>
           </>
         )}
       </Card>

@@ -1653,3 +1653,5 @@ main:focus { outline: none; }
 .welcome-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--w) / 0.18); transition: width 0.3s var(--ease); }
 .welcome-dots i.on { width: 18px; border-radius: 999px; background: var(--aqua); }
 .wf-row.retired .wf-main { opacity: 0.7; }
+.d-tab-intro { margin: 2px 0 10px; }
+.d-empty-help { padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 10px; }
