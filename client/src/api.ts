@@ -201,6 +201,9 @@ export const api = {
     fd.append('test', String(test))
     return call<ImportResult>('POST', '/admin/users/import', fd)
   },
+  userAway: (id: string) => call<Away | null>('GET', `/admin/users/${encodeURIComponent(id)}/away`),
+  setUserAway: (id: string, a: { startsOn: string; endsOn: string; delegate: string; note: string }) => call<Away>('PUT', `/admin/users/${encodeURIComponent(id)}/away`, a),
+  cancelUserAway: (id: string) => call<null>('DELETE', `/admin/users/${encodeURIComponent(id)}/away`),
   deleteTestUsers: () => call<{ deleted: number }>('DELETE', '/admin/users/test'),
   groups: () => call<GroupInfo[]>('GET', '/admin/groups'),
   report: (app?: string) => call<Report>('GET', '/admin/reports' + qs({ app })),

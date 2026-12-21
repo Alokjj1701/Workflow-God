@@ -50,6 +50,7 @@ What every app gets:
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
+  Admins can set it for someone else from Users → Away.
   When it starts, the tasks they have move to that person, and new tasks for them go straight there.
 - Reopen any task keeping or clearing answers, fix an answer without reopening, and a history that
   shows only what each person may see and can't be quietly changed.

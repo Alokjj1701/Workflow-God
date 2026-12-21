@@ -88,6 +88,14 @@ public class AdminController {
     public record HistoryView(List<HistoryEntry> entries, boolean intact) {
     }
 
+    /** Someone's current or next out-of-office period, or nothing. */
+    @GetMapping("/users/{id}/away")
+    public io.workflowgod.server.cases.Views.AwayView away(Directory.Person me, @PathVariable String id) {
+        admin(me);
+        directory.find(id).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no person '" + id + "'"));
+        return cases.awayView(id);
+    }
+
     @PutMapping("/users/{id}/away")
     public io.workflowgod.server.cases.Views.AwayView setAway(Directory.Person me, @PathVariable String id, @RequestBody ApiController.AwayRequest req) {
         admin(me);

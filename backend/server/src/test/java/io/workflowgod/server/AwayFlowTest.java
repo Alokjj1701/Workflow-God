@@ -91,6 +91,22 @@ class AwayFlowTest {
         assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?q=requesters", null)).toString()).contains("Set out of office");
     }
 
+    @Test
+    void adminsSetOutOfOfficeForSomeoneElse() {
+        LocalDate today = LocalDate.now();
+        call("meera", HttpMethod.DELETE, "/api/admin/users/budgetowners/away", null);
+        assertThat(ok(call("meera", HttpMethod.PUT, "/api/admin/users/budgetowners/away", Map.of("startsOn", today.plusDays(5).toString(),
+                "endsOn", today.plusDays(9).toString(), "delegate", "procurement.india", "note", "Conference"))).path("delegateId").asText())
+                .isEqualTo("procurement.india");
+        JsonNode got = ok(call("meera", HttpMethod.GET, "/api/admin/users/budgetowners/away", null));
+        assertThat(got.path("now").asBoolean()).isFalse();
+        assertThat(got.path("note").asText()).isEqualTo("Conference");
+        assertThat(call("requesters", HttpMethod.GET, "/api/admin/users/budgetowners/away", null).getStatusCode().value()).isEqualTo(403);
+        assertThat(call("meera", HttpMethod.GET, "/api/admin/users/nobody-at-all/away", null).getStatusCode().value()).isEqualTo(404);
+        ok(call("meera", HttpMethod.DELETE, "/api/admin/users/budgetowners/away", null));
+        assertThat(call("meera", HttpMethod.GET, "/api/admin/users/budgetowners/away", null).getBody()).isNull();
+    }
+
     private String startedRun() {
         JsonNode c = ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", APP)));
         for (JsonNode r : c.path("runs")) {
