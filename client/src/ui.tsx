@@ -35,14 +35,23 @@ export { ago } from './time'
 
 // The browser tab's title: the screen, then the workspace, so a row of tabs can be told apart.
 let titleEnd = 'Workflow God'
+let unreadCount = 0
+const COUNT = /^\(\d+\+?\) /
 export function setTitleEnd(workspace: string | null | undefined) {
   titleEnd = workspace || 'Workflow God'
+}
+/** Puts the number of unread notifications in front of the tab title, like "(3) My work · Acme". */
+export function setTitleCount(n: number) {
+  unreadCount = n
+  const bare = document.title.replace(COUNT, '')
+  document.title = n > 0 ? `(${n > 99 ? '99+' : n}) ${bare}` : bare
 }
 /** Sets the tab title while the screen shows; undefined leaves it to a screen further down (case and task pages). */
 export function useTitle(title: string | null | undefined) {
   useEffect(() => {
     if (title === undefined) return
     document.title = title ? `${title} · ${titleEnd}` : titleEnd
+    setTitleCount(unreadCount)
   }, [title])
 }
 

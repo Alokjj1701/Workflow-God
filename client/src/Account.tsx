@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, Me, Notice } from './api'
 import { go } from './App'
-import { Avatar, Icon, ago, fullDate, haptic } from './ui'
+import { Avatar, Icon, ago, fullDate, haptic, setTitleCount } from './ui'
 import { askFirst } from './confirm'
 
 function useClickAway(open: boolean, close: () => void) {
@@ -100,6 +100,8 @@ export function NotificationBell() {
   const ref = useClickAway(open, () => setOpen(false))
 
   const refresh = () => api.counts().then((c) => setUnread(c.unreadNotifications)).catch(() => {})
+  useEffect(() => { setTitleCount(unread) }, [unread])
+  useEffect(() => () => setTitleCount(0), [])
   useEffect(() => {
     refresh()
     // Only while the tab is in view, and at once when it comes back, so hidden tabs don't keep asking.
