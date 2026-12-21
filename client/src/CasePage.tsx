@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, statusWord, Answer, CaseView, Comment, Person, Run, Step } from './api'
 import { go } from './App'
 import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic } from './ui'
-import { show } from './FieldInput'
+import { ReadTable, show } from './FieldInput'
 
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
   const [c, setCase] = useState<CaseView | null>(null)
@@ -163,21 +163,7 @@ function AnswerValue({ a }: { a: Answer }) {
   const empty = a.value === null || a.value === undefined || a.value === '' || (Array.isArray(a.value) && a.value.length === 0)
   if (empty) return <dd className="muted" style={{ fontStyle: 'italic' }}>Not filled in</dd>
   if (a.type === 'table' && Array.isArray(a.value)) {
-    const rows = a.value as Record<string, unknown>[]
-    return (
-      <dd>
-        <div className="grid-scroll">
-          <table className="grid read">
-            <thead><tr><th className="grid-n">#</th>{a.columns.map((col) => <th key={col.key}>{col.label}</th>)}</tr></thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}><td className="grid-n mono">{i + 1}</td>{a.columns.map((col) => <td key={col.key}>{show(col, r[col.key])}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </dd>
-    )
+    return <dd><ReadTable label={a.label} columns={a.columns} rows={a.value as Record<string, unknown>[]} /></dd>
   }
   if (a.type === 'file' || a.type === 'multi_choice' || a.type === 'yes_no' || a.type === 'date') return <dd>{show(a, a.value)}</dd>
   return <dd className={typeof a.value === 'number' ? 'mono' : undefined}>{a.display}</dd>

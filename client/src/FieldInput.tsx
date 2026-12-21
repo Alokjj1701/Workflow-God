@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, Field } from './api'
 import { Icon, haptic } from './ui'
+import { GridPager, GridTools, SortHeader, downloadCsv, errorRow, totals, useGridView } from './grid'
 
 type FileRef = { id: string; name: string; size?: number }
 type Row = Record<string, unknown>
@@ -71,6 +72,7 @@ export default function FieldInput({ field, value, error, onChange, runId, bare,
         <select {...a11y} value={text} onChange={(e) => onChange(e.target.value || null)}>
           <option value="">Choose…</option>
           {field.options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {text && !field.options.includes(text) && <option value={text}>{text} (no longer offered)</option>}
         </select>
       )
       break
@@ -79,12 +81,12 @@ export default function FieldInput({ field, value, error, onChange, runId, bare,
       input = (
         <div className="multi" id={id} role="group" aria-label={bare ? cellLabel || field.label : undefined} aria-labelledby={bare ? undefined : id + '-label'}
           aria-describedby={described}>
-          {field.options.map((o) => {
+          {[...field.options, ...picked.filter((p) => !field.options.includes(p))].map((o) => {
             const on = picked.includes(o)
             return (
               <button key={o} type="button" className={'multi-opt' + (on ? ' on' : '')} aria-pressed={on}
                 onClick={() => onChange(on ? picked.filter((x) => x !== o) : field.options.filter((x) => x === o || picked.includes(x)))}>
-                <span className="multi-box">{on && <Icon.check />}</span>{o}
+                <span className="multi-box">{on && <Icon.check />}</span>{o}{!field.options.includes(o) && <span className="muted small"> (no longer offered)</span>}
               </button>
             )
           })}
@@ -166,67 +168,140 @@ function FileField({ field, value, onChange, runId, compact, label }: { field: F
   )
 }
 
-// ── Editable grid ────────────────────────────────────────────────────────────
+// ── Tables ───────────────────────────────────────────────────────────────────
+// Columns, their types and limits come from the workflow, so a table changes with its version.
+// Big tables get pages, a find box and sorting; sorting and finding never change the saved order.
 function TableField({ field, value, error, onChange, runId }: { field: Field; value: unknown; error?: string; onChange: (v: unknown) => void; runId?: string }) {
   const rows = (Array.isArray(value) ? value : []) as Row[]
   const cols = field.columns
-  const maxRows = field.limits?.maxRows ?? 50
+  const editable = field.editable
+  const maxRows = field.limits?.maxRows ?? 500
+  const minRows = field.limits?.minRows ?? (field.required ? 1 : 0)
+  // Each row keeps a key of its own while it's on screen, so moving and removing rows never mixes up boxes.
+  const keys = useRef<number[]>([])
+  const nextKey = useRef(1)
+  while (keys.current.length < rows.length) keys.current.push(nextKey.current++)
+  if (keys.current.length > rows.length) keys.current = keys.current.slice(0, rows.length)
+  const badRow = errorRow(error)
+  const [focusRow, setFocusRow] = useState<number | null>(null)
+  const view = useGridView(rows, cols, focusRow ?? badRow)
+  const [removed, setRemoved] = useState<{ row: Row; index: number; key: number } | null>(null)
+  const sum = totals(rows, cols)
+
   const setCell = (i: number, key: string, v: unknown) => onChange(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)))
-  const addRow = () => { onChange([...rows, {}]); haptic('tap') }
-  const removeRow = (i: number) => onChange(rows.filter((_, j) => j !== i))
+  const addRow = () => {
+    keys.current = [...keys.current, nextKey.current++]
+    onChange([...rows, {}])
+    setFocusRow(rows.length)
+    view.setFind('')
+    haptic('tap')
+    window.setTimeout(() => {
+      const box = document.querySelector<HTMLElement>(`#f-${field.key}-${rows.length}-${cols.find((c) => c.editable)?.key} input, #f-${field.key}-${rows.length}-${cols.find((c) => c.editable)?.key}`)
+      box?.focus()
+    }, 60)
+  }
+  const removeRow = (i: number) => {
+    setRemoved({ row: rows[i], index: i, key: keys.current[i] })
+    keys.current = keys.current.filter((_, j) => j !== i)
+    onChange(rows.filter((_, j) => j !== i))
+  }
+  const undo = () => {
+    if (!removed) return
+    const at = Math.min(removed.index, rows.length)
+    keys.current = [...keys.current.slice(0, at), removed.key, ...keys.current.slice(at)]
+    onChange([...rows.slice(0, at), removed.row, ...rows.slice(at)])
+    setRemoved(null)
+  }
   const move = (i: number, d: number) => {
     const next = [...rows]
     const [r] = next.splice(i, 1)
     next.splice(i + d, 0, r)
+    const k = [...keys.current]
+    const [kk] = k.splice(i, 1)
+    k.splice(i + d, 0, kk)
+    keys.current = k
     onChange(next)
   }
+  const reordered = !!view.sort || view.filtered
+
   return (
     <div className={'field grid-field' + (error ? ' has-error' : '')}>
-      <label>
+      <label id={`f-${field.key}-label`}>
         {field.label}
-        {field.required && field.editable && <><span className="req" title="Required" aria-hidden="true" /><span className="sr-only"> (required)</span></>}
+        {field.required && editable && <><span className="req" title="Required" aria-hidden="true" /><span className="sr-only"> (required)</span></>}
         <span className="muted small mono grid-count">{rows.length}{field.limits?.maxRows ? `/${field.limits.maxRows}` : ''} {rows.length === 1 ? 'row' : 'rows'}</span>
       </label>
       {field.help && <div className="help" style={{ marginTop: 0, marginBottom: 10 }}>{field.help}</div>}
+      <GridTools label={field.label} total={rows.length} view={view} csv={!editable ? () => downloadCsv(field.label, rows, cols) : undefined} />
       <div className="grid-scroll">
-        <table className="grid">
-          <caption className="sr-only">{field.label}</caption>
+        <table className={'grid' + (editable ? '' : ' read')} aria-labelledby={`f-${field.key}-label`}>
           <thead>
             <tr>
               <th scope="col" className="grid-n"><span aria-hidden="true">#</span><span className="sr-only">Row</span></th>
-              {cols.map((c) => <th scope="col" key={c.key} className={c.editable ? undefined : 'result'}>{c.label}{c.required && field.editable && <><span className="req" aria-hidden="true" /><span className="sr-only"> (required)</span></>}</th>)}
-              {field.editable && <th scope="col" className="grid-actions"><span className="sr-only">Row actions</span></th>}
+              {cols.map((c) => (
+                <SortHeader key={c.key} col={c} sort={view.sort} onSort={view.toggleSort} className={c.editable ? undefined : 'result'}>
+                  {c.required && editable && <><span className="req" aria-hidden="true" /><span className="sr-only"> (required)</span></>}
+                </SortHeader>
+              ))}
+              {editable && <th scope="col" className="grid-actions"><span className="sr-only">Row actions</span></th>}
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td className="grid-empty muted small" colSpan={cols.length + 2}>{field.editable ? 'No rows yet. Add the first one below.' : 'No rows.'}</td></tr>
+              <tr><td className="grid-empty muted small" colSpan={cols.length + 2}>{editable ? 'No rows yet. Add the first one below.' : 'No rows.'}</td></tr>
             )}
-            {rows.map((r, i) => (
-              <tr key={i}>
+            {rows.length > 0 && view.items.length === 0 && (
+              <tr><td className="grid-empty muted small" colSpan={cols.length + 2}>No rows match “{view.find.trim()}”.</td></tr>
+            )}
+            {view.shown.map(({ row: r, index: i }) => (
+              <tr key={keys.current[i]} className={badRow === i ? 'row-error' : undefined}>
                 <td className="grid-n mono">{i + 1}</td>
                 {cols.map((c) => (
-                  <td key={c.key} className={c.editable && field.editable ? undefined : 'result'}>
-                    <FieldInput bare field={{ ...c, editable: c.editable && field.editable }} value={r[c.key]} runId={runId} onChange={(v) => setCell(i, c.key, v)}
+                  <td key={c.key} className={c.editable && editable ? undefined : 'result'}>
+                    <FieldInput bare field={{ ...c, editable: c.editable && editable }} value={r[c.key]} runId={runId} onChange={(v) => setCell(i, c.key, v)}
                       cellLabel={`${c.label}, row ${i + 1}`} cellId={`f-${field.key}-${i}-${c.key}`} />
                   </td>
                 ))}
-                {field.editable && (
+                {editable && (
                   <td className="grid-actions">
-                    <button type="button" className="d-icon" title="Move up" aria-label={`Move row ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon.up /></button>
-                    <button type="button" className="d-icon" title="Move down" aria-label={`Move row ${i + 1} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon.down /></button>
+                    <button type="button" className="d-icon" title={reordered ? 'Show the original order to move rows' : 'Move up'} aria-label={`Move row ${i + 1} up`} disabled={reordered || i === 0} onClick={() => move(i, -1)}><Icon.up /></button>
+                    <button type="button" className="d-icon" title={reordered ? 'Show the original order to move rows' : 'Move down'} aria-label={`Move row ${i + 1} down`} disabled={reordered || i === rows.length - 1} onClick={() => move(i, 1)}><Icon.down /></button>
                     <button type="button" className="d-icon" title="Remove row" aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(i)}><Icon.trash /></button>
                   </td>
                 )}
               </tr>
             ))}
           </tbody>
+          {sum && (
+            <tfoot>
+              <tr>
+                <th scope="row" className="grid-n"><span className="sr-only">Total</span><span aria-hidden="true">Σ</span></th>
+                {cols.map((c) => <td key={c.key} className="grid-total mono">{c.key in sum ? sum[c.key].toLocaleString() : ''}</td>)}
+                {editable && <td />}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      {field.editable && rows.length < maxRows && <button type="button" className="btn sm grid-add" onClick={addRow}><Icon.plus /> Add a row<span className="sr-only"> to {field.label}</span></button>}
+      <GridPager view={view} label={field.label} />
+      {removed && editable && (
+        <div className="grid-undo" role="status">Row {removed.index + 1} removed. <button type="button" className="btn ghost sm" onClick={undo}><Icon.undo /> Undo</button></div>
+      )}
+      {editable && (rows.length < maxRows
+        ? <button type="button" className="btn sm grid-add" onClick={addRow}><Icon.plus /> Add a row<span className="sr-only"> to {field.label}</span></button>
+        : <div className="muted small">This table takes up to {maxRows} rows.</div>)}
+      {editable && minRows > 0 && rows.length < minRows && <div className="help">Add at least {minRows} {minRows === 1 ? 'row' : 'rows'}.</div>}
       {error && <div className="field-error" role="alert"><Icon.alert />{error}</div>}
     </div>
   )
+}
+
+/** A table of answers to read, as on the case page: find, sort, pages, totals and CSV. */
+export function ReadTable({ label, columns, rows }: { label: string; columns: { key: string; label: string; type: string }[]; rows: Row[] }) {
+  const field = { key: 'read-' + label.toLowerCase().replace(/\W+/g, '-'), label, type: 'table', help: null, options: [], required: false, editable: false, value: rows,
+    columns: columns.map((c) => ({ ...c, help: null, options: [], required: false, editable: false, value: null, columns: [], limits: null, example: null })),
+    limits: null, example: null } as Field
+  return <TableField field={field} value={rows} onChange={() => {}} />
 }
 
 function isEmpty(v: unknown) {
@@ -242,6 +317,8 @@ export function show(field: Field | { type: string }, value: unknown): React.Rea
     return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: 'long' }) : String(value)
   }
   if (field.type === 'multi_choice' && Array.isArray(value)) return <span className="multi-read">{value.map((v) => <span key={String(v)} className="tag">{String(v)}</span>)}</span>
+  if (field.type === 'table' && Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'row' : 'rows'}`
+  if (typeof value === 'object' && !Array.isArray(value)) return JSON.stringify(value)
   if (field.type === 'file' && Array.isArray(value)) {
     return <span className="file-field">{(value as FileRef[]).map((f) => <a key={f.id} className="file-chip" href={api.fileUrl(f.id)} target="_blank" rel="noreferrer"><Icon.clip />{f.name}</a>)}</span>
   }

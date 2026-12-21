@@ -48,6 +48,11 @@ What every app gets:
 - **Preview a form before publishing.** From a step (**Preview**) or from Review & publish (**Preview
   the forms**), see each step's form from the unpublished draft exactly as its team will, type into it
   to get a feel, and step through the workflow. Nothing is saved.
+- **Tables that grow.** Every table of answers (editable or read-only, on tasks and on the case page)
+  comes from the columns the workflow defines, so new, renamed or retyped columns need no screen changes.
+  Big tables get pages of 25, a find box and sorting by any column (without changing the saved order),
+  totals for number and money columns, CSV download of read-only tables, undo for a removed row, and the
+  row with a problem is highlighted and brought into view. Cases keep their own version's form.
 - **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
   Search it, open one in the designer, **pause new cases** while you fix something, or **retire** one
@@ -208,6 +213,12 @@ cd backend && mvn test
 
 The server test needs a database: it uses Docker if available, or set
 `WG_TEST_DB_URL=jdbc:postgresql://localhost:5432/workflowgod` to use the one from step 1.
+
+The screens' table logic (sorting, finding, totals, CSV) has its own quick tests, with no browser:
+
+```bash
+cd client && npm test
+```
 
 ## Licence
 
