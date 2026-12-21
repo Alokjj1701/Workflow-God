@@ -5,7 +5,7 @@ import java.util.Map;
 /** An action that can't happen, with a plain reason. Field problems are listed by field key. */
 public class EngineException extends RuntimeException {
 
-    public enum Kind { NOT_ALLOWED, INVALID, NOT_FOUND, CONFLICT }
+    public enum Kind { NOT_ALLOWED, INVALID, NOT_FOUND, CONFLICT, TOO_MANY }
 
     private final Kind kind;
     private final Map<String, String> fieldErrors;

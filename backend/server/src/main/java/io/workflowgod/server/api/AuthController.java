@@ -5,6 +5,7 @@ import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.auth.Accounts;
 import io.workflowgod.server.auth.AuthFilter;
 import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.auth.LoginLimiter;
 import io.workflowgod.server.auth.Sessions;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.cases.Views;
@@ -39,8 +40,10 @@ public class AuthController {
     private final CaseService cases;
     private final Directory directory;
     private final WgProperties props;
+    private final LoginLimiter limiter;
 
-    public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props) {
+    public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props, LoginLimiter limiter) {
+        this.limiter = limiter;
         this.accounts = accounts;
         this.sessions = sessions;
         this.cases = cases;
@@ -53,7 +56,15 @@ public class AuthController {
         if (req == null || req.login() == null || req.password() == null) {
             throw new EngineException(EngineException.Kind.INVALID, "Enter your user id and password");
         }
-        Accounts.SignedIn s = accounts.login(req.login(), req.password(), http.getHeader(HttpHeaders.USER_AGENT));
+        String address = http.getRemoteAddr();
+        limiter.check(address);
+        Accounts.SignedIn s;
+        try {
+            s = accounts.login(req.login(), req.password(), http.getHeader(HttpHeaders.USER_AGENT));
+        } catch (EngineException e) {
+            limiter.failed(address);
+            throw e;
+        }
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(s.token(), Duration.ofDays(30)).toString())
                 .body(new LoginReply(cases.me(s.person()), s.token()));
     }

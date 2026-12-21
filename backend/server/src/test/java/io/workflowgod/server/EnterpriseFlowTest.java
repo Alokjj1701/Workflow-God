@@ -97,7 +97,15 @@ class EnterpriseFlowTest {
         assertThat(forged.getStatusCode().value()).isEqualTo(403);
         assertThat(forged.getBody().path("code").asText()).isEqualTo("CSRF");
         cookieOnly.add("X-WG-Request", "1");
-        assertThat(http.exchange("/api/me", HttpMethod.GET, new HttpEntity<>(cookieOnly), JsonNode.class).getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<JsonNode> me = http.exchange("/api/me", HttpMethod.GET, new HttpEntity<>(cookieOnly), JsonNode.class);
+        assertThat(me.getStatusCode().value()).isEqualTo(200);
+
+        // Browsers are told to be strict with every answer.
+        assertThat(me.getHeaders().getFirst("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(me.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(me.getHeaders().getFirst("Content-Security-Policy")).contains("default-src 'none'").contains("sandbox");
+        assertThat(me.getHeaders().getFirst("Cache-Control")).isEqualTo("no-store");
+        assertThat(me.getHeaders().getFirst("Access-Control-Allow-Origin")).isNull();
     }
 
     @Test
@@ -228,9 +236,9 @@ class EnterpriseFlowTest {
     void claimingKeepsOthersOutAndAdminsCanReassignAndOverdueTasksAreFlagged() {
         String second = "proc2." + UUID.randomUUID().toString().substring(0, 6);
         ok(call("meera", HttpMethod.POST, "/api/admin/users",
-                Map.of("id", second, "name", "Second Buyer", "groups", List.of("Procurement_India"), "password", "Second-Buyer-2027")));
+                Map.of("id", second, "name", "Second Buyer", "groups", List.of("Procurement_India"), "password", "Blue-Lantern-2027")));
         jdbc.update("update users set must_change_password = false where id = ?", second);
-        String t2 = ok(http.postForEntity("/api/auth/login", Map.of("login", second, "password", "Second-Buyer-2027"), JsonNode.class)).path("token").asText();
+        String t2 = ok(http.postForEntity("/api/auth/login", Map.of("login", second, "password", "Blue-Lantern-2027"), JsonNode.class)).path("token").asText();
 
         JsonNode c = ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", "vendor_onboarding_app")));
         String request = c.path("runs").get(0).path("id").asText();

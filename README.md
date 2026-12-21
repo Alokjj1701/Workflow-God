@@ -75,11 +75,17 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_SMTP_HOST`, `WG_SMTP_PORT`, `WG_SMTP_USERNAME`, `WG_SMTP_PASSWORD`, `WG_MAIL_FROM` | Send real email. Without a host, emails are written to the server log. |
 | `WG_EMAIL_GROUP_TASKS` | Email the whole team when a task lands in its queue (default on). |
 | `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
-| `WG_SESSION_HOURS` | How long a sign-in lasts (default 12). |
+| `WG_SESSION_HOURS` | How long a sign-in lasts without use (default 12). |
+| `WG_LOGIN_FAILURES_PER_ADDRESS` | Wrong passwords from one address in 10 minutes before sign-in from it pauses (default 20). |
 
-Security notes: passwords are stored as PBKDF2 hashes, sign-ins are random tokens stored hashed,
-ten wrong passwords lock an account for 15 minutes, and every page and API call checks the person's
-role and teams. Email, Teams or Slack can be added as another notification channel without touching
+Security notes: passwords are stored as PBKDF2 hashes and must be at least 10 characters, mix letters
+with numbers or symbols, and not be a common password or the person's own name or id. Sign-ins are
+random tokens stored hashed; they end after `WG_SESSION_HOURS` without use and after 30 days at most.
+Ten wrong passwords lock an account for 15 minutes, and 20 wrong passwords from one network address in
+10 minutes pause sign-in from it (`WG_LOGIN_FAILURES_PER_ADDRESS`; behind a proxy also set
+`server.forward-headers-strategy: framework`). Every page and API call checks the person's role and
+teams. Answers carry strict browser headers (no framing, no type guessing, no scripts in API answers or
+downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-site (CORS) permissions. Email, Teams or Slack can be added as another notification channel without touching
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
 
 After you change an app's files, restart the server or publish from the designer. New cases use the

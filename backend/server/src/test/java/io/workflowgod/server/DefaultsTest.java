@@ -13,9 +13,9 @@ class DefaultsTest {
 
     @Test
     void samplePeopleAreOnlyLoadedWhenAskedFor() throws Exception {
-        assertFalse(new WgProperties(null, null, "data", null, null, null, null, null, null).seed(), "unset means off");
-        assertFalse(new WgProperties(null, null, "data", false, null, null, null, null, null).seed());
-        assertTrue(new WgProperties(null, null, "data", true, null, null, null, null, null).seed());
+        assertFalse(new WgProperties(null, null, "data", null, null, null, null, null, null, null).seed(), "unset means off");
+        assertFalse(new WgProperties(null, null, "data", false, null, null, null, null, null, null).seed());
+        assertTrue(new WgProperties(null, null, "data", true, null, null, null, null, null, null).seed());
         String main = Files.readString(Path.of("src/main/resources/application.yml"));
         assertTrue(main.contains("seed-sample-users: ${WG_SEED_SAMPLE_USERS:false}"), "off in the normal settings");
         String dev = Files.readString(Path.of("src/main/resources/application-dev.yml"));

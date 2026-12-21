@@ -15,10 +15,12 @@ import java.nio.file.Path;
  * @param sessionHours     how long a sign-in lasts without use
  * @param secureCookies    mark the sign-in cookie Secure (set true behind HTTPS)
  * @param emailGroupTasks  email every member of a group when a task lands in its queue (in-app notices are always made)
+ * @param loginFailuresPerAddress wrong passwords allowed from one network address in 10 minutes (default 20)
  */
 @ConfigurationProperties("workflow-god")
 public record WgProperties(String appDir, String appsDir, String fileDir, Boolean seedSampleUsers, String samplePassword,
-                           String adminPassword, Integer sessionHours, Boolean secureCookies, Boolean emailGroupTasks) {
+                           String adminPassword, Integer sessionHours, Boolean secureCookies, Boolean emailGroupTasks,
+                           Integer loginFailuresPerAddress) {
 
     public Path filePath() {
         return Path.of(fileDir).toAbsolutePath().normalize();
@@ -42,5 +44,9 @@ public record WgProperties(String appDir, String appsDir, String fileDir, Boolea
 
     public boolean emailGroups() {
         return emailGroupTasks == null || emailGroupTasks;
+    }
+
+    public int loginFailuresPerAddressOrDefault() {
+        return loginFailuresPerAddress == null || loginFailuresPerAddress < 1 ? 20 : loginFailuresPerAddress;
     }
 }

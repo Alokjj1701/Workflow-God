@@ -22,6 +22,7 @@ public class ApiErrors {
             case INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
+            case TOO_MANY -> HttpStatus.TOO_MANY_REQUESTS;
         };
         return ResponseEntity.status(status).body(new ErrorBody(e.getMessage(), e.fieldErrors()));
     }

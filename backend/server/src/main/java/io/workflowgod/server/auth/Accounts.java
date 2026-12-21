@@ -67,7 +67,7 @@ public class Accounts {
         if (!Passwords.matches(current, me.passwordHash())) {
             throw new EngineException(EngineException.Kind.INVALID, "Your current password isn't right", Map.of("current", "Not right"));
         }
-        String problem = Passwords.problem(next);
+        String problem = Passwords.problem(next, me.id(), me.name());
         if (problem != null) {
             throw new EngineException(EngineException.Kind.INVALID, problem, Map.of("password", problem));
         }
@@ -103,8 +103,9 @@ public class Accounts {
         String password = req.password();
         if (password == null || password.isBlank()) {
             password = temp = Passwords.random();
-        } else if (Passwords.problem(password) != null) {
-            throw new EngineException(EngineException.Kind.INVALID, Passwords.problem(password), Map.of("password", Passwords.problem(password)));
+        } else if (Passwords.problem(password, id, name) != null) {
+            String problem = Passwords.problem(password, id, name);
+            throw new EngineException(EngineException.Kind.INVALID, problem, Map.of("password", problem));
         }
         checkEmail(id, req.email());
         directory.insert(id, name, req.email(), role, Boolean.TRUE.equals(req.test()), Passwords.hash(password), true, groups);
@@ -216,8 +217,8 @@ public class Accounts {
                 continue;
             }
             String password = r.getOrDefault("password", "").strip();
-            if (!password.isEmpty() && Passwords.problem(password) != null) {
-                problems.add(where + "password: " + Passwords.problem(password));
+            if (!password.isEmpty() && Passwords.problem(password, id, name) != null) {
+                problems.add(where + "password: " + Passwords.problem(password, id, name));
                 continue;
             }
             valid.add(new Row(line, id, name, r.getOrDefault("email", "").strip(), role, groups, password));

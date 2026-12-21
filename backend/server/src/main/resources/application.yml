@@ -45,6 +45,10 @@ workflow-god:
   secure-cookies: ${WG_SECURE_COOKIES:false}
   # Email everyone in a group when a task lands in its queue. In-app notifications are always made.
   email-group-tasks: ${WG_EMAIL_GROUP_TASKS:true}
+  # Wrong passwords allowed from one network address in 10 minutes before sign-in from it pauses.
+  # Behind a proxy or load balancer, also set server.forward-headers-strategy: framework so the
+  # address is the person's and not the proxy's.
+  login-failures-per-address: ${WG_LOGIN_FAILURES_PER_ADDRESS:20}
   # Who notification emails come from. Emails are sent through spring.mail (WG_SMTP_HOST etc.);
   # with no SMTP host they are written to the server log instead.
   mail-from: ${WG_MAIL_FROM:workflow-god@localhost}

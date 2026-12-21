@@ -18,7 +18,7 @@ class ApiKeyStoreTest {
         Path file = dir.resolve("secret.key");
         byte[] first = ApiKeyStore.loadSecret("", file);
         assertThat(first).hasSize(32);
-        assertThat(Files.getPosixFilePermissions(file).toString()).isEqualTo("[OWNER_READ, OWNER_WRITE]");
+        assertThat(Files.getPosixFilePermissions(file)).containsExactlyInAnyOrder(java.nio.file.attribute.PosixFilePermission.OWNER_READ, java.nio.file.attribute.PosixFilePermission.OWNER_WRITE);
         assertThat(ApiKeyStore.loadSecret(null, file)).isEqualTo(first);
     }
 
