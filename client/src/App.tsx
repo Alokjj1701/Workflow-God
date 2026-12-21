@@ -10,7 +10,7 @@ import Welcome from './Welcome'
 import AwayPage from './Away'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
-import { BrandMark, Callout, Icon, Skeleton, ThemeSwitch } from './ui'
+import { BrandMark, Callout, Icon, Skeleton, ThemeSwitch, setTitleEnd, useTitle } from './ui'
 
 // Admin screens and the designer load only when someone opens them, so people who just do tasks
 // download less. After an update the old pieces are gone from the server; reloading once fetches the new ones.
@@ -35,6 +35,17 @@ const Work = screen(() => import('./admin/Work'))
 const Tokens = screen(() => import('./admin/Tokens'))
 const Workflows = screen(() => import('./admin/Workflows'))
 
+// The tab title for screens that don't set their own (case and task pages do, once loaded).
+const ADMIN_TITLES: Record<string, string> = { workflows: 'Workflows', work: 'Open work', reports: 'Reports', history: 'History', tokens: 'Connections', setup: 'Set-up' }
+function screenTitle(r: string[]): string | undefined {
+  if (['case', 'cases', 'task', 'runs'].includes(r[0]) && r[1]) return undefined
+  if (r[0] === 'admin') return ADMIN_TITLES[r[1]] || 'People'
+  if (r[0] === 'design') return 'Design'
+  if (r[0] === 'away') return 'Out of office'
+  if (r[0] === 'password') return 'Change password'
+  return 'My work'
+}
+
 // Tiny hash router: #/ , #/cases/<id> , #/runs/<runId> , #/runs/<runId>/edit , #/design , #/admin/users
 // (#/case/<id> and #/task/<runId> are the links in notification emails.)
 function useRoute() {
@@ -58,6 +69,7 @@ export default function App() {
   const route = useRoute()
   const [me, setMe] = useState<Me | null>(null)
   const [state, setState] = useState<'loading' | 'signed-out' | 'change-password' | 'in' | 'offline'>('loading')
+  useTitle(state !== 'in' ? (state === 'signed-out' ? 'Sign in' : null) : screenTitle(route))
   const [bump, setBump] = useState(0)
 
   const load = () =>
@@ -77,9 +89,6 @@ export default function App() {
     load()
   }, [])
 
-  useEffect(() => {
-    document.title = 'Workflow God'
-  }, [])
 
   // After moving to another screen, put keyboard and screen reader focus at the start of the new page.
   const mainRef = useRef<HTMLElement>(null)
@@ -118,6 +127,7 @@ export default function App() {
   if (state === 'change-password' || !me) return <ChoosePassword me={me} onDone={signedIn} onSignOut={signOut} />
 
   setCurrency(me.currency)
+  setTitleEnd(me.workspace)
   const r = route[0] === 'case' ? ['cases', route[1]] : route[0] === 'task' ? ['runs', route[1]] : route
   let page
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />

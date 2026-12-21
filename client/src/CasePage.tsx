@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, statusWord, Answer, CaseView, Comment, Person, Run, Step } from './api'
 import { go } from './App'
-import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic, whileLive } from './ui'
+import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic, whileLive, useTitle } from './ui'
 import { ReadTable, show } from './FieldInput'
 
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
   const [c, setCase] = useState<CaseView | null>(null)
   const [error, setError] = useState('')
+  useTitle(c ? `${c.title} · ${c.number}` : 'Case')
 
   const load = () => api.case(caseId).then(setCase).catch((e) => setError(e.message))
   useEffect(() => { load() }, [caseId])

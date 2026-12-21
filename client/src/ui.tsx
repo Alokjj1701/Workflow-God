@@ -33,6 +33,19 @@ export function haptic(kind: 'tap' | 'success' | 'warn' = 'tap') {
 // ── Time ─────────────────────────────────────────────────────────────────────
 export { ago } from './time'
 
+// The browser tab's title: the screen, then the workspace, so a row of tabs can be told apart.
+let titleEnd = 'Workflow God'
+export function setTitleEnd(workspace: string | null | undefined) {
+  titleEnd = workspace || 'Workflow God'
+}
+/** Sets the tab title while the screen shows; undefined leaves it to a screen further down (case and task pages). */
+export function useTitle(title: string | null | undefined) {
+  useEffect(() => {
+    if (title === undefined) return
+    document.title = title ? `${title} · ${titleEnd}` : titleEnd
+  }, [title])
+}
+
 /**
  * For answers to searches typed as you go: runs fn only while the screen still wants this answer, so
  * a slow reply to an earlier search can't overwrite a newer one. Set live.current = false when asking again.

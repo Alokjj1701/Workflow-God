@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, statusWord, FormView } from './api'
 import { go } from './App'
 import FieldInput from './FieldInput'
-import { Callout, Icon, Skeleton, ago, fullDate, haptic } from './ui'
+import { Callout, Icon, Skeleton, ago, fullDate, haptic, useTitle } from './ui'
 
 // One task's form. The server decides what is shown, required or locked; this page draws it
 // and asks the server again as answers change, so conditions update while someone types.
@@ -30,6 +30,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const [keepFailed, setKeepFailed] = useState(false)
   const [restored, setRestored] = useState<string | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
+  useTitle(form ? (form.taskTitle || 'Task') + (form.caseNumber ? ` · ${form.caseNumber}` : '') : 'Task')
 
   useEffect(() => {
     api.form(runId, edit).then(async (f) => {
