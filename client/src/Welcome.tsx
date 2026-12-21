@@ -20,7 +20,7 @@ export default function Welcome({ me, onDone }: { me: Me; onDone: (m: Me) => voi
       'Workflows lists everything people can start. Make a new one from scratch or from a copy, and the designer guides you step by step.',
       'Preview each form as people will see it, then publish. Nothing changes for anyone until you do.'] },
     { icon: <Icon.users />, title: 'Keep work moving', body: [
-      'Users is where you add people and teams. Open work lets you move tasks when someone is away or a team is behind.',
+      'People is where you add people and put them in teams. Open work lets you move tasks when someone is away or a team is behind.',
       'Reports show how long things take, and History records who changed what.'] },
   ] : [
     { icon: <Icon.flow />, title: `Welcome, ${first}`, body: [

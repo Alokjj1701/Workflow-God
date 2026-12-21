@@ -136,7 +136,9 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
           </label>
         </div>
         {error && <Callout kind="error">{error}</Callout>}
-        {!people ? <Skeleton rows={6} /> : people.length === 0 ? <Empty title="Nobody matches">Try another search or filter.</Empty> : (
+        {!people ? <Skeleton rows={6} /> : people.length === 0 ? (q || group || role || testOnly || show !== 'active'
+          ? <Empty title="Nobody matches">Try another search or filter.</Empty>
+          : <Empty title="No people yet">Add people one by one with Add a person, or load everyone at once from a CSV file. Each gets a temporary password to change when they first sign in.</Empty>) : (
           <div className="rows">
             {people.map((p, i) => (
               <div key={p.id} className={'row-item person-row' + (p.active ? '' : ' off')}>

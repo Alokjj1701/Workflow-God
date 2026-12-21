@@ -122,7 +122,7 @@ export default function App() {
           {me.admin && (
             <>
               <NavLink on={r[0] === 'admin' && r[1] === 'workflows'} href="#/admin/workflows" icon={<Icon.flow />} label="Workflows" />
-              <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens', 'workflows', 'setup'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="Users" />
+              <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens', 'workflows', 'setup'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="People" />
               <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.list />} label="Open work" />
               <NavLink on={r[0] === 'admin' && r[1] === 'reports'} href="#/admin/reports" icon={<Icon.layers />} label="Reports" />
               <NavLink on={r[0] === 'admin' && r[1] === 'history'} href="#/admin/history" icon={<Icon.clock />} label="History" />

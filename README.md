@@ -84,7 +84,7 @@ What every app gets:
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays; designer → Settings); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
-  Admins can set it for someone else from Users → Away.
+  Admins can set it for someone else from People → Away.
   When it starts, the tasks they have move to that person, and new tasks for them go straight there.
 - Reopen any task keeping or clearing answers, fix an answer without reopening, and a history that
   shows only what each person may see and can't be quietly changed.
@@ -113,7 +113,7 @@ Open http://localhost:5173 and sign in.
   Proposal review) are loaded as test people with the password `Workflow-God-1`, so you can try each
   role. This only happens with the `dev` profile, because they all share one known password. Without
   it, a server starts with just the admin; if sample people are left over from a dev start, the server
-  log says so and **Users → Remove test people** takes them out.
+  log says so and **People → Remove test people** takes them out.
 
 ### 500 test users
 
@@ -124,7 +124,7 @@ scripts/load-test-users.sh            # asks the running server to load test-dat
 It signs in as an admin (`ADMIN_USER`, default `admin`; it asks for the password, or reads
 `ADMIN_PASSWORD`; `WG_URL` if the server isn't on localhost:8080) and loads 500 people spread over every team of both 50-task apps, all marked as test data with
 the password `Test-User-2027` (`TEST_PASSWORD` to change it). Running it again changes nothing.
-Remove them any time from **Users → Remove test people**. `test-data/make-test-users.py` makes the file.
+Remove them any time from **People → Remove test people**. `test-data/make-test-users.py` makes the file.
 
 ### Settings
 

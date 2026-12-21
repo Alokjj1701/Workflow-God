@@ -312,7 +312,7 @@ public class DesignService {
         return withDraft(by, draft, dir -> evaluate(dir, by)).view();
     }
 
-    private static final String PEOPLE_ADVICE = "The sample people are for trying the app and its saved walk-throughs; who can sign in is managed under Users.";
+    private static final String PEOPLE_ADVICE = "The sample people are for trying the app and its saved walk-throughs; who can sign in is managed under People.";
 
     private Evaluation evaluate(Path dir, User by) {
         AppRegistry.Slot slot = app(by);
