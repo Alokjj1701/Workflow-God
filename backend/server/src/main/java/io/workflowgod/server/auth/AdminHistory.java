@@ -41,6 +41,8 @@ public class AdminHistory {
             Map.entry("cases.moved", new String[]{"cases", "Moved running cases to a new version"}),
             Map.entry("case.reopened", new String[]{"cases", "Reopened a case"}),
             Map.entry("task.assigned", new String[]{"cases", "Gave a task to someone"}),
+            Map.entry("tasks.reassigned", new String[]{"cases", "Gave many tasks to someone"}),
+            Map.entry("tasks.released", new String[]{"cases", "Put tasks back in team queues"}),
             Map.entry("apikey.saved", new String[]{"security", "Saved a Claude API key"}),
             Map.entry("apikey.removed", new String[]{"security", "Removed a Claude API key"}),
             Map.entry("token.created", new String[]{"security", "Made a Claude Desktop or Code token"}),

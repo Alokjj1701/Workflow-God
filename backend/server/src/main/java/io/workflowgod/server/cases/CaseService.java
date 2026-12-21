@@ -504,6 +504,96 @@ public class CaseService {
         return moved;
     }
 
+    // ---------------------------------------------------------------- open work (admins)
+
+    /** The most tasks one bulk action may change, so a slip of the mouse can't touch thousands. */
+    public static final int BULK_LIMIT = 200;
+
+    public Views.WorkPageView openWork(User admin, CaseRepository.WorkFilter f, int offset, int limit) {
+        requireAdmin(admin, "see all open work");
+        Instant now = Instant.now();
+        List<Views.WorkItemView> items = repo.openWork(f, offset, limit).stream().map(i -> {
+            TaskDef t = apps.engine(i.appKey(), i.appVersion()).app().task(i.taskKey());
+            String holderId = i.claimedBy() != null ? i.claimedBy() : i.assignedUser();
+            return new Views.WorkItemView(i.runId(), i.caseId(), i.caseNumber(), i.caseTitle(), i.appKey(), appName(i.appKey()), i.taskKey(),
+                    t == null ? i.taskKey() : t.title(), t == null ? null : t.number(), i.assignedGroup(), holderId, name(holderId),
+                    i.openedAt(), i.dueAt(), i.dueAt() != null && i.dueAt().isBefore(now), i.parentId() != null);
+        }).toList();
+        return new Views.WorkPageView(items, repo.countOpenWork(f));
+    }
+
+    /**
+     * Gives many open tasks to one person, or puts them back in their team's queue ({@code toUserId}
+     * null). A task that closed or moved meanwhile is skipped with a reason, and the others still change.
+     */
+    @Transactional
+    public Views.BulkResultView bulkReassign(List<String> runIds, String toUserId, String note, User admin) {
+        requireAdmin(admin, "reassign tasks");
+        List<String> ids = runIds == null ? List.of() : runIds.stream().filter(java.util.Objects::nonNull).map(String::strip).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick at least one task");
+        }
+        if (ids.size() > BULK_LIMIT) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick at most " + BULK_LIMIT + " tasks at a time");
+        }
+        User to = toUserId == null || toUserId.isBlank() ? null : directory.find(toUserId.strip()).filter(Directory.Person::active)
+                .map(Directory.Person::asUser)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
+        List<Views.SkippedView> skipped = new ArrayList<>();
+        Map<UUID, List<String>> byCase = new java.util.LinkedHashMap<>();
+        for (String id : ids) {
+            repo.caseIdForRun(id).ifPresentOrElse(c -> byCase.computeIfAbsent(c, k -> new ArrayList<>()).add(id),
+                    () -> skipped.add(new Views.SkippedView(id, "There is no such task")));
+        }
+        int done = 0;
+        for (var e : byCase.entrySet()) {
+            Store store = new Store();
+            CaseState s = store.load(e.getKey().toString());
+            if (s == null || s.status != CaseState.Status.ACTIVE) {
+                e.getValue().forEach(id -> skipped.add(new Views.SkippedView(id, "The case is no longer running")));
+                continue;
+            }
+            Engine engine = apps.engine(s.appKey, s.appVersion);
+            Outcome out = Outcome.empty();
+            int changedHere = 0;
+            for (String id : e.getValue()) {
+                TaskRun run = s.run(id).orElse(null);
+                String why = run == null ? "There is no such task"
+                        : run.status != TaskRun.Status.OPEN ? "The task is no longer open"
+                        : to != null && to.id().equals(run.claimedBy) ? "The task is already with " + to.name()
+                        : to == null && run.claimedBy == null ? "Nobody has taken the task"
+                        : to == null && run.assignedGroup == null ? "The task has no team queue to go back to"
+                        : null;
+                if (why != null) {
+                    skipped.add(new Views.SkippedView(id, why));
+                    continue;
+                }
+                if (to != null) {
+                    engine.assign(s, id, to, admin, note, out);
+                } else {
+                    engine.release(s, id, admin, out);
+                }
+                changedHere++;
+            }
+            if (changedHere > 0) {
+                store.settle(s, out, false, admin);
+                done += changedHere;
+            }
+        }
+        if (done > 0) {
+            directory.log(admin.id(), to != null ? "tasks.reassigned" : "tasks.released", to != null ? to.id() : null,
+                    done + (done == 1 ? " task" : " tasks") + (to != null ? " given to " + to.name() : " put back in team queues")
+                            + (note == null || note.isBlank() ? "" : ": " + note.strip()));
+        }
+        return new Views.BulkResultView(done, skipped);
+    }
+
+    private static void requireAdmin(User user, String what) {
+        if (!user.admin()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can " + what);
+        }
+    }
+
     // ---------------------------------------------------------------- moving to a new version
 
     private CaseState rootOf(Store store, CaseState s) {

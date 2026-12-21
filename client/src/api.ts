@@ -19,6 +19,12 @@ export type InboxItem = {
   taskNumber: number | null; group: string | null; assignee: string | null; claimedBy: string | null; mine: boolean; canClaim: boolean
   openedAt: string; dueAt: string | null; overdue: boolean; reason: string; subCase: boolean
 }
+export type WorkItem = {
+  runId: string; caseId: string; caseNumber: number; caseTitle: string; appKey: string; appName: string; taskKey: string; taskTitle: string
+  taskNumber: number | null; group: string | null; holderId: string | null; holder: string | null; openedAt: string; dueAt: string | null
+  overdue: boolean; subCase: boolean
+}
+export type BulkResult = { done: number; skipped: { runId: string; reason: string }[] }
 export type Counts = { mine: number; queue: number; overdue: number; unreadNotifications: number }
 export type Step = { key: string; number: number | null; title: string; group: string; status: string | null; kind: 'task' | 'subflow' }
 export type FileInfo = { id: string; name: string; size: number; runId: string }
@@ -183,6 +189,9 @@ export const api = {
   deleteTestUsers: () => call<{ deleted: number }>('DELETE', '/admin/users/test'),
   groups: () => call<GroupInfo[]>('GET', '/admin/groups'),
   report: (app?: string) => call<Report>('GET', '/admin/reports' + qs({ app })),
+  work: (o: { app?: string; task?: string; holder?: string; group?: string; overdue?: boolean; unheld?: boolean; q?: string; offset?: number; limit?: number }) =>
+    call<{ items: WorkItem[]; total: number }>('GET', '/admin/work' + qs(o)),
+  reassign: (runIds: string[], to: string | null, note: string) => call<BulkResult>('POST', '/admin/work/reassign', { runIds, to, note }),
   history: (o: { group?: string; q?: string; offset?: number; limit?: number }) =>
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),

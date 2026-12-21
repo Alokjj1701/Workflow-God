@@ -105,6 +105,28 @@ public class AdminController {
         return reports.report(app);
     }
 
+    public record BulkBody(List<String> runIds, String to, String note) {
+    }
+
+    /** Every open task in running cases, filtered, for rebalancing work. */
+    @GetMapping("/work")
+    public io.workflowgod.server.cases.Views.WorkPageView work(Directory.Person me, @RequestParam(required = false) String app,
+                                                               @RequestParam(required = false) String task, @RequestParam(required = false) String holder,
+                                                               @RequestParam(required = false) String group, @RequestParam(defaultValue = "false") boolean overdue,
+                                                               @RequestParam(defaultValue = "false") boolean unheld, @RequestParam(required = false) String q,
+                                                               @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "100") int limit) {
+        admin(me);
+        return cases.openWork(me.asUser(), new io.workflowgod.server.cases.CaseRepository.WorkFilter(app, task, holder, group, overdue, unheld, q),
+                offset, limit);
+    }
+
+    /** Gives the picked tasks to one person, or with no {@code to} puts them back in their team's queue. */
+    @PostMapping("/work/reassign")
+    public io.workflowgod.server.cases.Views.BulkResultView reassign(Directory.Person me, @RequestBody BulkBody body) {
+        admin(me);
+        return cases.bulkReassign(body.runIds(), body.to(), body.note(), me.asUser());
+    }
+
     /** Who did what outside cases, newest first, with a check that nothing in it was changed. */
     @GetMapping("/history")
     public HistoryView history(Directory.Person me, @RequestParam(required = false) String group, @RequestParam(required = false) String q,

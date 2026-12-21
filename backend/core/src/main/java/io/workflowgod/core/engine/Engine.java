@@ -351,6 +351,9 @@ public final class Engine {
         if (run.status != TaskRun.Status.OPEN) {
             throw new EngineException(EngineException.Kind.CONFLICT, "This task is no longer open");
         }
+        if (run.assignedUser != null) {
+            run.assignedUser = to.id();
+        }
         run.claimedBy = to.id();
         s.updatedAt = now();
         event(out, "task.assigned", admin, admin.name() + " gave " + app.task(run.taskKey).title() + " to " + to.name() + ".", List.of(), note, run.id);

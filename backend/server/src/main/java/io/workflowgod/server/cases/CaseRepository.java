@@ -216,6 +216,56 @@ public class CaseRepository {
                 userId, userId, groups.toArray(String[]::new), includeTaken, anyApp, anyApp ? "" : app, userId, userId, Math.max(1, Math.min(limit, 1000)));
     }
 
+    /** Filters for the admins' Open work screen. Blank fields match everything. */
+    public record WorkFilter(String app, String task, String holder, String group, boolean overdueOnly, boolean unheldOnly, String q) {
+    }
+
+    private static final String WORK_WHERE = """
+            from task_runs r join cases c on c.id = r.case_id
+            where r.status = 'OPEN' and c.status = 'ACTIVE'
+              and (? or c.app_key = ?)
+              and (? or r.task_key = ?)
+              and (? or r.claimed_by = ? or (r.claimed_by is null and r.assigned_user = ?))
+              and (? or r.assigned_group = ?)
+              and (not ? or r.due_at < now())
+              and (not ? or (r.claimed_by is null and r.assigned_user is null))
+              and (? or c.title ilike ? escape '\\' or cast(c.number as text) = ?)""";
+
+    private static Object[] workArgs(WorkFilter f) {
+        boolean anyApp = blank(f.app()), anyTask = blank(f.task()), anyHolder = blank(f.holder()), anyGroup = blank(f.group()), anyQ = blank(f.q());
+        String q = anyQ ? "" : f.q().strip();
+        String like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return new Object[]{anyApp, anyApp ? "" : f.app(), anyTask, anyTask ? "" : f.task(), anyHolder, anyHolder ? "" : f.holder(),
+                anyHolder ? "" : f.holder(), anyGroup, anyGroup ? "" : f.group(), f.overdueOnly(), f.unheldOnly(), anyQ, like, q.replaceFirst("^#", "")};
+    }
+
+    private static boolean blank(String v) {
+        return v == null || v.isBlank();
+    }
+
+    /** Every open task in running cases that matches, oldest due first. For admins only. */
+    public List<InboxItem> openWork(WorkFilter f, int offset, int limit) {
+        String sql = """
+                select r.id, c.id, c.number, c.title, c.app_key, c.app_version, r.task_key, r.assigned_group, r.assigned_user, r.claimed_by,
+                       r.opened_at, r.due_at, r.reason, c.parent_id
+                """ + WORK_WHERE + """
+
+                order by r.due_at nulls last, r.opened_at, r.id
+                offset ? limit ?""";
+        Object[] base = workArgs(f);
+        Object[] args = java.util.Arrays.copyOf(base, base.length + 2);
+        args[base.length] = Math.max(0, offset);
+        args[base.length + 1] = Math.max(1, Math.min(limit, 500));
+        return jdbc.query(sql, (rs, i) -> new InboxItem(rs.getString(1), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5),
+                rs.getInt(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getTimestamp(11).toInstant(),
+                rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getObject(14, UUID.class)), args);
+    }
+
+    public int countOpenWork(WorkFilter f) {
+        Integer n = jdbc.queryForObject("select count(*) " + WORK_WHERE, Integer.class, workArgs(f));
+        return n == null ? 0 : n;
+    }
+
     public record Counts(int mine, int queue, int overdue) {
     }
 

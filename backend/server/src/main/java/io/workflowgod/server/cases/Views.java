@@ -120,4 +120,20 @@ public final class Views {
         List<String> shown = e.changes().stream().filter(c -> visibleFields.contains(c.field())).map(AuditEvent.Change::sentence).toList();
         return new EventView(e.at(), e.actorName(), e.summary(), shown, e.note(), e.changes().size() - shown.size());
     }
+
+    /** One open task on the admins' Open work screen. */
+    public record WorkItemView(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, String appName, String taskKey,
+                               String taskTitle, Integer taskNumber, String group, String holderId, String holder, Instant openedAt,
+                               Instant dueAt, boolean overdue, boolean subCase) {
+    }
+
+    public record WorkPageView(List<WorkItemView> items, int total) {
+    }
+
+    public record SkippedView(String runId, String reason) {
+    }
+
+    /** What a bulk action did: how many tasks changed and why the others didn't. */
+    public record BulkResultView(int done, List<SkippedView> skipped) {
+    }
 }

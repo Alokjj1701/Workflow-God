@@ -29,6 +29,9 @@ What every app gets:
   reopened or goes past its due time. Email is logged to the console until you set an SMTP server.
 - **Reports.** Admins see, per app, running cases, how long cases usually take, cases started and
   finished each week, and which tasks and teams have work waiting or overdue.
+- **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
+  taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.
+  Tasks that closed meanwhile are skipped with a reason; each move is in the case history and in History.
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
