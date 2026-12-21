@@ -1,0 +1,95 @@
+# Reviewing pull request 3 (for Friday)
+
+Everything since PR 2 is in this one pull request. Nothing is merged. All 134 server tests and 10
+screen tests pass, here and in the GitHub checks. **No screen has been clicked through in a real
+browser**: the cloud machine that built this has none. Please try the path below before merging.
+
+## Start it on your laptop (about 5 minutes)
+
+You need Java 21, Maven, Node 22+ and Docker.
+
+```bash
+docker compose up -d                                   # the database
+cd backend && mvn -q install -DskipTests && cd server
+mvn spring-boot:run -Dspring-boot.run.profiles=dev     # the server, port 8080 (leave running)
+# second terminal:
+cd client && npm install && npm run dev                # the screens, port 5173
+```
+
+Open http://localhost:5173. The dev profile loads sample people who all use the password
+`Workflow-God-1`: **meera** (admin), **asha** (starts proposals), **priya** (technical review),
+**vikram** (final approval). The built-in admin is `admin` / `Admin-Change-Me-1` (you choose a new
+password at first sign-in).
+
+The first start runs new database steps (V6 to V19). On a database you care about, back it up first.
+
+## A 15-minute click-through
+
+1. **Sign in as meera.** The welcome tour shows once. Try the **Show** button and Caps Lock note on
+   the password box first.
+2. **Set-up checklist** (account menu): name the workspace, pick a currency, see steps tick off.
+3. **Workflows → New workflow → Time off request.** Name it; the designer opens with the build guide.
+   Use **Preview** on a step, then go back to Workflows and try pausing new cases.
+4. **People**: open someone, set them out of office, then **Open work** to hand tasks over in bulk.
+5. **Sign out, sign in as asha** in another browser (or a private window). Start **Proposal review**,
+   fill in half the form, **reload the page**: the answers should come back with a note.
+   Paste a long paragraph with line breaks, then send it.
+6. **Sign in as priya**, open **Team queues**, **Take** the task, press **Approve** with a required
+   answer missing (a list of what's missing shows at the top), then fill it in and approve.
+7. **Sign in as vikram** and give final approval. Open the case: long answers show in full,
+   history shows the latest 15 entries, and **Print this case** gives a plain paper copy.
+8. **Back as meera**: **Reports**, **History** (admin actions, chained so changes show) and
+   **Connections** (access tokens, webhooks). Try a confirm box (revoke a token you just made).
+9. Optional, for the big samples: `scripts/load-test-users.sh` loads 500 test people across the two
+   50-task apps (vendor onboarding, loan origination). Remove them later from **People**.
+
+Things to look at closely, because they were built without seeing them: the top bar on a narrow
+laptop and a phone, pop-up boxes in light mode, long tables in forms, and printing.
+
+## What changed, in plain words
+
+- **Who does what:** admins build and change workflows and look after people; everyone else just
+  works their tasks. Sample people load only for testing.
+- **Signing in and security:** stronger passwords, lockouts after wrong guesses, sign out
+  everywhere, company sign-in (through a sign-in proxy or straight with Entra ID, Okta, Google or
+  Keycloak), access tokens for other systems, webhooks, an admin history log, upload checks, strict
+  browser headers. A test calls every address signed out and as a worker.
+- **First-time use:** a set-up checklist, a welcome tour, a guided designer with preview, ready-made
+  workflows to start from, plain empty screens and errors.
+- **Many workflows:** a Workflows screen with categories, owners, pausing and retiring, moving
+  running cases to a new version, and moving a workflow between servers as one file.
+- **Daily work:** out of office with hand-over, comments with @mentions, saved views, Open work
+  with bulk reassign, escalation and due times in working hours, reports, case export, optional
+  clean-up of old cases (off unless you set it).
+- **Forms and tables:** each case keeps the version it started on; tables page, find, sort, total
+  and export; answers are kept on the server as people type; long answers show in full.
+- **Polish and fixes (this week):** faster first load, the app's own confirm boxes, keyboard-friendly
+  pop-ups, tab titles, currency, printing, and fixes for future due times, stale lists, silent
+  failures, odd pasted characters, and searches with `_` or `%`.
+- **Running it for a team:** with `WG_CLIENT_DIR=client/dist` the server serves the screens itself,
+  so there is one address. The README section "Running it for your team" has the command.
+- **For people building on it:** [STRUCTURE.md](STRUCTURE.md) maps the code; AGENTS.md lists the
+  shared pieces to reuse.
+
+## Commits you can drop
+
+Each is self-contained; drop the pair together where there are two.
+
+| What | Commits | Why it's separate |
+| --- | --- | --- |
+| vite 6 upgrade | `8ff0f80` | Fixes a development-only npm audit warning; changes the build tool's major version. |
+| Higher text contrast | `2ab511c` | Makes quieter text easier to read (WCAG AA); slightly changes the look. |
+| Browser click-through tests | `b1fa676`, `2b517f8` | Playwright in its own `e2e/` folder; never run here. |
+| GitHub checks | `ea9c0c7`, `75e21b8` | Runs the tests on every push; drop if you'd rather not use Actions. |
+
+## Never tried for real
+
+- Any screen in a browser (see above), and the Playwright tests.
+- Real email through an SMTP server (emails go to the server log without one).
+- Company sign-in against a real Entra ID, Okta or Google (tested against a pretend provider).
+- Webhooks to a real receiving system.
+
+## Left out on purpose
+
+- **Two-step sign-in** is parked, as you asked on 21 Dec. The work so far is kept aside, not in
+  this pull request.
