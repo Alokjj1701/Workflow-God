@@ -1,22 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, ComponentType, ReactNode, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { api, whenSignedOut, Me } from './api'
 import Home from './Home'
 import CasePage from './CasePage'
 import TaskPage from './TaskPage'
-import Designer from './designer/Designer'
-import Users from './admin/Users'
 import { setCurrency } from './money'
-import History from './admin/History'
-import Reports from './admin/Reports'
-import Work from './admin/Work'
-import Tokens from './admin/Tokens'
-import Workflows from './admin/Workflows'
 import SetupPage from './admin/Setup'
 import Welcome from './Welcome'
 import AwayPage from './Away'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
 import { BrandMark, Callout, Icon, Skeleton, ThemeSwitch } from './ui'
+
+// Admin screens and the designer load only when someone opens them, so people who just do tasks
+// download less. After an update the old pieces are gone from the server; reloading once fetches the new ones.
+function screen<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  return lazy(() => load().then((m) => {
+    sessionStorage.removeItem('wg-reloaded')
+    return m
+  }, (e) => {
+    if (!sessionStorage.getItem('wg-reloaded')) {
+      sessionStorage.setItem('wg-reloaded', '1')
+      window.location.reload()
+      return new Promise<never>(() => {})
+    }
+    throw e
+  }))
+}
+const Designer = screen(() => import('./designer/Designer'))
+const Users = screen(() => import('./admin/Users'))
+const History = screen(() => import('./admin/History'))
+const Reports = screen(() => import('./admin/Reports'))
+const Work = screen(() => import('./admin/Work'))
+const Tokens = screen(() => import('./admin/Tokens'))
+const Workflows = screen(() => import('./admin/Workflows'))
 
 // Tiny hash router: #/ , #/cases/<id> , #/runs/<runId> , #/runs/<runId>/edit , #/design , #/admin/users
 // (#/case/<id> and #/task/<runId> are the links in notification emails.)
@@ -139,7 +155,11 @@ export default function App() {
           <AccountMenu me={me} onChange={setMe} onSignOut={signOut} />
         </nav>
       </header>
-      <main id="main" tabIndex={-1} ref={mainRef}>{page}</main>
+      <main id="main" tabIndex={-1} ref={mainRef}>
+        <ScreenFailed key={r.join('/')}>
+          <Suspense fallback={<div className="glass card"><Skeleton title rows={3} /></div>}>{page}</Suspense>
+        </ScreenFailed>
+      </main>
       {!me.welcomed && <Welcome me={me} onDone={setMe} />}
     </div>
   )
@@ -147,4 +167,23 @@ export default function App() {
 
 function NavLink({ on, href, icon, label }: { on: boolean; href: string; icon: JSX.Element; label: string }) {
   return <a className={"nav-link" + (on ? " on" : "")} href={href} aria-current={on ? "page" : undefined} aria-label={label} title={label}>{icon} <span>{label}</span></a>
+}
+
+// If a screen can't load (the connection dropped while it was downloading), say so in place
+// of a blank page. Moving to another screen clears it.
+class ScreenFailed extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <section className="card glass offline">
+        <h1 className="h">This screen didn't load</h1>
+        <p className="muted">Your connection may have dropped, or Workflow God was just updated. Nothing you've sent is lost.</p>
+        <button className="btn primary" onClick={() => window.location.reload()}>Reload</button>
+      </section>
+    )
+  }
 }
