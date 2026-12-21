@@ -53,10 +53,13 @@ public class CaseService {
 
     private final io.workflowgod.server.files.UploadPolicy uploads;
     private final io.workflowgod.server.auth.Away away;
+    private final io.workflowgod.server.notify.Webhooks webhooks;
     private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
-                       io.workflowgod.server.files.UploadPolicy uploads, io.workflowgod.server.auth.Away away) {
+                       io.workflowgod.server.files.UploadPolicy uploads, io.workflowgod.server.auth.Away away,
+                       io.workflowgod.server.notify.Webhooks webhooks) {
+        this.webhooks = webhooks;
         this.uploads = uploads;
         this.away = away;
         this.apps = apps;
@@ -148,6 +151,7 @@ public class CaseService {
                 }
             }
             notices.afterChange(touched, actor);
+            webhooks.afterChange(touched, actor);
         }
     }
 

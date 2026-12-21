@@ -113,7 +113,7 @@ export default function App() {
               <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.list />} label="Open work" />
               <NavLink on={r[0] === 'admin' && r[1] === 'reports'} href="#/admin/reports" icon={<Icon.layers />} label="Reports" />
               <NavLink on={r[0] === 'admin' && r[1] === 'history'} href="#/admin/history" icon={<Icon.clock />} label="History" />
-              <NavLink on={r[0] === 'admin' && r[1] === 'tokens'} href="#/admin/tokens" icon={<Icon.lock />} label="Tokens" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'tokens'} href="#/admin/tokens" icon={<Icon.link />} label="Connections" />
               <NavLink on={r[0] === 'design'} href="#/design" icon={<Icon.flow />} label="Design" />
             </>
           )}

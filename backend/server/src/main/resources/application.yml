@@ -82,3 +82,8 @@ workflow-god.sso:
 # How long finished cases are kept. 0 keeps everything (the default). See README, "Records".
 workflow-god.retention:
   finished-case-days: ${WG_RETENTION_FINISHED_CASE_DAYS:0}
+
+# Webhooks to other systems. By default only https:// addresses outside your own network.
+workflow-god.webhooks:
+  allow-private: ${WG_WEBHOOKS_ALLOW_PRIVATE:false}
+  allow-http: ${WG_WEBHOOKS_ALLOW_HTTP:false}

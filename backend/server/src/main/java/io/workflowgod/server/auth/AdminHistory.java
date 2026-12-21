@@ -52,7 +52,10 @@ public class AdminHistory {
             Map.entry("token.created", new String[]{"security", "Made a Claude Desktop or Code token"}),
             Map.entry("token.revoked", new String[]{"security", "Revoked a Claude Desktop or Code token"}),
             Map.entry("apitoken.created", new String[]{"security", "Made an access token for another system"}),
-            Map.entry("apitoken.revoked", new String[]{"security", "Revoked an access token"}));
+            Map.entry("apitoken.revoked", new String[]{"security", "Revoked an access token"}),
+            Map.entry("webhook.created", new String[]{"security", "Added a webhook"}),
+            Map.entry("webhook.changed", new String[]{"security", "Switched a webhook on or off"}),
+            Map.entry("webhook.removed", new String[]{"security", "Removed a webhook"}));
 
     public record Entry(long id, Instant at, String actorId, String action, String targetId, String detail) {
         public String group() {

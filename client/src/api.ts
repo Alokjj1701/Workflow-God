@@ -34,6 +34,11 @@ export type ApiToken = {
   id: number; personId: string; person: string; name: string; last4: string; scopes: string[]; createdBy: string
   createdAt: string; expiresAt: string; lastUsedAt: string | null; live: boolean
 }
+export type Webhook = {
+  hook: { id: number; name: string; url: string; events: string[]; appKey: string | null; active: boolean; createdAt: string }
+  createdBy: string
+  recent: { id: string; event: string; status: string; attempts: number; lastStatus: number | null; lastError: string | null; createdAt: string; sentAt: string | null }[]
+}
 export type Counts = { mine: number; queue: number; overdue: number; unreadNotifications: number }
 export type Step = { key: string; number: number | null; title: string; group: string; status: string | null; kind: 'task' | 'subflow' }
 export type FileInfo = { id: string; name: string; size: number; runId: string }
@@ -202,6 +207,11 @@ export const api = {
   work: (o: { app?: string; task?: string; holder?: string; group?: string; overdue?: boolean; unheld?: boolean; q?: string; offset?: number; limit?: number }) =>
     call<{ items: WorkItem[]; total: number }>('GET', '/admin/work' + qs(o)),
   reassign: (runIds: string[], to: string | null, note: string) => call<BulkResult>('POST', '/admin/work/reassign', { runIds, to, note }),
+  webhooks: () => call<{ hooks: Webhook[]; events: string[] }>('GET', '/admin/webhooks'),
+  createWebhook: (h: { name: string; url: string; events: string[]; app?: string }) => call<{ hook: Webhook['hook']; secret: string }>('POST', '/admin/webhooks', h),
+  setWebhookActive: (id: number, active: boolean) => call<null>('PUT', `/admin/webhooks/${id}/active`, { active }),
+  deleteWebhook: (id: number) => call<null>('DELETE', `/admin/webhooks/${id}`),
+  testWebhook: (id: number) => call<{ delivery: string }>('POST', `/admin/webhooks/${id}/test`),
   apiTokens: () => call<ApiToken[]>('GET', '/admin/tokens'),
   createApiToken: (t: { person: string; name: string; scopes: string[]; days: number }) => call<{ info: ApiToken; token: string }>('POST', '/admin/tokens', t),
   revokeApiToken: (id: number) => call<null>('DELETE', `/admin/tokens/${id}`),

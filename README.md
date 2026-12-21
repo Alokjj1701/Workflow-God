@@ -104,6 +104,7 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_TIME_ZONE` | The organisation's time zone, for example `Asia/Kolkata` (default: the server's). |
 | `WG_UPLOAD_TYPES`, `WG_UPLOAD_MAX_MB` | Which file types people may upload (default: PDF, pictures, office files, text, CSV, email, zip) and the largest size (default 25 MB). |
 | `WG_RETENTION_FINISHED_CASE_DAYS` | Remove finished cases (with sub-cases, history, comments and files) this many days after they finish. 0 keeps everything (default). |
+| `WG_WEBHOOKS_ALLOW_PRIVATE`, `WG_WEBHOOKS_ALLOW_HTTP` | Let webhooks point inside your own network, or at plain http:// addresses (both off by default). |
 | `WG_LOGIN_FAILURES_PER_ADDRESS` | Wrong passwords from one address in 10 minutes before sign-in from it pauses (default 20). |
 
 Security notes: passwords are stored as PBKDF2 hashes and must be at least 10 characters, mix letters
@@ -129,6 +130,11 @@ token an admin makes on the **Tokens** screen: `Authorization: Bearer wgt_…`. 
 `start` (start cases), `work` (take, fill in and submit tasks, comment) and `admin` (admin addresses,
 only for an admin's token). Tokens never sign in, change passwords, make tokens or change designs; they
 end within a year, can be revoked at once, and only a hash is stored. Making and revoking are in History.
+**Webhooks** (same screen, **Connections**) tell another system when a case starts, finishes, is rejected
+or reopened, or a task opens, is submitted, sent back or given to someone. Messages carry the case and
+task but no form answers, are signed (`X-WG-Signature: sha256=` HMAC of `X-WG-Timestamp` + `.` + body with
+the webhook's secret), are written in the same transaction as the change and retried for about four
+hours. By default only https:// addresses outside your own network are allowed.
 
 Email, Teams or Slack can be added as another notification channel without touching
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
