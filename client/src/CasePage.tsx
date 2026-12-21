@@ -7,6 +7,7 @@ import { ReadTable, show } from './FieldInput'
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
   const [c, setCase] = useState<CaseView | null>(null)
   const [error, setError] = useState('')
+  const [allEvents, setAllEvents] = useState(false)
   useTitle(c ? `${c.title} · ${c.number}` : 'Case')
 
   const load = () => api.case(caseId).then(setCase).catch((e) => setError(e.message))
@@ -141,22 +142,41 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
               : <span className="seal broken"><Icon.alert /> Tampered with</span>}
           </div>
           <ul className="timeline">
-            {[...c.events].reverse().map((e, i) => (
+            {[...c.events].reverse().slice(0, allEvents ? undefined : RECENT).map((e, i) => (
               <li key={i}>
                 <div className="tl-time" title={fullDate(e.at)}>{fullDate(e.at)}</div>
                 <div className="tl-summary">{e.summary}</div>
                 {e.note && <div className="tl-note">“{e.note}”</div>}
-                {e.changes.length > 0 && <ul className="tl-changes">{e.changes.map((ch, j) => <li key={j}>{ch}</li>)}</ul>}
+                {e.changes.length > 0 && <Changes list={e.changes} />}
                 {e.hiddenChanges > 0 && <div className="muted small" style={{ marginTop: 6 }}><Icon.lock /> {e.hiddenChanges} {e.hiddenChanges === 1 ? 'change' : 'changes'} you are not allowed to see</div>}
               </li>
             ))}
           </ul>
+          {c.events.length > RECENT && (
+            <button type="button" className="btn ghost sm" style={{ marginTop: 10 }} aria-expanded={allEvents} onClick={() => setAllEvents(!allEvents)}>
+              {allEvents ? 'Show only the latest' : `Show all ${c.events.length} entries`}
+            </button>
+          )}
         </section>
       </div>
       {me?.admin && !c.canReopen && <p className="muted small" style={{ marginTop: 18 }}>This case can't be reopened right now.</p>}
       {me?.admin && <p className="muted small" style={{ marginTop: 12 }}><a href={api.caseExportUrl(c.id)} download><Icon.upload /> <u>Export this case</u></a> (everything about it, as a file)</p>}
       {me?.admin && <HoldControl caseId={c.id} />}
     </div>
+  )
+}
+
+// Long cases build up long histories: the latest entries show first, the rest one press away.
+const RECENT = 15
+
+function Changes({ list }: { list: string[] }) {
+  const [all, setAll] = useState(false)
+  const shown = all || list.length <= 6 ? list : list.slice(0, 5)
+  return (
+    <ul className="tl-changes">
+      {shown.map((ch, j) => <li key={j}>{ch}</li>)}
+      {shown.length < list.length && <li><button type="button" className="link-btn small" onClick={() => setAll(true)}>and {list.length - shown.length} more</button></li>}
+    </ul>
   )
 }
 
