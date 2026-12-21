@@ -8,7 +8,8 @@ import java.nio.file.Path;
  * @param appDir           run only this app folder (mainly for tests); empty to run every app in {@code appsDir}
  * @param appsDir          the folder holding one sub-folder per app
  * @param fileDir          where attachments are kept
- * @param seedSampleUsers  on start, add each app's sample-users.yaml people to the user directory as test users
+ * @param seedSampleUsers  on start, add each app's sample-users.yaml people to the user directory as test users.
+ *                         Off unless set; the {@code dev} profile turns it on, because they share one known password
  * @param samplePassword   the password those sample people get (local testing only)
  * @param adminPassword    the first admin's password, used only when the directory has no admin yet
  * @param sessionHours     how long a sign-in lasts without use
@@ -24,7 +25,7 @@ public record WgProperties(String appDir, String appsDir, String fileDir, Boolea
     }
 
     public boolean seed() {
-        return seedSampleUsers == null || seedSampleUsers;
+        return Boolean.TRUE.equals(seedSampleUsers);
     }
 
     public String samplePasswordOrDefault() {

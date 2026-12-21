@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Uses the database in WG_TEST_DB_URL if set (user/password workflowgod), otherwise starts
  * Postgres with Docker. With neither, the test is skipped.
  */
+@ActiveProfiles("dev")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIf("databaseAvailable")
 class ServerFlowTest {

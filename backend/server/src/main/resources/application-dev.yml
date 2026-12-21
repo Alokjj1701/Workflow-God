@@ -1,0 +1,8 @@
+# Settings for trying Workflow God on your own computer. Start with the dev profile:
+#   mvn spring-boot:run -Dspring-boot.run.profiles=dev
+#   java -jar workflow-god-server.jar --spring.profiles.active=dev
+# Never use this profile on a server other people can reach.
+workflow-god:
+  # Load every app's sample people (sample-users.yaml) so the saved walk-throughs can be tried by hand.
+  # They all sign in with sample-password, which is why this is only on in dev.
+  seed-sample-users: ${WG_SEED_SAMPLE_USERS:true}

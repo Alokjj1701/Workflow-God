@@ -33,8 +33,9 @@ workflow-god:
   # Set to run a single app folder instead of every app in apps-dir.
   app-dir: ${WG_APP_DIR:}
   # On start, add every app's sample-users.yaml people to the user directory (as test users who sign in
-  # with sample-password). Turn this off on a real server.
-  seed-sample-users: ${WG_SEED_SAMPLE_USERS:true}
+  # with sample-password). Off by default because they all share one known password; the "dev" profile
+  # (application-dev.yml) turns it on for trying the apps locally.
+  seed-sample-users: ${WG_SEED_SAMPLE_USERS:false}
   sample-password: ${WG_SAMPLE_PASSWORD:Workflow-God-1}
   # The first admin (user id "admin") is made on first start with this password, and must change it.
   admin-password: ${WG_ADMIN_PASSWORD:Admin-Change-Me-1}

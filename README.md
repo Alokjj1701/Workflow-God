@@ -39,7 +39,8 @@ You need Java 21, Maven, Node 20+ and Docker.
 docker compose up -d
 
 # 2. Start the server (port 8080). It runs every app in apps/.
-cd backend && mvn -q install -DskipTests && cd server && mvn spring-boot:run
+#    The dev profile also loads each app's sample people so you can try every role.
+cd backend && mvn -q install -DskipTests && cd server && mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
 # 3. In a second terminal, start the screens (port 5173)
 cd client && npm install && npm run dev
@@ -51,7 +52,9 @@ Open http://localhost:5173 and sign in.
   first time. Set `WG_ADMIN_PASSWORD` to start with a different one.
 - **Sample people** from each app's `sample-users.yaml` (for example `asha`, `priya`, `meera` in
   Proposal review) are loaded as test people with the password `Workflow-God-1`, so you can try each
-  role. Turn this off on a real server with `WG_SEED_SAMPLE_USERS=false`.
+  role. This only happens with the `dev` profile, because they all share one known password. Without
+  it, a server starts with just the admin; if sample people are left over from a dev start, the server
+  log says so and **Users → Remove test people** takes them out.
 
 ### 500 test users
 
