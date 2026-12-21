@@ -84,7 +84,7 @@ export type FormView = {
   assignee: string | null; claimedBy: string | null; canClaim: boolean; canRelease: boolean; dueAt: string | null; overdue: boolean
   sections: Section[]
   buttons: { submit: string; sendBack: { label: string; to: Step[]; commentRequired: boolean } | null; reject: { label: string; reasonRequired: boolean } | null }
-  attachments: { allowed: boolean; maxFiles: number; files: FileInfo[] }
+  attachments: { allowed: boolean; maxFiles: number; files: FileInfo[]; maxMb: number }
   parent: CaseRef | null
 }
 export type Notice = { id: number; kind: string; title: string; body: string | null; caseId: string | null; runId: string | null; createdAt: string; readAt: string | null }
@@ -173,7 +173,7 @@ export function plainStatus(status: number): string {
   if (status === 403) return "You don't have access to that."
   if (status === 404) return "That isn't here any more. It may have been moved or finished."
   if (status === 409) return 'Someone changed this at the same time. Reload the page to see the latest.'
-  if (status === 413) return 'That is too big to send. Files can be up to 25 MB.'
+  if (status === 413) return 'That is too big to send. Try a smaller file.'
   if (status === 429) return 'Too many tries in a short time. Wait a minute, then try again.'
   if (status === 502 || status === 503 || status === 504) return 'Workflow God is busy or restarting. Wait a moment, then try again.'
   return `Something went wrong (${status}). Please try again.`

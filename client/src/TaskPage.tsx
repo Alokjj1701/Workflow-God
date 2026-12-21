@@ -227,7 +227,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
               <span className="icon-well">{uploading ? <Icon.spinner /> : <Icon.upload />}</span>
               <span>
                 <div>{uploading ? 'Uploading…' : <>Drop a file here, or <u>browse</u></>}</div>
-                <div className="muted small">Up to 25 MB</div>
+                <div className="muted small">Up to {form.attachments.maxMb || 25} MB</div>
               </span>
               <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
             </label>

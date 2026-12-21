@@ -15,6 +15,17 @@ public class ApiErrors {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
 
+    private final int maxUploadMb;
+
+    public ApiErrors() {
+        this(25);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ApiErrors(@org.springframework.beans.factory.annotation.Value("${workflow-god.upload-max-mb:25}") int maxUploadMb) {
+        this.maxUploadMb = maxUploadMb;
+    }
+
     public record ErrorBody(String message, Map<String, String> fieldErrors) {
     }
 
@@ -38,7 +49,7 @@ public class ApiErrors {
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorBody> tooBig(Exception e) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new ErrorBody("That file is too big. Files can be up to 25 MB", Map.of()));
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new ErrorBody("That file is too big. Files can be up to " + maxUploadMb + " MB", Map.of()));
     }
 
     /** A value in the address of the wrong kind, like a case id that isn't one. */

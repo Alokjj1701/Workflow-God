@@ -5,10 +5,6 @@ spring:
     url: ${WG_DB_URL:jdbc:postgresql://localhost:5432/workflowgod}
     username: ${WG_DB_USER:workflowgod}
     password: ${WG_DB_PASSWORD:workflowgod}
-  servlet:
-    multipart:
-      max-file-size: 25MB
-      max-request-size: 30MB
   mail:
     host: ${WG_SMTP_HOST:}
     port: ${WG_SMTP_PORT:587}

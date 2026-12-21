@@ -919,7 +919,7 @@ public class CaseService {
                 open && run.claimedBy == null && run.assignedGroup != null && user.groups().contains(run.assignedGroup),
                 open && run.claimedBy != null && (user.id().equals(run.claimedBy) || engine.isAdmin(user)),
                 run.dueAt, open && run.dueAt != null && run.dueAt.isBefore(Instant.now()),
-                form.sections(), buttons, new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files), parent);
+                form.sections(), buttons, new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files, props.uploadMaxMbOrDefault()), parent);
     }
 
     private Views.StepView step(Engine engine, CaseState s, String stepKey) {

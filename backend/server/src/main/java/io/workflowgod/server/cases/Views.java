@@ -107,7 +107,7 @@ public final class Views {
     public record RejectView(String label, boolean reasonRequired) {
     }
 
-    public record AttachmentsView(boolean allowed, int maxFiles, List<FileView> files) {
+    public record AttachmentsView(boolean allowed, int maxFiles, List<FileView> files, int maxMb) {
     }
 
     public record FormView(String runId, UUID caseId, long caseNumber, String caseTitle, String appName, String status, Integer taskNumber,
