@@ -109,7 +109,11 @@ random tokens stored hashed; they end after `WG_SESSION_HOURS` without use and a
 Ten wrong passwords lock an account for 15 minutes, and 20 wrong passwords from one network address in
 10 minutes pause sign-in from it (`WG_LOGIN_FAILURES_PER_ADDRESS`; behind a proxy also set
 `server.forward-headers-strategy: framework`). Every page and API call checks the person's role and
-teams. Answers carry strict browser headers (no framing, no type guessing, no scripts in API answers or
+teams, and admin addresses are locked a second time before they reach their handler; a test calls
+every address signed out and as a worker to prove it. Browser changes need the screens' own header and,
+when the browser names where the request came from, it must be this server or `WG_CLIENT_URL`. Anyone
+can **sign out everywhere** from the account menu; switching a person off or changing their role signs
+them out too. Answers carry strict browser headers (no framing, no type guessing, no scripts in API answers or
 downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-site (CORS) permissions.
 Admins see a **History** screen of who added or changed people, published designs, moved or reopened
 cases and changed passwords or keys; like case histories, each line is chained so changes show.

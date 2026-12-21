@@ -105,6 +105,14 @@ public class AuthController {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString()).build();
     }
 
+    /** Signs you out on every device, this one included (for a lost phone or a shared computer). */
+    @PostMapping("/logout-all")
+    public ResponseEntity<Void> logoutAll(Directory.Person me) {
+        sessions.endAll(me.id(), null);
+        directory.log(me.id(), "sessions.ended", me.id(), "Signed out everywhere");
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString()).build();
+    }
+
     @PostMapping("/password")
     public Views.Me password(Directory.Person me, @RequestBody PasswordRequest req, HttpServletRequest http) {
         accounts.changePassword(me, req.current(), req.password(), (String) http.getAttribute(AuthFilter.TOKEN_ATTRIBUTE));

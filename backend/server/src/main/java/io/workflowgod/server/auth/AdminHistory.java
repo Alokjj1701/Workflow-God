@@ -28,6 +28,7 @@ public class AdminHistory {
             Map.entry("admin.bootstrapped", new String[]{"security", "The first admin was made"}),
             Map.entry("password.changed", new String[]{"security", "Changed their password"}),
             Map.entry("password.reset", new String[]{"security", "Gave a new temporary password"}),
+            Map.entry("sessions.ended", new String[]{"security", "Signed out everywhere"}),
             Map.entry("user.locked", new String[]{"security", "Account locked after wrong passwords"}),
             Map.entry("user.created", new String[]{"people", "Added a person"}),
             Map.entry("user.updated", new String[]{"people", "Changed a person"}),

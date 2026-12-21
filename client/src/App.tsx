@@ -66,8 +66,8 @@ export default function App() {
     setBump((b) => b + 1)
   }
 
-  const signOut = async () => {
-    await api.logout().catch(() => {})
+  const signOut = async (everywhere = false) => {
+    await (everywhere ? api.logoutAll() : api.logout()).catch(() => {})
     setMe(null)
     setState('signed-out')
     go('/')

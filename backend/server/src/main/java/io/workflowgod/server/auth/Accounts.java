@@ -163,6 +163,9 @@ public class Accounts {
         }
         checkEmail(id, email);
         directory.update(id, name, email, role, groups);
+        if (role != p.role()) {
+            sessions.endAll(id, null); // a new role starts with a fresh sign-in
+        }
         directory.log(admin.id(), "user.updated", id, role + " in " + String.join(", ", groups));
         return directory.find(id).orElseThrow();
     }
@@ -177,6 +180,9 @@ public class Accounts {
             throw new EngineException(EngineException.Kind.CONFLICT, "Keep at least one active admin");
         }
         directory.setActive(id, active);
+        if (!active) {
+            sessions.endAll(id, null);
+        }
         directory.log(admin.id(), active ? "user.activated" : "user.deactivated", id, null);
         return directory.find(id).orElseThrow();
     }

@@ -41,6 +41,8 @@ public class AuthFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/options", "/api/auth/sso", "/api/health");
     private static final Set<String> WHILE_CHANGING_PASSWORD = Set.of("/api/auth/password", "/api/auth/logout", "/api/me", "/api/auth/me");
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** Addresses only admins may use. Each handler checks too; this is a second lock on the same door. */
+    static final java.util.List<String> ADMIN_ONLY = java.util.List.of("/api/admin/", "/api/design", "/api/connect/", "/api/assistant/");
 
     public static final String API_TOKEN_ATTRIBUTE = "wg.apiToken";
 
@@ -48,10 +50,14 @@ public class AuthFilter extends OncePerRequestFilter {
     private final Directory directory;
     private final ApiTokens apiTokens;
 
-    public AuthFilter(Sessions sessions, Directory directory, ApiTokens apiTokens) {
+    private final String clientUrl;
+
+    public AuthFilter(Sessions sessions, Directory directory, ApiTokens apiTokens,
+                      @org.springframework.beans.factory.annotation.Value("${workflow-god.client-url:}") String clientUrl) {
         this.sessions = sessions;
         this.directory = directory;
         this.apiTokens = apiTokens;
+        this.clientUrl = clientUrl;
     }
 
     @Override
@@ -75,8 +81,12 @@ public class AuthFilter extends OncePerRequestFilter {
             return;
         }
         boolean changes = !Set.of("GET", "HEAD", "OPTIONS").contains(req.getMethod());
-        if (bearer == null && changes && req.getHeader(CSRF_HEADER) == null) {
+        if (bearer == null && changes && (req.getHeader(CSRF_HEADER) == null || !sameSite(req))) {
             deny(res, 403, "This request didn't come from the Workflow God screens", "CSRF");
+            return;
+        }
+        if (adminOnly(path) && person.get().role() != Directory.Role.admin) {
+            deny(res, 403, "Only admins can do that", "NOT_ALLOWED");
             return;
         }
         if (person.get().mustChangePassword() && !WHILE_CHANGING_PASSWORD.contains(path)) {
@@ -96,13 +106,45 @@ public class AuthFilter extends OncePerRequestFilter {
             deny(res, 401, "This access token isn't valid: it may have ended or been revoked", "SIGN_IN");
             return;
         }
-        if (!ApiTokens.allows(grant.get().scopes(), req.getMethod(), path, person.get().role() == Directory.Role.admin)) {
+        if (!ApiTokens.allows(grant.get().scopes(), req.getMethod(), path, person.get().role() == Directory.Role.admin)
+                || adminOnly(path) && person.get().role() != Directory.Role.admin) {
             deny(res, 403, "This access token isn't allowed to do that", "SCOPE");
             return;
         }
         req.setAttribute(ATTRIBUTE, person.get());
         req.setAttribute(API_TOKEN_ATTRIBUTE, grant.get());
         chain.doFilter(req, res);
+    }
+
+    static boolean adminOnly(String path) {
+        for (String p : ADMIN_ONLY) {
+            if (path.startsWith(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A browser names the page a change came from in {@code Origin}. When it does, it must be this server
+     * or the screens' own address ({@code workflow-god.client-url}). No Origin (scripts, older browsers)
+     * is left to the {@code X-WG-Request} check.
+     */
+    boolean sameSite(HttpServletRequest req) {
+        String origin = req.getHeader("Origin");
+        if (origin == null || origin.isBlank()) {
+            return true;
+        }
+        if ("null".equals(origin)) {
+            return false;
+        }
+        String o = origin.toLowerCase().replaceAll("/+$", "");
+        String host = req.getHeader("Host");
+        if (host != null && (o.equals("http://" + host.toLowerCase()) || o.equals("https://" + host.toLowerCase()))) {
+            return true;
+        }
+        return clientUrl != null && !clientUrl.isBlank() && o.equals(clientUrl.toLowerCase().replaceAll("/+$", ""))
+                || clientUrl != null && clientUrl.toLowerCase().startsWith(o + "/");
     }
 
     static String bearer(HttpServletRequest req) {

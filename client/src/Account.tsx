@@ -17,7 +17,7 @@ function useClickAway(open: boolean, close: () => void) {
 }
 
 /** Who is signed in: their groups, email preference, password and signing out. */
-export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m: Me) => void; onSignOut: () => void }) {
+export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m: Me) => void; onSignOut: (everywhere?: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useClickAway(open, () => setOpen(false))
   const toggleEmail = async () => {
@@ -52,6 +52,11 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onSignOut() }}>
             <span className="icon-well sm"><Icon.back /></span><span><div className="who-name">Sign out</div></span>
           </button>
+          <button className="menu-item" role="menuitem" onClick={() => {
+            if (window.confirm('Sign out on every device and browser, this one included?')) { setOpen(false); onSignOut(true) }
+          }}>
+            <span className="icon-well sm"><Icon.lock /></span><span><div className="who-name">Sign out everywhere</div><div className="who-role">For a lost phone or a shared computer</div></span>
+          </button>
         </div>
       )}
     </div>
@@ -59,7 +64,7 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
 }
 
 const KIND_ICON: Record<string, () => JSX.Element> = {
-  assigned: Icon.flag, returned: Icon.undo, reopened: Icon.undo, overdue: Icon.clock, completed: Icon.check, rejected: Icon.x,
+  assigned: Icon.flag, mentioned: Icon.user, returned: Icon.undo, reopened: Icon.undo, overdue: Icon.clock, completed: Icon.check, rejected: Icon.x,
 }
 
 /** The bell: unread notifications, refreshed every 30 seconds. */
