@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Signing in and looking after people: what the Users screen and the sign-in screen call.
+ * Signing in and looking after people: what the People screen and the sign-in screen call.
  * Admins can't lock themselves out: there is always at least one active admin, and nobody can
  * take away their own admin role or switch themselves off.
  */

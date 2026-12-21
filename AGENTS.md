@@ -66,7 +66,7 @@ For the code around workflows (server packages, screens, where to add things, te
   count working time: `8h` is eight working hours, `2d` two working days, `1w` a working week.
   Without it, due times are calendar time.
 - Groups are written `group:Name` in `assigned_to`, and plain `Name` in lists.
-- Admin rights come from the person's role (Users screen), not from groups. `admins:` in
+- Admin rights come from the person's role (People screen), not from groups. `admins:` in
   `app.yaml` lists groups whose members can see every case of that app.
 - Task `number`s are the numbers people use when they talk about tasks ("task 37").
 

@@ -34,7 +34,7 @@ import java.util.Map;
 @RequestMapping("/api/admin")
 public class AdminController {
 
-    /** A person as the Users screen shows them. No password hash. */
+    /** A person as the People screen shows them. No password hash. */
     public record PersonView(String id, String name, String email, String role, boolean active, boolean test, List<String> groups,
                              boolean mustChangePassword, boolean locked, Instant lastLoginAt, Instant createdAt) {
         static PersonView of(Directory.Person p) {
