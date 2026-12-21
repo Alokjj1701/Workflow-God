@@ -203,7 +203,7 @@ It checks every file, every reference and every condition, then replays the save
 in `apps/proposal-review/tests`. Other commands: `./wg diff` (what changed, in plain words, and
 whether running cases can take it), `./wg preview` (a form as one person sees it).
 
-See [AGENTS.md](AGENTS.md) for the file format and how to make changes (written so any AI agent
+See [docs/STRUCTURE.md](docs/STRUCTURE.md) for a map of the code, and [AGENTS.md](AGENTS.md) for the file format and how to make changes (written so any AI agent
 can follow it).
 
 ## Tests

@@ -21,6 +21,9 @@ backend/server           the web server and database
 client                   the screens (React); they draw whatever the server says
 ```
 
+For the code around workflows (server packages, screens, where to add things, tests), see
+[docs/STRUCTURE.md](docs/STRUCTURE.md).
+
 ## The rules of the format
 
 - A field is defined once in `fields/` and referenced by key everywhere else. Types: `text`,
