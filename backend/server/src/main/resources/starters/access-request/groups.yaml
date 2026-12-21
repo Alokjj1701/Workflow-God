@@ -4,3 +4,5 @@ ITSupport:
   description: Set up access to systems
 Admins:
   description: Can reopen cases and fix answers
+Staff:
+  description: People who usually make requests. Anyone can start one, in this team or not

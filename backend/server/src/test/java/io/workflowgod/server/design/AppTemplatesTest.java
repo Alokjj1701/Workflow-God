@@ -29,6 +29,11 @@ class AppTemplatesTest {
             assertThat(r.ok()).as(st.id() + ": " + r.problems()).isTrue();
             assertThat(r.app().app().key()).isEqualTo("my_" + st.id().replace('-', '_'));
             assertThat(r.app().app().description()).isNotBlank();
+            var people = People.parse(java.nio.file.Files.readString(dir.resolve(People.FILE)), r.app().groups().keySet());
+            assertThat(people.problems()).as(st.id()).isEmpty();
+            var runs = new io.workflowgod.core.replay.ReplayRunner(r.app(), people.people()).runAll(dir);
+            assertThat(runs).as(st.id() + " has walk-throughs").isNotEmpty();
+            assertThat(runs).allSatisfy(t -> assertThat(t.passed()).as(st.id() + ": " + t.name() + " " + t.message()).isTrue());
         }
     }
 

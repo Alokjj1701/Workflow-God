@@ -1,0 +1,12 @@
+name: Time off is approved by the manager and recorded by HR
+steps:
+  - start: { as: sam }
+  - submit:
+      task: request
+      as: sam
+      answers: { leave_type: Holiday, first_day: 2027-03-01, last_day: 2027-03-05 }
+  - expect: { open: [manager_approval] }
+  - submit: { task: manager_approval, as: maria, answers: {} }
+  - expect: { open: [hr_record] }
+  - submit: { task: hr_record, as: hana, answers: { recorded: true } }
+  - expect: { status: COMPLETED }
