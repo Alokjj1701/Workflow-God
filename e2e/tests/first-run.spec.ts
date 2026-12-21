@@ -9,7 +9,7 @@ async function signIn(browser: Browser, who: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage()
   await page.goto('/')
   await page.getByLabel('User id or email').fill(who)
-  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
   // The first-time tour shows once per person; it isn't what these tests are about.
@@ -64,6 +64,11 @@ test('a proposal goes from intake through review to approval', async ({ browser 
   await asha.getByLabel('Department').selectOption('Engineering')
   await asha.getByLabel('Total budget').fill('1000')
   await asha.getByLabel('What the proposal is about').fill('A small change, checked by a browser test.')
+  // Answers are kept as she types: reopening the task brings them back.
+  await expect(asha.getByText(/^Kept /)).toBeVisible()
+  await asha.reload()
+  await expect(asha.getByText(/We brought back the answers/)).toBeVisible()
+  await expect(asha.getByLabel('Project name')).toHaveValue(title)
   await asha.getByRole('button', { name: /Send for review/ }).click()
   await expect(asha).toHaveURL(/#\/cases\//)
   await expect(asha.getByText(/Now: Technical review/)).toBeVisible()
