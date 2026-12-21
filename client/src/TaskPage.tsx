@@ -12,6 +12,9 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [checkFailed, setCheckFailed] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const summary = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<'' | 'back' | 'reject'>('')
   const [backTo, setBackTo] = useState('')
   const [note, setNote] = useState('')
@@ -30,6 +33,14 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
     }).catch((e) => setMessage(e.message))
   }, [runId, edit])
 
+  // Leaving with answers that haven't been sent asks first, so nothing typed is lost by accident.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
   useEffect(() => {
     if (mode) sheet.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [mode])
@@ -38,10 +49,11 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
     const next = { ...answers, [key]: v }
     setAnswers(next)
     setErrors((e) => ({ ...e, [key]: '' }))
+    setDirty(true)
     if (edit) return
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      api.draft(runId, next).then((f) => setForm(f)).catch(() => {})
+      api.draft(runId, next).then((f) => { setForm(f); setCheckFailed(false) }).catch(() => setCheckFailed(true))
     }, 300)
   }
 
@@ -51,14 +63,14 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
     try {
       const c = await fn()
       haptic('success')
+      setDirty(false)
       go(`/cases/${c.id}`)
     } catch (e) {
       const err = e as ApiError
       haptic('warn')
       setMessage(err.message)
       setErrors(err.fieldErrors || {})
-      const firstBad = Object.keys(err.fieldErrors || {})[0]
-      if (firstBad) document.getElementById('f-' + firstBad)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      if (Object.keys(err.fieldErrors || {}).length) window.setTimeout(() => { summary.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); summary.current?.focus({ preventScroll: true }) }, 50)
     } finally {
       setBusy(false)
     }
@@ -112,6 +124,16 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const working = edit || form.canWork
   const b = form.buttons
   const canAddFile = working && form.attachments.files.length < form.attachments.maxFiles
+  const blankValue = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+  const requiredFields = working && !edit ? form.sections.flatMap((s) => s.fields.filter((f) => f.editable && f.required)) : []
+  const requiredDone = requiredFields.filter((f) => !blankValue(answers[f.key])).length
+  const labels: Record<string, string> = Object.fromEntries(form.sections.flatMap((s) => s.fields.map((f) => [f.key, f.label])))
+  const problems = Object.entries(errors).filter(([, m]) => m)
+  const jump = (key: string) => {
+    const el = document.getElementById('f-' + key) || document.querySelector<HTMLElement>(`[id^="f-${key}-"]`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    window.setTimeout(() => (el?.querySelector<HTMLElement>('input, select, textarea, button') || el)?.focus({ preventScroll: true }), 300)
+  }
 
   return (
     <div className="enter">
@@ -141,8 +163,27 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
         )}
       </div>
 
+      {problems.length > 0 && (
+        <div className="error-summary glass" ref={summary} tabIndex={-1} role="alert" aria-labelledby="es-h">
+          <h2 className="h" id="es-h"><Icon.alert /> {problems.length === 1 ? 'One answer needs a look' : `${problems.length} answers need a look`}</h2>
+          <ul>
+            {problems.map(([k, m]) => <li key={k}><button type="button" className="link-btn" onClick={() => jump(k)}>{labels[k] && !m.startsWith(labels[k]) ? `${labels[k]}: ${m}` : m}</button></li>)}
+          </ul>
+        </div>
+      )}
+
+      {form.sections.length > 4 && (
+        <nav className="section-nav" aria-label="Sections of this form">
+          {form.sections.map((s, i) => (
+            <a key={s.title + i} href={`#sec-${i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+              <span className="mono">{String(i + 1).padStart(2, '0')}</span> {s.title}
+            </a>
+          ))}
+        </nav>
+      )}
+
       {form.sections.map((s, i) => (
-        <section key={s.title + i} className="section glass">
+        <section key={s.title + i} id={`sec-${i}`} className="section glass">
           <div className="section-title">
             <span className="idx">{String(i + 1).padStart(2, '0')}</span>
             <h2 className="h">{s.title}</h2>
@@ -224,6 +265,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
         </div>
       )}
 
+      {checkFailed && working && !edit && <div style={{ marginTop: 14 }}><Callout kind="note">Couldn't check the form just now, so questions that depend on your answers may not have updated. Your answers are still here.</Callout></div>}
       {message && <div style={{ marginTop: 14 }}><Callout kind="error">{message}</Callout></div>}
 
       {edit ? (
@@ -237,7 +279,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
           {b.sendBack && <button className={'btn' + (mode === 'back' ? ' on' : '')} disabled={busy} onClick={() => toggle('back')}><Icon.undo /> {b.sendBack.label}</button>}
           {b.reject && <button className={'btn danger' + (mode === 'reject' ? ' on' : '')} disabled={busy} onClick={() => toggle('reject')}><Icon.x /> {b.reject.label}</button>}
           <span className="spacer" />
-          <span className="dock-hint"><span className="req" /> Required</span>
+          <span className="dock-hint" aria-live="polite"><span className="req" /> {requiredFields.length ? `${requiredDone} of ${requiredFields.length} required answered` : 'Required'}</span>
           <button className="btn primary" disabled={busy} onClick={() => act(() => api.submit(runId, onlyShown()))}>
             {b.submit} {busy ? <Icon.spinner /> : <Icon.arrow />}
           </button>

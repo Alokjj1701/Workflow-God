@@ -1680,3 +1680,16 @@ table.grid .grid-total { text-align: left; }
 table.grid tr.row-error td { background: rgb(var(--coral-rgb) / 0.06); }
 table.grid tr.row-error .grid-n { color: var(--coral); }
 .grid-undo { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+
+/* Form states: problems listed together, and a way round long forms */
+.error-summary { padding: 18px 20px; border-radius: 20px; margin: 0 0 16px; box-shadow: inset 0 0 0 1px rgb(var(--coral-rgb) / 0.4); outline: none; }
+.error-summary:focus-visible { box-shadow: inset 0 0 0 2px rgb(var(--coral-rgb) / 0.7); }
+.error-summary .h { font-size: 17px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; color: var(--coral); }
+.error-summary ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.link-btn { all: unset; cursor: pointer; color: var(--text); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.link-btn:focus-visible { outline: 2px solid rgb(var(--aqua-rgb) / 0.7); outline-offset: 2px; border-radius: 3px; }
+.section-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; position: sticky; top: 72px; z-index: 5; }
+.section-nav a { font-size: 12.5px; color: var(--text-2); text-decoration: none; padding: 5px 11px; border-radius: 999px; background: rgb(var(--w) / 0.05); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(8px); }
+.section-nav a:hover, .section-nav a:focus-visible { color: var(--text); background: rgb(var(--w) / 0.1); }
+.section-nav a .mono { color: var(--text-4); margin-right: 2px; }
+section.section[id^='sec-'] { scroll-margin-top: 130px; }
