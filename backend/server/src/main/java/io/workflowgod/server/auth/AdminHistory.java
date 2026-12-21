@@ -1,5 +1,6 @@
 package io.workflowgod.server.auth;
 
+import io.workflowgod.server.Like;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -112,7 +113,7 @@ public class AdminHistory {
         }
         if (q != null && !q.isBlank()) {
             sql.append(" and (actor_id ilike ? or target_id ilike ? or detail ilike ? or action ilike ?)");
-            String like = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%";
+            String like = Like.anywhere(q);
             args.addAll(List.of(like, like, like, like));
         }
         sql.append(" order by id desc offset ? limit ?");

@@ -8,6 +8,7 @@ import io.workflowgod.core.engine.Outcome;
 import io.workflowgod.core.engine.Submission;
 import io.workflowgod.core.engine.TaskRun;
 import io.workflowgod.core.load.Yaml;
+import io.workflowgod.server.Like;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -186,7 +187,7 @@ public class CaseRepository {
                 args.add(Long.parseLong(t));
             } else {
                 sql.append(" and c.title ilike ?");
-                args.add("%" + t.replace("%", "\\%") + "%");
+                args.add(Like.anywhere(t));
             }
         }
         sql.append(" order by c.updated_at desc limit ? offset ?");
@@ -241,7 +242,7 @@ public class CaseRepository {
     private static Object[] workArgs(WorkFilter f) {
         boolean anyApp = blank(f.app()), anyTask = blank(f.task()), anyHolder = blank(f.holder()), anyGroup = blank(f.group()), anyQ = blank(f.q());
         String q = anyQ ? "" : f.q().strip();
-        String like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String like = Like.anywhere(q);
         return new Object[]{anyApp, anyApp ? "" : f.app(), anyTask, anyTask ? "" : f.task(), anyHolder, anyHolder ? "" : f.holder(),
                 anyHolder ? "" : f.holder(), anyGroup, anyGroup ? "" : f.group(), f.overdueOnly(), f.unheldOnly(), anyQ, like, q.replaceFirst("^#", "")};
     }

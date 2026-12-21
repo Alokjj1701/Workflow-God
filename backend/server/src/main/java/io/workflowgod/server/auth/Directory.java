@@ -2,6 +2,7 @@ package io.workflowgod.server.auth;
 
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
+import io.workflowgod.server.Like;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -118,7 +119,7 @@ public class Directory {
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             where.append(" and (u.id ilike ? or u.name ilike ? or u.email ilike ?)");
-            String like = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%";
+            String like = Like.anywhere(q);
             args.add(like);
             args.add(like);
             args.add(like);
