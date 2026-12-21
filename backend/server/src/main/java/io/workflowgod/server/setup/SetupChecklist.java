@@ -18,7 +18,7 @@ public class SetupChecklist {
     public record Step(String key, String title, String why, boolean done, String detail, String link) {
     }
 
-    public record Status(String workspace, boolean hidden, int done, int total, List<Step> steps) {
+    public record Status(String workspace, String currency, boolean hidden, int done, int total, List<Step> steps) {
     }
 
     private final Workspace workspace;
@@ -38,7 +38,7 @@ public class SetupChecklist {
         int signedIn = count("select count(*) from users where active and not is_test and role = 'worker' and last_login_at is not null");
 
         List<Step> steps = new ArrayList<>();
-        steps.add(new Step("name", "Name your workspace", "It's shown on the sign-in page and at the top of every screen, so people know they're in the right place.",
+        steps.add(new Step("name", "Name your workspace", "It's shown on the sign-in page and at the top of every screen, so people know they're in the right place. Pick the currency money fields count in here too.",
                 name != null, name != null ? name : null, null));
         boolean hasEmail = me.email() != null && !me.email().isBlank();
         steps.add(new Step("you", "Add your own name and email", "So people know who set this up, and so notices and password resets reach you.",
@@ -54,7 +54,7 @@ public class SetupChecklist {
         steps.add(new Step("invite", "Tell people how to sign in", "Send them the address and their temporary password. They choose their own password when they first sign in.",
                 signedIn > 0, signedIn == 0 ? null : signedIn + (signedIn == 1 ? " person has signed in" : " people have signed in"), null));
         int done = (int) steps.stream().filter(Step::done).count();
-        return new Status(name, workspace.setupHidden(), done, steps.size(), steps);
+        return new Status(name, workspace.currency(), workspace.setupHidden(), done, steps.size(), steps);
     }
 
     private int count(String sql) {

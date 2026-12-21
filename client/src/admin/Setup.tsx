@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { currencySign } from '../money'
 import { api, Me, SetupStatus, SetupStep } from '../api'
 import { Callout, Icon, Skeleton, haptic } from '../ui'
 
@@ -14,7 +15,7 @@ const signInAddress = () => window.location.origin + window.location.pathname
 
 // The first-time set-up checklist. Each step ticks itself off from what's in the workspace,
 // so it stays right however the admin got there.
-export default function SetupPage({ me, onNamed }: { me: Me; onNamed: (name: string) => void }) {
+export default function SetupPage({ me, onSaved }: { me: Me; onSaved: (s: SetupStatus) => void }) {
   const [s, setS] = useState<SetupStatus | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { api.setup().then(setS).catch((e) => setError(e.message)) }, [])
@@ -40,7 +41,8 @@ export default function SetupPage({ me, onNamed }: { me: Me; onNamed: (name: str
                   <div className="row-title">{step.title}<span className="sr-only">{step.done ? ' (done)' : ' (not done yet)'}</span></div>
                   <div className="muted small">{step.why}</div>
                   {step.detail && <div className="small setup-detail">{step.detail}</div>}
-                  {step.key === 'name' && <NameForm current={s.workspace} onSaved={(n) => { setS(n); if (n.workspace) onNamed(n.workspace) }} />}
+                  {step.key === 'name' && <NameForm current={s.workspace} onSaved={(n) => { setS(n); onSaved(n) }} />}
+                  {step.key === 'name' && <CurrencyForm current={s.currency} onSaved={(n) => { setS(n); onSaved(n) }} />}
                   {step.key === 'invite' && <InviteText workspace={s.workspace} from={me.name} />}
                 </div>
                 {step.link && ACTION[step.key] && (
@@ -118,6 +120,46 @@ function NameForm({ current, onSaved }: { current: string | null; onSaved: (s: S
       <button className="btn sm" disabled={busy || name.trim().length < 2 || name.trim() === current}>{busy ? <Icon.spinner /> : <Icon.check />} {current ? 'Rename' : 'Save'}</button>
       {error && <div className="field-error" role="alert">{error}</div>}
     </form>
+  )
+}
+
+// The currencies most teams count in. Any other three-letter code a server already uses stays on the list.
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'JPY', 'CHF', 'CNY', 'HKD', 'NZD', 'ZAR', 'BRL', 'MXN', 'SAR', 'SEK', 'NOK', 'DKK', 'PLN', 'IDR', 'MYR', 'PHP', 'THB', 'KRW']
+
+function currencyName(code: string) {
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'currency' }).of(code) || code
+  } catch {
+    return code
+  }
+}
+
+function CurrencyForm({ current, onSaved }: { current: string; onSaved: (s: SetupStatus) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const codes = CURRENCIES.includes(current) ? CURRENCIES : [current, ...CURRENCIES]
+  const save = async (code: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      onSaved(await api.updateSetup({ currency: code }))
+      haptic('success')
+    } catch (e) {
+      haptic('warn')
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setup-inline">
+      <label className="small muted" htmlFor="ws-currency">Money fields count in</label>
+      <select id="ws-currency" className="input sm" value={current} disabled={busy} onChange={(e) => save(e.target.value)}>
+        {codes.map((c) => <option key={c} value={c}>{currencySign(c)} {currencyName(c)} ({c})</option>)}
+      </select>
+      {busy && <Icon.spinner />}
+      {error && <div className="field-error" role="alert">{error}</div>}
+    </div>
   )
 }
 

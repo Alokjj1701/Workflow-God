@@ -427,7 +427,7 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); opaci
 
 .money { position: relative; }
 .money .unit { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-3); font: 400 15px var(--mono); pointer-events: none; }
-.money input { padding-left: 34px !important; }
+.money input { padding-left: calc(25px + var(--unit-ch, 1) * 1ch) !important; }
 
 /* segmented yes / no */
 .segmented {

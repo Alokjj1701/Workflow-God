@@ -3,7 +3,7 @@
 export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean; retired: boolean }
 export type WorkflowFile = { format: string; key: string; name: string; description: string | null; version: number; exportedAt: string; files: DesignFile[] }
 export type SetupStep = { key: string; title: string; why: string; done: boolean; detail: string | null; link: string | null }
-export type SetupStatus = { workspace: string | null; hidden: boolean; done: number; total: number; steps: SetupStep[] }
+export type SetupStatus = { workspace: string | null; currency: string; hidden: boolean; done: number; total: number; steps: SetupStep[] }
 export type WorkflowSummary = {
   key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean; retired: boolean
   version: number; publishedAt: string | null; publishedBy: string | null; steps: number; whoCanStart: string[]
@@ -11,7 +11,7 @@ export type WorkflowSummary = {
 }
 export type Me = {
   id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
-  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]; workspace: string | null; welcomed: boolean
+  mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]; workspace: string | null; welcomed: boolean; currency: string
   away: Away | null
 }
 export type Away = { startsOn: string; endsOn: string; delegateId: string; delegateName: string; note: string | null; now: boolean }
@@ -251,7 +251,7 @@ export const api = {
   createDesignApp: (name: string, description: string, template: string, files?: DesignFile[]) => call<DesignApp[]>('POST', '/design/apps', { name, description, template, files }),
   exportWorkflow: (key: string) => call<WorkflowFile>('GET', '/admin/workflows/' + encodeURIComponent(key) + '/export'),
   setup: () => call<SetupStatus>('GET', '/admin/setup'),
-  updateSetup: (body: { workspace?: string; hidden?: boolean }) => call<SetupStatus>('PUT', '/admin/setup', body),
+  updateSetup: (body: { workspace?: string; currency?: string; hidden?: boolean }) => call<SetupStatus>('PUT', '/admin/setup', body),
   workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),
   updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean; retired?: boolean }) =>
     call<{ workflows: WorkflowSummary[] }>('PUT', '/admin/workflows/' + encodeURIComponent(key), body).then((r) => r.workflows),

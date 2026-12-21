@@ -42,6 +42,7 @@ public class AdminHistory {
             Map.entry("design.published", new String[]{"designs", "Published a design"}),
             Map.entry("app.created", new String[]{"designs", "Made a new workflow"}),
             Map.entry("workspace.named", new String[]{"security", "Named the workspace"}),
+            Map.entry("workspace.currency", new String[]{"security", "Changed the currency"}),
             Map.entry("app.exported", new String[]{"designs", "Downloaded a workflow"}),
             Map.entry("app.settings", new String[]{"designs", "Changed how a workflow is looked after"}),
             Map.entry("cases.moved", new String[]{"cases", "Moved running cases to a new version"}),

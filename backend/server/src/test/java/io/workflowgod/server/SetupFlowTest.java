@@ -22,7 +22,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The first-time set-up checklist and the workspace's name. */
+/** The first-time set-up checklist, the workspace's name and its currency. */
 @ActiveProfiles("dev")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIf("databaseAvailable")
@@ -87,6 +87,15 @@ class SetupFlowTest {
             assertThat(ok(call("meera", HttpMethod.PUT, "/api/admin/setup", Map.of("hidden", false))).path("hidden").asBoolean()).isFalse();
 
             assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?q=Acme", null)).toString()).contains("Named the workspace");
+
+            // Money counts in rupees until an admin picks another currency, which everyone then sees.
+            assertThat(ok(call("requesters", HttpMethod.GET, "/api/me", null)).path("currency").asText()).isEqualTo("INR");
+            assertThat(call("requesters", HttpMethod.PUT, "/api/admin/setup", Map.of("currency", "USD")).getStatusCode().value()).isEqualTo(403);
+            assertThat(call("meera", HttpMethod.PUT, "/api/admin/setup", Map.of("currency", "XYZ")).getStatusCode().value()).isEqualTo(422);
+            assertThat(call("meera", HttpMethod.PUT, "/api/admin/setup", Map.of("currency", "dollars")).getStatusCode().value()).isEqualTo(422);
+            assertThat(ok(call("meera", HttpMethod.PUT, "/api/admin/setup", Map.of("currency", " eur "))).path("currency").asText()).isEqualTo("EUR");
+            assertThat(ok(call("requesters", HttpMethod.GET, "/api/me", null)).path("currency").asText()).isEqualTo("EUR");
+            assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?q=EUR", null)).toString()).contains("Changed the currency");
         } finally {
             jdbc.update("delete from workspace_settings");
         }

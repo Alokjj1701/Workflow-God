@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { api, Field } from './api'
 import { Icon, haptic } from './ui'
+import { currency, currencySign, formatMoney } from './money'
 import { GridPager, GridTools, SortHeader, downloadCsv, errorRow, totals, useGridView } from './grid'
 
 type FileRef = { id: string; name: string; size?: number }
@@ -56,8 +57,8 @@ export default function FieldInput({ field, value, error, onChange, runId, bare,
     case 'number':
     case 'money':
       input = (
-        <span className={field.type === 'money' && !bare ? 'money' : undefined}>
-          {field.type === 'money' && !bare && <span className="unit">₹</span>}
+        <span className={field.type === 'money' && !bare ? 'money' : undefined} style={field.type === 'money' && !bare ? { '--unit-ch': currencySign().length } as React.CSSProperties : undefined}>
+          {field.type === 'money' && !bare && <span className="unit" title={currency()}>{currencySign()}</span>}
           <input {...a11y} type="number" inputMode="decimal" value={text} placeholder={placeholder}
             min={field.limits?.min ?? undefined} max={field.limits?.max ?? undefined}
             onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
@@ -276,7 +277,7 @@ function TableField({ field, value, error, onChange, runId }: { field: Field; va
             <tfoot>
               <tr>
                 <th scope="row" className="grid-n"><span className="sr-only">Total</span><span aria-hidden="true">Σ</span></th>
-                {cols.map((c) => <td key={c.key} className="grid-total mono">{c.key in sum ? sum[c.key].toLocaleString() : ''}</td>)}
+                {cols.map((c) => <td key={c.key} className="grid-total mono">{c.key in sum ? (c.type === 'money' ? formatMoney(sum[c.key]) : sum[c.key].toLocaleString()) : ''}</td>)}
                 {editable && <td />}
               </tr>
             </tfoot>
@@ -311,7 +312,8 @@ function isEmpty(v: unknown) {
 export function show(field: Field | { type: string }, value: unknown): React.ReactNode {
   if (isEmpty(value)) return 'Not filled in'
   if (field.type === 'yes_no') return value ? 'Yes' : 'No'
-  if (field.type === 'money' || field.type === 'number') return <span className="mono">{Number(value).toLocaleString()}</span>
+  if (field.type === 'money') return <span className="mono">{formatMoney(Number(value))}</span>
+  if (field.type === 'number') return <span className="mono">{Number(value).toLocaleString()}</span>
   if (field.type === 'date') {
     const [y, m, d] = String(value).split('-').map(Number)
     return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: 'long' }) : String(value)

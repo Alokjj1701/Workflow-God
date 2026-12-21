@@ -104,7 +104,8 @@ public class CaseService {
         User u = p.asUser();
         List<Views.AppRef> refs = appRefs(u);
         return new Views.Me(p.id(), p.name(), p.email(), List.copyOf(p.groups()), u.admin(), refs.stream().anyMatch(Views.AppRef::canStart),
-                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()), workspace.name(), welcome.seen(p.id()));
+                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()), workspace.name(), welcome.seen(p.id()),
+                workspace.currency());
     }
 
     public List<Views.AppRef> appRefs(User u) {

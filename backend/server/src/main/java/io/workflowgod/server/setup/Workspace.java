@@ -4,14 +4,20 @@ import io.workflowgod.core.engine.EngineException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Currency;
+import java.util.Locale;
 import java.util.Map;
 
-/** Workspace-wide settings: its name, and whether admins have put the set-up checklist away. */
+/** Workspace-wide settings: its name, the money it counts in, and whether admins have put the set-up checklist away. */
 @Repository
 public class Workspace {
 
     static final String NAME = "name";
     static final String SETUP_HIDDEN = "setup.hidden";
+    static final String CURRENCY = "currency";
+
+    /** What money fields count in until an admin picks another currency. */
+    public static final String DEFAULT_CURRENCY = "INR";
 
     private final JdbcTemplate jdbc;
 
@@ -33,6 +39,26 @@ public class Workspace {
             throw new EngineException(EngineException.Kind.INVALID, "Use letters, numbers and spaces in the name", Map.of("name", "Plain text only"));
         }
         put(NAME, n, by);
+    }
+
+    /** The three-letter code (ISO 4217) of the currency money fields count in, such as INR or USD. */
+    public String currency() {
+        String c = get(CURRENCY);
+        return c == null ? DEFAULT_CURRENCY : c;
+    }
+
+    public void setCurrency(String code, String by) {
+        String c = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
+        try {
+            if (!c.matches("[A-Z]{3}")) {
+                throw new IllegalArgumentException(c);
+            }
+            Currency.getInstance(c);
+        } catch (IllegalArgumentException e) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick a currency by its three-letter code, such as INR, USD or EUR",
+                    Map.of("currency", "A three-letter code"));
+        }
+        put(CURRENCY, c, by);
     }
 
     public boolean setupHidden() {

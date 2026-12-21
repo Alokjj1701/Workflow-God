@@ -10,13 +10,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Admins: the first-time set-up checklist and the workspace's name. */
+/** Admins: the first-time set-up checklist, the workspace's name and the currency its money fields count in. */
 @RestController
 @RequestMapping("/api/admin/setup")
 public class SetupController {
 
-    /** Either field may be left out. */
-    public record SetupBody(String workspace, Boolean hidden) {
+    /** Any field may be left out. */
+    public record SetupBody(String workspace, String currency, Boolean hidden) {
     }
 
     private final SetupChecklist checklist;
@@ -48,6 +48,13 @@ public class SetupController {
             String before = workspace.name();
             workspace.setName(body.workspace(), me.id());
             directory.log(me.id(), "workspace.named", null, (before == null ? "" : before + " → ") + workspace.name());
+        }
+        if (body.currency() != null) {
+            String before = workspace.currency();
+            workspace.setCurrency(body.currency(), me.id());
+            if (!before.equals(workspace.currency())) {
+                directory.log(me.id(), "workspace.currency", null, before + " → " + workspace.currency());
+            }
         }
         if (body.hidden() != null) {
             workspace.setSetupHidden(body.hidden(), me.id());
