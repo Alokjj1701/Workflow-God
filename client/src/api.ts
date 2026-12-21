@@ -170,6 +170,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 /** A plain message for an answer that came back without one (for example from a proxy in between). */
 export function plainStatus(status: number): string {
+  if (status === 400) return "That request wasn't understood. Reload the page and try again."
   if (status === 401) return 'Please sign in again.'
   if (status === 403) return "You don't have access to that."
   if (status === 404) return "That isn't here any more. It may have been moved or finished."
