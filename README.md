@@ -220,6 +220,9 @@ The screens' table logic (sorting, finding, totals, CSV) has its own quick tests
 cd client && npm test
 ```
 
+Click-through tests in a real browser live in `e2e/` and are optional: start Workflow God with the
+dev profile, then `cd e2e && npm run setup` once and `npm test`. See `e2e/README.md`.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
