@@ -82,7 +82,7 @@ function Records({ app }: { app: string }) {
   const [status, setStatus] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [ret, setRet] = useState<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null } | null>(null)
+  const [ret, setRet] = useState<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null; onHold: number } | null>(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { api.retention().then(setRet).catch(() => setRet(null)) }, [])
@@ -116,6 +116,7 @@ function Records({ app }: { app: string }) {
             ? <>Finished cases are removed {ret.days} days after they finish, with their history and files. {ret.dueNow > 0 ? `${ret.dueNow} ${ret.dueNow === 1 ? 'is' : 'are'} due now. ` : 'None are due now. '}
               {ret.dueNow > 0 && <button className="btn ghost sm" disabled={busy} onClick={runNow}><Icon.trash /> Remove them now</button>}</>
             : <>Finished cases are kept for ever. To remove them after a while, set <span className="mono">WG_RETENTION_FINISHED_CASE_DAYS</span> on the server.</>}
+          {ret.onHold > 0 && <> {ret.onHold} {ret.onHold === 1 ? 'case is' : 'cases are'} on hold and never removed.</>}
         </p>
       )}
       {msg && <p className="small" role="status">{msg}</p>}

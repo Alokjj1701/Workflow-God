@@ -44,6 +44,8 @@ public class AdminHistory {
             Map.entry("case.exported", new String[]{"cases", "Exported a case"}),
             Map.entry("cases.exported", new String[]{"cases", "Exported cases as CSV"}),
             Map.entry("cases.purged", new String[]{"cases", "Removed old finished cases"}),
+            Map.entry("case.held", new String[]{"cases", "Put a case on hold"}),
+            Map.entry("case.unheld", new String[]{"cases", "Took a case off hold"}),
             Map.entry("task.assigned", new String[]{"cases", "Gave a task to someone"}),
             Map.entry("tasks.reassigned", new String[]{"cases", "Gave many tasks to someone"}),
             Map.entry("tasks.released", new String[]{"cases", "Put tasks back in team queues"}),

@@ -42,7 +42,8 @@ What every app gets:
 - **Records.** Admins download any case as one file with everything about it (answers, tasks, history,
   comments), and cases as a CSV spreadsheet from Reports. Cells that look like spreadsheet formulas are
   kept as text. Finished cases can be removed after a set number of days (`WG_RETENTION_FINISHED_CASE_DAYS`,
-  off by default); a case goes only when it and all its sub-cases are finished. Exports and removals are
+  off by default); a case goes only when it and all its sub-cases are finished and none is **on hold** (admins
+  put a case on hold from its page, with a reason, for an audit or legal matter). Exports, holds and removals are
   in History.
 - **Keyboard and screen readers.** A skip link past the top bar, focus moves to each new page, every box
   on a task form is tied to its label, help text and error (grid cells say their column and row), required

@@ -300,7 +300,10 @@ export const api = {
   fileUrl: (id: string) => `/api/files/${id}`,
   caseExportUrl: (id: string) => `/api/admin/cases/${id}/export`,
   casesCsvUrl: (o: { app?: string; status?: string; from?: string; to?: string }) => '/api/admin/export/cases.csv' + qs(o),
-  retention: () => call<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null }>('GET', '/admin/retention'),
+  retention: () => call<{ days: number; on: boolean; dueNow: number; oldestFinished: string | null; onHold: number }>('GET', '/admin/retention'),
+  caseHold: (id: string) => call<{ onHold: boolean; reason: string | null; by: string | null; at: string | null }>('GET', `/admin/cases/${id}/hold`),
+  setCaseHold: (id: string, hold: boolean, reason: string) =>
+    call<{ onHold: boolean; reason: string | null; by: string | null; at: string | null }>('PUT', `/admin/cases/${id}/hold`, { hold, reason }),
   runRetention: () => call<{ removed: number }>('POST', '/admin/retention/run'),
 }
 

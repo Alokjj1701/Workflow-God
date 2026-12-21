@@ -81,6 +81,7 @@ class RecordsFlowTest {
         String oldActive = started();
         String oldParent = started();
         String activeChild = started();
+        String heldDone = started();
 
         // A file on the old finished case.
         JsonNode c = ok(call("asha", HttpMethod.GET, "/api/cases/" + oldDone, null));
@@ -98,6 +99,12 @@ class RecordsFlowTest {
 
         finish(oldDone, 40);
         finish(recentDone, 5);
+        finish(heldDone, 40);
+        assertThat(call("meera", HttpMethod.PUT, "/api/admin/cases/" + heldDone + "/hold", Map.of("hold", true, "reason", " ")).getStatusCode().value()).isEqualTo(422);
+        assertThat(call("asha", HttpMethod.PUT, "/api/admin/cases/" + heldDone + "/hold", Map.of("hold", true, "reason", "Audit")).getStatusCode().value()).isEqualTo(403);
+        JsonNode held = ok(call("meera", HttpMethod.PUT, "/api/admin/cases/" + heldDone + "/hold", Map.of("hold", true, "reason", "Internal audit 2027")));
+        assertThat(held.path("onHold").asBoolean()).isTrue();
+        assertThat(held.path("by").asText()).isEqualTo("Meera Iyer");
         jdbc.update("update cases set updated_at = now() - interval '40 days' where id = ?", UUID.fromString(oldActive));
         finish(oldParent, 40);
         jdbc.update("update cases set parent_id = ?, updated_at = now() - interval '40 days' where id = ?", UUID.fromString(oldParent), UUID.fromString(activeChild));
@@ -112,10 +119,13 @@ class RecordsFlowTest {
         assertThat(Files.exists(Path.of(fileDir, oldDone))).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from case_comments where case_id = ?", Integer.class, UUID.fromString(oldDone))).isZero();
         assertThat(exists(recentDone)).isTrue();
+        assertThat(exists(heldDone)).as("a case on hold stays").isTrue();
+        ok(call("meera", HttpMethod.PUT, "/api/admin/cases/" + heldDone + "/hold", Map.of("hold", false)));
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/cases/" + heldDone + "/hold", null)).path("onHold").asBoolean()).isFalse();
         assertThat(exists(oldActive)).isTrue();
         assertThat(exists(oldParent)).as("a finished case with a running sub-case stays").isTrue();
         assertThat(exists(activeChild)).isTrue();
-        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?group=cases", null)).toString()).contains("Removed old finished cases");
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history?group=cases", null)).toString()).contains("Removed old finished cases", "Put a case on hold", "Took a case off hold");
     }
 
     private String started() {

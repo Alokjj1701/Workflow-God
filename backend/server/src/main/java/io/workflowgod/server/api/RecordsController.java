@@ -31,10 +31,12 @@ public class RecordsController {
 
     private final Export export;
     private final Retention retention;
+    private final Directory directory;
 
-    public RecordsController(Export export, Retention retention) {
+    public RecordsController(Export export, Retention retention, Directory directory) {
         this.export = export;
         this.retention = retention;
+        this.directory = directory;
     }
 
     private static void admin(Directory.Person me) {
@@ -71,6 +73,28 @@ public class RecordsController {
         w.write('\uFEFF'); // so spreadsheet programs read the file as UTF-8
         export.casesCsv(w, app, status, from, to, me.asUser());
         w.flush();
+    }
+
+    public record HoldBody(boolean hold, String reason) {
+    }
+
+    /** Whether a case is on hold (kept from the retention clean-up) and why. */
+    @GetMapping("/cases/{id}/hold")
+    public Retention.Hold hold(Directory.Person me, @PathVariable UUID id) {
+        admin(me);
+        Retention.Hold h = retention.hold(id);
+        if (h == null) {
+            throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no such case");
+        }
+        return h;
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/cases/{id}/hold")
+    public Retention.Hold setHold(Directory.Person me, @PathVariable UUID id, @org.springframework.web.bind.annotation.RequestBody HoldBody body) {
+        admin(me);
+        String label = retention.setHold(id, body.hold(), body.reason(), me.id());
+        directory.log(me.id(), body.hold() ? "case.held" : "case.unheld", id.toString(), label + (body.hold() ? ": " + body.reason().strip() : ""));
+        return retention.hold(id);
     }
 
     /** The retention setting and how many finished cases it would remove now. */

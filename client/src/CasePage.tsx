@@ -146,6 +146,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
       </div>
       {me?.admin && !c.canReopen && <p className="muted small" style={{ marginTop: 18 }}>This case can't be reopened right now.</p>}
       {me?.admin && <p className="muted small" style={{ marginTop: 12 }}><a href={api.caseExportUrl(c.id)} download><Icon.upload /> <u>Export this case</u></a> (everything about it, as a file)</p>}
+      {me?.admin && <HoldControl caseId={c.id} />}
     </div>
   )
 }
@@ -439,4 +440,43 @@ function withMentions(text: string, told: string[]) {
     const id = p.startsWith('@') ? p.slice(1).replace(/[._-]+$/, '') : ''
     return id && told.includes(id) ? <b key={i} className="mention">{p}</b> : <span key={i}>{p}</span>
   })
+}
+
+// Admins: keep a case from being removed by the clean-up of old finished cases (an audit, a legal matter).
+function HoldControl({ caseId }: { caseId: string }) {
+  const [hold, setHold] = useState<{ onHold: boolean; reason: string | null; by: string | null; at: string | null } | null>(null)
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => { api.caseHold(caseId).then(setHold).catch(() => setHold(null)) }, [caseId])
+  if (!hold) return null
+  const save = async (on: boolean) => {
+    setError('')
+    try {
+      setHold(await api.setCaseHold(caseId, on, reason.trim()))
+      setOpen(false)
+      setReason('')
+      haptic('success')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  if (hold.onHold) {
+    return (
+      <p className="muted small" style={{ marginTop: 8 }} role="status">
+        <Icon.lock /> On hold{hold.by && <> by {hold.by}</>}{hold.at && <> {ago(hold.at)}</>}: {hold.reason}. It won't be removed by the clean-up of old cases.{' '}
+        <button className="btn ghost sm" onClick={() => save(false)}>Take off hold</button>
+        {error && <span className="field-error"><Icon.alert />{error}</span>}
+      </p>
+    )
+  }
+  if (!open) return <p className="muted small" style={{ marginTop: 8 }}><button className="btn ghost sm" onClick={() => setOpen(true)}><Icon.lock /> Put on hold</button> (keep it from the clean-up of old cases)</p>
+  return (
+    <div className="d-inline" style={{ marginTop: 8, gap: 8, display: 'flex', flexWrap: 'wrap' }}>
+      <input className="input sm" autoFocus maxLength={500} placeholder="Why, e.g. internal audit 2027" aria-label="Why the case is on hold" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <button className="btn primary sm" disabled={!reason.trim()} onClick={() => save(true)}><Icon.check /> Put on hold</button>
+      <button className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
+      {error && <span className="field-error" role="alert"><Icon.alert />{error}</span>}
+    </div>
+  )
 }
