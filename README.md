@@ -36,6 +36,10 @@ What every app gets:
   menu): name the workspace, add people, put them in teams, make the first workflow, try a case, and
   tell people how to sign in (with a ready-to-copy message). Each step ticks itself off from what's in
   the workspace. The workspace name shows on the sign-in page and at the top of every screen.
+- **Build guide in the designer.** Above the designer, six plain steps every workflow needs (say what
+  it's for, set up teams, lay out the steps, ask the questions, check and preview, publish), ticked
+  off from the draft itself. Each one says why it matters and jumps to where it's done; it folds away
+  once you know your way around. Empty lists explain what goes in them.
 - **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
   last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
   Search it, open one in the designer, or **pause new cases** while you fix something (running cases

@@ -10,6 +10,8 @@ import FilesTab from './FilesTab'
 import Flow from './Flow'
 import Report from './Report'
 import OlderVersions from './OlderVersions'
+import BuildGuide from './BuildGuide'
+import { guideSteps } from './guide'
 import PeopleTab, { PEOPLE_FILE } from './PeopleTab'
 import SettingsTab from './SettingsTab'
 import StepInspector from './StepInspector'
@@ -336,6 +338,17 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
       )}
 
       {apps.find((a) => a.selected) && <OlderVersions appKey={apps.find((a) => a.selected)!.key} bump={version} />}
+
+      {apps.find((a) => a.selected) && m.app && (
+        <BuildGuide appKey={apps.find((a) => a.selected)!.key}
+          steps={guideSteps(m, m.workflows[m.app.start], { errors, failing, checked: !!check && !checkError }, changed.length)}
+          onGo={(t) => {
+            if (t === 'review') { setReport(true); return }
+            setTab(t.tab); setFocusFile(undefined)
+            if (t.select) { setWPick(m.app?.start || ''); setSelected(t.select) }
+            else if (t.tab === 'flow' && m.workflows[m.app?.start || '']?.steps.length === 0) setAdding({ after: null })
+          }} />
+      )}
 
       <div className="d-tabs">
         <Pills value={tab} onChange={(t) => { setTab(t); setFocusFile(undefined) }} options={[['flow', 'Flow'], ['fields', 'Questions'], ['people', 'People'], ['settings', 'App & teams'], ['files', 'Files']]} />
