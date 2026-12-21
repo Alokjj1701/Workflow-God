@@ -121,7 +121,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
           {c.answers.length === 0 ? <p className="muted">Nothing yet.</p> : (
             <dl className="answers">
               {c.answers.map((a) => (
-                <div key={a.key} className={a.display.length > 48 || a.type === 'table' || a.type === 'file' ? 'wide' : undefined}>
+                <div key={a.key} className={a.display.length > 48 || (typeof a.value === 'string' && (a.value.length > 48 || a.value.includes('\n'))) || a.type === 'long_text' || a.type === 'table' || a.type === 'file' ? 'wide' : undefined}>
                   <dt>{a.label}</dt>
                   <AnswerValue a={a} />
                 </div>
@@ -165,8 +165,21 @@ function AnswerValue({ a }: { a: Answer }) {
   if (a.type === 'table' && Array.isArray(a.value)) {
     return <dd><ReadTable label={a.label} columns={a.columns} rows={a.value as Record<string, unknown>[]} /></dd>
   }
-  if (a.type === 'file' || a.type === 'multi_choice' || a.type === 'yes_no' || a.type === 'date') return <dd>{show(a, a.value)}</dd>
+  if (a.type === 'file' || a.type === 'multi_choice' || a.type === 'yes_no' || a.type === 'date' || a.type === 'money' || a.type === 'number') return <dd>{show(a, a.value)}</dd>
+  // Text is shown in full, line breaks kept (the short "display" form is cut at 80 characters, for the history).
+  if (typeof a.value === 'string') return <LongText text={a.value} />
   return <dd className={typeof a.value === 'number' ? 'mono' : undefined}>{a.display}</dd>
+}
+
+function LongText({ text }: { text: string }) {
+  const [all, setAll] = useState(false)
+  const long = text.length > 700 || text.split('\n').length > 10
+  return (
+    <dd className="answer-text">
+      <div className={long && !all ? 'clamped' : undefined}>{text}</div>
+      {long && <button type="button" className="link-btn small" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
+    </dd>
+  )
 }
 
 // Admin tool: move a running case (and its sub-cases) to the newest design, when nothing it has done is affected.
