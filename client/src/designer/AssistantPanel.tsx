@@ -156,7 +156,12 @@ export default function AssistantPanel({ onClose, onDraftChanged, onReview }: {
     }
   }
   const removeKey = async () => {
-    await api.deleteApiKey()
+    try {
+      await api.deleteApiKey()
+    } catch (e) {
+      setKeyError((e as ApiError).message)
+      return
+    }
     setStatus((s) => s && { ...s, hasKey: false, last4: null, keyAddedAt: null })
     setSettings(false)
   }

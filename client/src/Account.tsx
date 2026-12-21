@@ -21,8 +21,12 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
   const [open, setOpen] = useState(false)
   const ref = useClickAway(open, () => setOpen(false))
   const toggleEmail = async () => {
-    onChange(await api.preferences(!me.emailNotifications))
-    haptic('success')
+    try {
+      onChange(await api.preferences(!me.emailNotifications))
+      haptic('success')
+    } catch {
+      haptic('warn')
+    }
   }
   return (
     <div className={'switcher' + (open ? ' open' : '')} ref={ref}>
@@ -87,8 +91,11 @@ export function NotificationBell() {
   const refresh = () => api.counts().then((c) => setUnread(c.unreadNotifications)).catch(() => {})
   useEffect(() => {
     refresh()
-    const t = window.setInterval(refresh, 30_000)
-    return () => window.clearInterval(t)
+    // Only while the tab is in view, and at once when it comes back, so hidden tabs don't keep asking.
+    const tick = () => { if (document.visibilityState === 'visible') refresh() }
+    const t = window.setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [])
   useEffect(() => {
     if (open) api.notifications().then(setItems).catch(() => setItems([]))
@@ -101,7 +108,12 @@ export function NotificationBell() {
     go(n.runId ? `/runs/${n.runId}` : n.caseId ? `/cases/${n.caseId}` : '/')
   }
   const readAll = async () => {
-    await api.readAllNotices()
+    try {
+      await api.readAllNotices()
+    } catch {
+      haptic('warn')
+      return
+    }
     setItems((xs) => xs?.map((x) => ({ ...x, readAt: x.readAt || new Date().toISOString() })) ?? null)
     setUnread(0)
     haptic('success')
