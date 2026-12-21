@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, DesignFile, WorkflowFile } from '../api'
-import { Callout, Icon, haptic } from '../ui'
+import { Callout, Icon, haptic, Scrim } from '../ui'
 
 type Template = { key: string; name: string; description: string }
 
@@ -51,7 +51,7 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
   }
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+    <Scrim onClose={onClose}>
       <section className="modal glass d-pad new-workflow" role="dialog" aria-modal="true" aria-labelledby="nw-h">
         <div className="sheet-head">
           <span className="sheet-icon"><Icon.flow /></span>
@@ -103,6 +103,6 @@ export default function NewWorkflow({ onClose, onDone }: { onClose: () => void; 
             : <button className="btn primary" disabled={busy || name.trim().length < 3} onClick={create}>{busy ? <Icon.spinner /> : <Icon.check />} Make the workflow</button>}
         </div>
       </section>
-    </div>
+    </Scrim>
   )
 }

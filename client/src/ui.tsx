@@ -138,6 +138,42 @@ export function PersonSwitcher({ people, value, onChange }: { people: Person[]; 
 }
 
 // ── Bits ─────────────────────────────────────────────────────────────────────
+/**
+ * The dimmed backdrop behind a pop-up box or side sheet. It moves keyboard focus into the box,
+ * keeps Tab inside it, closes on Escape (and on a click outside, unless backdropCloses is false),
+ * and puts focus back where it was when the box closes.
+ */
+export function Scrim({ onClose, className, backdropCloses = true, children }: { onClose: () => void; className?: string; backdropCloses?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    const box = ref.current
+    if (box && !box.contains(document.activeElement)) {
+      const first = box.querySelector<HTMLElement>('[autofocus], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+      ;(first || box.querySelector<HTMLElement>('[role="dialog"]'))?.focus({ preventScroll: true })
+    }
+    return () => { if (back && document.contains(back)) back.focus({ preventScroll: true }) }
+  }, [])
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close.current() }
+    if (e.key !== 'Tab' || !ref.current) return
+    const all = Array.from(ref.current.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null)
+    if (!all.length) return
+    const first = all[0], last = all[all.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+  return (
+    <div ref={ref} className={'report-scrim' + (className ? ' ' + className : '')} onKeyDown={keys}
+      onClick={backdropCloses ? (e) => { if (e.target === e.currentTarget) close.current() } : undefined}>
+      {children}
+    </div>
+  )
+}
+
 export function Callout({ kind, children }: { kind: 'note' | 'error' | 'info'; children: ReactNode }) {
   const I = kind === 'error' ? Icon.alert : kind === 'note' ? Icon.flag : Icon.lock
   return <div className={'callout ' + kind} role={kind === 'error' ? 'alert' : undefined}><I />{children}</div>

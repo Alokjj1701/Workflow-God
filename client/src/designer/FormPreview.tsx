@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, Section } from '../api'
 import FieldInput from '../FieldInput'
-import { Callout, Icon, Skeleton } from '../ui'
+import { Callout, Icon, Skeleton, Scrim } from '../ui'
 import { Draft } from './model'
 
 type Preview = {
@@ -31,7 +31,7 @@ export default function FormPreview({ draft, steps, first, onClose }: {
   const at = steps.findIndex((s) => s.key === task)
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+    <Scrim onClose={onClose}>
       <aside className="report glass preview-sheet" role="dialog" aria-modal="true" aria-label="Preview the form">
         <div className="insp-head">
           <div style={{ minWidth: 0 }}>
@@ -83,6 +83,6 @@ export default function FormPreview({ draft, steps, first, onClose }: {
           )}
         </div>
       </aside>
-    </div>
+    </Scrim>
   )
 }

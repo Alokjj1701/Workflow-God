@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, Me, WorkflowSummary } from '../api'
-import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive } from '../ui'
+import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive, Scrim } from '../ui'
 import NewWorkflow from '../designer/NewWorkflow'
 
 const NONE = '\u0000none'
@@ -200,7 +200,7 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
   }
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+    <Scrim onClose={onClose}>
       <section className="modal glass d-pad" role="dialog" aria-modal="true" aria-labelledby="wf-h">
         <div className="sheet-head">
           <span className="sheet-icon"><Icon.gear /></span>
@@ -257,6 +257,6 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
           <button className="btn primary" disabled={busy} onClick={save}>{busy ? <Icon.spinner /> : <Icon.check />} Save</button>
         </div>
       </section>
-    </div>
+    </Scrim>
   )
 }

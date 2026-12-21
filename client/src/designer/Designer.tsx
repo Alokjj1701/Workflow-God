@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { YAMLSeq } from 'yaml'
 import NewWorkflow from './NewWorkflow'
 import { api, ApiError, CheckView, DesignApp, DesignProblem, Me } from '../api'
-import { Callout, Icon, Skeleton, haptic, whileLive } from '../ui'
+import { Callout, Icon, Skeleton, haptic, whileLive, Scrim } from '../ui'
 import { Chips, Pills, Row, Select, Switch, Text } from './controls'
 import FieldsTab, { NewField } from './FieldsTab'
 import FilesTab from './FilesTab'
@@ -386,12 +386,12 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
 
       {adding && w && <AddStep m={m} wKey={w.key} after={adding.after} update={update} onClose={() => setAdding(null)} onCreated={(k) => { setAdding(null); setSelected(k); setTab('flow') }} />}
       {fieldThen && (
-        <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) setFieldThen(null) }}>
+        <Scrim onClose={() => setFieldThen(null)}>
           <div className="glass modal">
             <NewField m={m} draft={draft} update={update} onCancel={() => setFieldThen(null)}
               onCreated={(k) => { const then = fieldThen; setFieldThen(null); setTimeout(() => then(k), 0) }} />
           </div>
-        </div>
+        </Scrim>
       )}
       {report && <Report check={check} checking={checking} changed={changed} error={checkError} publishing={publishing}
         onJump={jump} onPublish={publish} onClose={() => setReport(false)}
@@ -448,7 +448,7 @@ function AddStep({ m, wKey, after, update, onClose, onCreated }: {
   }
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <Scrim onClose={onClose}>
       <div className="glass modal d-pad">
         <div className="eyebrow">New step</div>
         <h2 className="h" style={{ margin: '8px 0 18px' }}>{title || 'Untitled step'}</h2>
@@ -467,6 +467,6 @@ function AddStep({ m, wKey, after, update, onClose, onCreated }: {
           <button className="btn primary" disabled={!title.trim() || !group} onClick={create}><Icon.plus /> Add step</button>
         </div>
       </div>
-    </div>
+    </Scrim>
   )
 }

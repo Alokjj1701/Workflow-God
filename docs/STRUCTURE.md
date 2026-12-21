@@ -50,7 +50,7 @@ environment variable.
 | `confirm.tsx` | `askFirst()` and `tell()`: the app's own are-you-sure box. Use these, not the browser's `confirm` or `alert`. |
 | `admin/` | Workflows, People, Open work, Reports, History, Connections, Set-up. |
 | `designer/` | The designer: flow, step panel, questions, settings, build guide, preview, review and publish, the chat. |
-| `ui.tsx`, `styles.css`, `theme.ts` | Shared pieces, the look, light and dark. |
+| `ui.tsx`, `styles.css`, `theme.ts` | Shared pieces (including `Scrim` for any pop-up box or side sheet, `useTitle`, `whileLive`), the look, light and dark. |
 
 ## Adding things
 

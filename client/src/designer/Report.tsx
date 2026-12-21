@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckView, DesignProblem } from '../api'
-import { Icon } from '../ui'
+import { Icon, Scrim } from '../ui'
 
 const KIND: Record<string, [string, string]> = {
   SMALL: ['Small', 'good'],
@@ -29,7 +29,7 @@ export default function Report({ check, checking, changed, error, publishing, on
   else [headline, tone] = ['Ready to publish', 'good']
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <Scrim onClose={onClose}>
       <aside className="report glass" role="dialog" aria-label="Review and publish">
         <div className="insp-head">
           <div>
@@ -113,7 +113,7 @@ export default function Report({ check, checking, changed, error, publishing, on
           </div>
         </div>
       </aside>
-    </div>
+    </Scrim>
   )
 }
 

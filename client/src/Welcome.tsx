@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, Me } from './api'
-import { Icon, haptic } from './ui'
+import { Icon, haptic, Scrim } from './ui'
 
 type Slide = { icon: JSX.Element; title: string; body: string[] }
 
@@ -54,7 +54,7 @@ export default function Welcome({ me, onDone }: { me: Me; onDone: (m: Me) => voi
   }
 
   return (
-    <div className="report-scrim welcome-scrim" onKeyDown={(e) => { if (e.key === 'Escape') finish() }}>
+    <Scrim onClose={finish} className="welcome-scrim" backdropCloses={false}>
       <section className="modal glass d-pad welcome" role="dialog" aria-modal="true" aria-labelledby="wc-h" aria-describedby="wc-b">
         <div className="welcome-art" aria-hidden="true"><span className="icon-well">{s.icon}</span></div>
         <div className="muted small">{at + 1} of {slides.length}</div>
@@ -72,6 +72,6 @@ export default function Welcome({ me, onDone }: { me: Me; onDone: (m: Me) => voi
               : <button className="btn primary" disabled={busy} onClick={() => finish('#/')}>{busy ? <Icon.spinner /> : <Icon.check />} Go to my work</button>}
         </div>
       </section>
-    </div>
+    </Scrim>
   )
 }
