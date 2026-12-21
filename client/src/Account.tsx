@@ -21,6 +21,9 @@ function useClickAway(open: boolean, close: () => void) {
 export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m: Me) => void; onSignOut: (everywhere?: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useClickAway(open, () => setOpen(false))
+  // Only offered where people sign in with a Workflow God password, not only with a company account.
+  const [passwords, setPasswords] = useState(false)
+  useEffect(() => { api.authOptions().then((o) => setPasswords(o.passwordLogin)).catch(() => {}) }, [])
   const toggleEmail = async () => {
     try {
       onChange(await api.preferences(!me.emailNotifications))
@@ -50,6 +53,12 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
             <span className="track" />
             <span>Email me about new tasks{!me.email && <span className="muted small"> (no email address on file)</span>}</span>
           </label>
+          {passwords && (
+            <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); go('/password') }}>
+              <span className="icon-well sm"><Icon.lock /></span>
+              <span><div className="who-name">Change password</div><div className="who-role">Signs you out everywhere else</div></span>
+            </button>
+          )}
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); go('/away') }}>
             <span className="icon-well sm"><Icon.clock /></span>
             <span><div className="who-name">Out of office</div><div className="who-role">{me.away ? `${me.away.now ? 'Away' : 'Away from ' + me.away.startsOn} until ${me.away.endsOn}` : 'Hand your tasks to someone while you are away'}</div></span>

@@ -4,7 +4,7 @@ import Home from './Home'
 import CasePage from './CasePage'
 import TaskPage from './TaskPage'
 import { setCurrency } from './money'
-import { ConfirmHost } from './confirm'
+import { ConfirmHost, tell } from './confirm'
 import SetupPage from './admin/Setup'
 import Welcome from './Welcome'
 import AwayPage from './Away'
@@ -125,6 +125,7 @@ export default function App() {
   else if (r[0] === 'admin') page = !me.admin ? <Callout kind="info">This page is for admins. Ask one of your admins if you need something changed.</Callout>
     : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows key={r[2] || ''} me={me} startNew={r[2] === 'new'} /> : r[1] === 'setup' ? <SetupPage me={me} onSaved={(s) => setMe({ ...me, workspace: s.workspace, currency: s.currency })} /> : <Users key={r[3] || ''} me={me} editId={r[2] === 'edit' ? r[3] : undefined} />
   else if (r[0] === 'away') page = <AwayPage me={me} onChange={setMe} />
+  else if (r[0] === 'password') page = <ChoosePassword me={me} onCancel={() => go('/')} onDone={(m) => { setMe(m); go('/'); tell('Password changed', 'Anywhere else you were signed in has been signed out.') }} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
   else page = <Home key={bump} me={me} />
 
