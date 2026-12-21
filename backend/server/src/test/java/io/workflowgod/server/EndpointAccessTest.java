@@ -64,6 +64,22 @@ class EndpointAccessTest {
 
     @Autowired TestRestTemplate http;
     @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void theGuessingPauseHoldsAcrossServers() {
+        io.workflowgod.server.auth.LoginLimiter serverA = new io.workflowgod.server.auth.LoginLimiter(5, jdbc);
+        io.workflowgod.server.auth.LoginLimiter serverB = new io.workflowgod.server.auth.LoginLimiter(5, jdbc);
+        String address = "203.0.113." + (int) (Math.random() * 200);
+        jdbc.update("delete from login_failures where address = ?", address);
+        for (int i = 0; i < 5; i++) {
+            serverA.failed(address);
+        }
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> serverB.check(address))
+                .hasMessageContaining("Too many wrong passwords");
+        jdbc.update("delete from login_failures where address = ?", address);
+        serverB.check(address);
+    }
 
     record Call(HttpMethod method, String path) {
     }

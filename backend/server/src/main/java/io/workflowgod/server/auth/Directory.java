@@ -18,7 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The user directory: everyone who can sign in, their groups and their role. Plain SQL.
- * People are looked up on every request, so a small cache keeps that cheap; any change clears it.
+ * People are looked up on every request, so a small cache keeps that cheap; any change clears it on
+ * this server, and entries are read again after {@link #CACHE_TTL} so a change made on another server
+ * (someone switched off, a new role) is seen within seconds.
  */
 @Repository
 public class Directory {
@@ -40,7 +42,12 @@ public class Directory {
     }
 
     private final JdbcTemplate jdbc;
-    private final Map<String, Optional<Person>> cache = new ConcurrentHashMap<>();
+    static final java.time.Duration CACHE_TTL = java.time.Duration.ofSeconds(15);
+
+    private record Cached(Optional<Person> person, long loadedAt) {
+    }
+
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private final AdminHistory history;
 
@@ -76,7 +83,14 @@ public class Directory {
         if (id == null) {
             return Optional.empty();
         }
-        return cache.computeIfAbsent(id, k -> jdbc.query(SELECT + " where u.id = ?", rs -> rs.next() ? Optional.of(row(rs)) : Optional.empty(), k));
+        long now = System.nanoTime();
+        Cached c = cache.get(id);
+        if (c == null || now - c.loadedAt() > CACHE_TTL.toNanos()) {
+            Optional<Person> p = jdbc.query(SELECT + " where u.id = ?", rs -> rs.next() ? Optional.of(row(rs)) : Optional.<Person>empty(), id);
+            c = new Cached(p, now);
+            cache.put(id, c);
+        }
+        return c.person();
     }
 
     /** Finds by id or email, for signing in. */

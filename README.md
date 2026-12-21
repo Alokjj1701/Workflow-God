@@ -113,7 +113,7 @@ Security notes: passwords are stored as PBKDF2 hashes and must be at least 10 ch
 with numbers or symbols, and not be a common password or the person's own name or id. Sign-ins are
 random tokens stored hashed; they end after `WG_SESSION_HOURS` without use and after 30 days at most.
 Ten wrong passwords lock an account for 15 minutes, and 20 wrong passwords from one network address in
-10 minutes pause sign-in from it (`WG_LOGIN_FAILURES_PER_ADDRESS`; behind a proxy also set
+10 minutes pause sign-in from it, counted across all servers (`WG_LOGIN_FAILURES_PER_ADDRESS`; behind a proxy also set
 `server.forward-headers-strategy: framework`). Every page and API call checks the person's role and
 teams, and admin addresses are locked a second time before they reach their handler; a test calls
 every address signed out and as a worker to prove it. Browser changes need the screens' own header and,
