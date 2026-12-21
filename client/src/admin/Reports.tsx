@@ -24,13 +24,16 @@ export default function Reports({ me }: { me: Me }) {
         {r && <div className="hero-meta"><span>Read {ago(r.at)}</span></div>}
       </section>
       {me.apps.length > 1 && (
-        <div className="filter-chips" role="group" aria-label="App">
+        <div className="filter-chips" role="group" aria-label="Workflow">
           {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (app === a.key ? ' on' : '')} aria-pressed={app === a.key} onClick={() => setApp(a.key)}>{a.name}</button>)}
         </div>
       )}
       {error && <Callout kind="error">{error}</Callout>}
       {!r ? <div className="card glass"><Skeleton rows={5} /></div> : (
         <>
+          {r.totals.running === 0 && r.totals.completed === 0 && r.totals.rejected === 0 && r.totals.startedLast30 === 0 && (
+            <Callout kind="note">No cases for this workflow yet. These figures fill in as people start and finish cases; you can start one from your home screen to try it.</Callout>
+          )}
           <div className="stat-grid">
             <Stat label="Running cases" value={r.totals.running} />
             <Stat label="Open tasks" value={r.totals.openTasks} sub={r.totals.overdueTasks ? `${r.totals.overdueTasks} overdue` : 'none overdue'} hot={r.totals.overdueTasks > 0} />
