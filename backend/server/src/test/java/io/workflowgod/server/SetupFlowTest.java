@@ -101,6 +101,22 @@ class SetupFlowTest {
         assertThat(ok(call("requester2", HttpMethod.GET, "/api/me", null)).path("welcomed").asBoolean()).isTrue();
     }
 
+    @Test
+    void errorsComeBackInPlainWords() {
+        HttpHeaders h = TestLogin.sign(http, new HttpHeaders(), "requesters");
+        h.setContentType(MediaType.APPLICATION_JSON);
+        h.set("X-WG-Request", "1");
+        ResponseEntity<JsonNode> garbled = http.exchange("/api/cases", HttpMethod.POST, new HttpEntity<>("{not json", h), JsonNode.class);
+        assertThat(garbled.getStatusCode().value()).isEqualTo(400);
+        assertThat(garbled.getBody().path("message").asText()).isEqualTo("That request couldn't be read. Reload the page and try again");
+        ResponseEntity<JsonNode> nowhere = call("requesters", HttpMethod.GET, "/api/no-such-thing", null);
+        assertThat(nowhere.getStatusCode().value()).isEqualTo(404);
+        assertThat(nowhere.getBody().path("message").asText()).isEqualTo("There's nothing at that address");
+        ResponseEntity<JsonNode> wrongMethod = call("requesters", HttpMethod.DELETE, "/api/inbox", null);
+        assertThat(wrongMethod.getStatusCode().value()).isEqualTo(405);
+        assertThat(wrongMethod.getBody().toString()).doesNotContain("Exception", "trace", "springframework");
+    }
+
     private static JsonNode find(JsonNode list, String key) {
         for (JsonNode n : list) {
             if (key.equals(n.path("key").asText())) {

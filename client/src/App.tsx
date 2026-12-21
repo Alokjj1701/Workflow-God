@@ -86,7 +86,16 @@ export default function App() {
   }
 
   if (state === 'loading') return <div className="shell"><main><div className="glass card"><Skeleton title rows={3} /></div></main></div>
-  if (state === 'offline') return <div className="shell"><main><Callout kind="error">Cannot reach the server. Is it running on port 8080?</Callout></main></div>
+  if (state === 'offline') return (
+    <div className="shell"><main>
+      <section className="card glass offline">
+        <h1 className="h">Can't reach Workflow God right now</h1>
+        <p className="muted">It may be restarting, or your connection dropped. Nothing you've sent is lost.</p>
+        <button className="btn primary" onClick={() => { setState('loading'); load() }}>Try again</button>
+        {location.port === '5173' && <p className="muted small">While developing: is the server running on port 8080?</p>}
+      </section>
+    </main></div>
+  )
   if (state === 'signed-out') return <SignIn onSignedIn={signedIn} />
   if (state === 'change-password' || !me) return <ChoosePassword me={me} onDone={signedIn} onSignOut={signOut} />
 
@@ -94,7 +103,7 @@ export default function App() {
   let page
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
   else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
-  else if (r[0] === 'admin') page = !me.admin ? <Callout kind="error">Only admins can look after people.</Callout>
+  else if (r[0] === 'admin') page = !me.admin ? <Callout kind="info">This page is for admins. Ask one of your admins if you need something changed.</Callout>
     : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows key={r[2] || ''} me={me} startNew={r[2] === 'new'} /> : r[1] === 'setup' ? <SetupPage me={me} onNamed={(n) => setMe({ ...me, workspace: n })} /> : <Users key={r[3] || ''} me={me} editId={r[2] === 'edit' ? r[3] : undefined} />
   else if (r[0] === 'away') page = <AwayPage me={me} onChange={setMe} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />

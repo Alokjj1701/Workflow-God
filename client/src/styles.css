@@ -1693,3 +1693,4 @@ table.grid tr.row-error .grid-n { color: var(--coral); }
 .section-nav a:hover, .section-nav a:focus-visible { color: var(--text); background: rgb(var(--w) / 0.1); }
 .section-nav a .mono { color: var(--text-4); margin-right: 2px; }
 section.section[id^='sec-'] { scroll-margin-top: 130px; }
+.offline { max-width: 520px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }

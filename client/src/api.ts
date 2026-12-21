@@ -152,13 +152,30 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch('/api' + path, { method, headers, body: payload, credentials: 'same-origin' })
+  let res: Response
+  try {
+    res = await fetch('/api' + path, { method, headers, body: payload, credentials: 'same-origin' })
+  } catch {
+    throw new ApiError("Can't reach Workflow God right now. Check your connection, then try again. Nothing you typed is lost.", {}, 0)
+  }
   const text = await res.text()
   let data: any = null
   try { data = text ? JSON.parse(text) : null } catch { data = null }
   if (res.status === 401 || data?.code === 'PASSWORD_CHANGE_REQUIRED') onSignedOut(data?.code || 'SIGN_IN')
-  if (!res.ok) throw new ApiError(data?.message || `Something went wrong (${res.status})`, data?.fieldErrors || {}, res.status)
+  if (!res.ok) throw new ApiError(data?.message || plainStatus(res.status), data?.fieldErrors || {}, res.status)
   return data as T
+}
+
+/** A plain message for an answer that came back without one (for example from a proxy in between). */
+export function plainStatus(status: number): string {
+  if (status === 401) return 'Please sign in again.'
+  if (status === 403) return "You don't have access to that."
+  if (status === 404) return "That isn't here any more. It may have been moved or finished."
+  if (status === 409) return 'Someone changed this at the same time. Reload the page to see the latest.'
+  if (status === 413) return 'That is too big to send. Files can be up to 25 MB.'
+  if (status === 429) return 'Too many tries in a short time. Wait a minute, then try again.'
+  if (status === 502 || status === 503 || status === 504) return 'Workflow God is busy or restarting. Wait a moment, then try again.'
+  return `Something went wrong (${status}). Please try again.`
 }
 
 const qs = (o: Record<string, unknown>) => {
@@ -290,7 +307,7 @@ export const api = {
     })
     if (!res.ok || !res.body) {
       const data = await res.json().catch(() => null)
-      throw new ApiError(data?.message || `Something went wrong (${res.status})`, {}, res.status)
+      throw new ApiError(data?.message || plainStatus(res.status), {}, res.status)
     }
     const reader = res.body.getReader()
     const dec = new TextDecoder()
