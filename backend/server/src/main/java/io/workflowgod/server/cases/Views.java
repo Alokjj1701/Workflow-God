@@ -13,7 +13,7 @@ public final class Views {
     private Views() {
     }
 
-    public record AppRef(String key, String name, String description, boolean canStart) {
+    public record AppRef(String key, String name, String description, boolean canStart, String category, boolean paused) {
     }
 
     public record Me(String id, String name, String email, List<String> groups, boolean admin, boolean canStart, String role,

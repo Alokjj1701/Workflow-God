@@ -79,6 +79,11 @@ export default function Home({ me }: { me: Me }) {
   const shown = lists[tab]
   const overdue = (inbox || []).filter((i) => (i.mine || i.canClaim) && i.overdue).length
   const startable = me.apps.filter((a) => a.canStart)
+  const startGroups = useMemo(() => {
+    const m = new Map<string, typeof startable>()
+    for (const a of startable) m.set(a.category || '', [...(m.get(a.category || '') || []), a])
+    return [...m.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : b ? 1 : 0))
+  }, [me.apps])
   const firstName = me.name.split(' ')[0]
 
   return (
@@ -105,8 +110,10 @@ export default function Home({ me }: { me: Me }) {
       {startable.length > 0 && (
         <section className="card glass start-card">
           <div className="section-head"><h2 className="h">Start something new</h2></div>
+          {startGroups.map(([cat, apps]) => (<div key={cat} className="start-group">
+          {startGroups.length > 1 && <h3 className="wf-group-title">{cat || 'Other'}</h3>}
           <div className="start-grid">
-            {startable.map((a) => (
+            {apps.map((a) => (
               <button key={a.key} className="start-tile" onClick={() => start(a.key)} disabled={!!starting}>
                 <span className="icon-well">{starting === a.key ? <Icon.spinner /> : <Icon.plus />}</span>
                 <span>
@@ -116,6 +123,7 @@ export default function Home({ me }: { me: Me }) {
               </button>
             ))}
           </div>
+          </div>))}
         </section>
       )}
 

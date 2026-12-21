@@ -55,6 +55,8 @@ public class CaseService {
     private final io.workflowgod.server.auth.Away away;
     private final io.workflowgod.server.notify.Webhooks webhooks;
     private final org.springframework.transaction.support.TransactionTemplate tx;
+    @org.springframework.beans.factory.annotation.Autowired
+    private io.workflowgod.server.app.AppSettings appSettings;
     private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
@@ -87,9 +89,12 @@ public class CaseService {
     }
 
     public List<Views.AppRef> appRefs(User u) {
+        Map<String, io.workflowgod.server.app.AppSettings.Settings> all = appSettings.all();
         return apps.slots().stream().map(s -> {
             List<String> starters = s.current().app().whoCanStart();
-            return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(), starters.isEmpty() || u.inAny(starters));
+            var st = all.getOrDefault(s.key(), io.workflowgod.server.app.AppSettings.Settings.NONE);
+            return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(),
+                    !st.paused() && (starters.isEmpty() || u.inAny(starters)), st.category(), st.paused());
         }).toList();
     }
 
@@ -171,6 +176,9 @@ public class CaseService {
             key = startable.get(0).key();
         }
         AppRegistry.Slot slot = apps.slot(key);
+        if (appSettings.get(key).paused()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "New cases of " + slot.current().app().name() + " are paused for now. Ask an admin");
+        }
         Store store = new Store();
         Outcome out = Outcome.empty();
         UUID id = UUID.randomUUID();

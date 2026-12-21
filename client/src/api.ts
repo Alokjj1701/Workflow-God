@@ -1,6 +1,11 @@
 // Everything the screens know comes from the server. These types mirror its answers.
 
-export type AppRef = { key: string; name: string; description: string | null; canStart: boolean }
+export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean }
+export type WorkflowSummary = {
+  key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean
+  version: number; publishedAt: string | null; publishedBy: string | null; steps: number; whoCanStart: string[]
+  running: number; openTasks: number; overdue: number; finishedLast30: number; draftsBy: string[]
+}
 export type Me = {
   id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
   mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]
@@ -223,6 +228,9 @@ export const api = {
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
   designTemplates: () => call<{ key: string; name: string; description: string }[]>('GET', '/design/templates'),
   createDesignApp: (name: string, description: string, template: string) => call<DesignApp[]>('POST', '/design/apps', { name, description, template }),
+  workflows: () => call<{ workflows: WorkflowSummary[] }>('GET', '/admin/workflows').then((r) => r.workflows),
+  updateWorkflow: (key: string, body: { category?: string; owner?: string; paused?: boolean }) =>
+    call<{ workflows: WorkflowSummary[] }>('PUT', '/admin/workflows/' + encodeURIComponent(key), body).then((r) => r.workflows),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   views: (screen: string) => call<SavedView[]>('GET', '/me/views' + qs({ screen })),
   saveView: (screen: string, name: string, filters: SavedView['filters']) => call<SavedView>('PUT', '/me/views', { screen, name, filters }),

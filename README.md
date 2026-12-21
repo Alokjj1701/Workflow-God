@@ -32,6 +32,11 @@ What every app gets:
 - **New workflows from the screens.** Designer → **New workflow**: start from scratch (a working
   request-then-approval flow to build on) or from a copy of a workflow you already run, give it a name,
   and it opens in the designer. It's checked before it goes live; History records who made it.
+- **Workflows.** Admins see every workflow in one list, grouped by category: version and when it was
+  last published, who owns it, running cases, open and overdue tasks, and who has unpublished changes.
+  Search it, open one in the designer, or **pause new cases** while you fix something (running cases
+  carry on). Category, owner and pause are kept outside the design, so changing them publishes nothing;
+  categories also group the start tiles on everyone's home screen.
 - **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
   taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.
   Tasks that closed meanwhile are skipped with a reason; each move is in the case history and in History.
