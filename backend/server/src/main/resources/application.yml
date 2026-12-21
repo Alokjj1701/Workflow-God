@@ -8,11 +8,16 @@ spring:
   mail:
     host: ${WG_SMTP_HOST:}
     port: ${WG_SMTP_PORT:587}
-    username: ${WG_SMTP_USER:}
+    # WG_SMTP_USERNAME is what the README names; WG_SMTP_USER still works.
+    username: ${WG_SMTP_USERNAME:${WG_SMTP_USER:}}
     password: ${WG_SMTP_PASSWORD:}
     properties:
       mail.smtp.auth: ${WG_SMTP_AUTH:true}
       mail.smtp.starttls.enable: ${WG_SMTP_STARTTLS:true}
+  # The server has no built-in web pages; the screens are served from client-dir when it is set (see Screens).
+  web:
+    resources:
+      add-mappings: false
   jackson:
     deserialization:
       use-big-decimal-for-floats: true
@@ -48,7 +53,7 @@ workflow-god:
   # File types people may upload (extensions, comma separated). Empty means the safe default list:
   # pdf, pictures, office documents, text, csv, email and zip. Web pages, SVG and programs are never allowed.
   upload-types: ${WG_UPLOAD_TYPES:}
-  # Largest upload in MB. Keep spring.servlet.multipart above it.
+  # Largest upload in MB. The server's request size limit follows it.
   upload-max-mb: ${WG_UPLOAD_MAX_MB:25}
   # The organisation's time zone (for example Asia/Kolkata), used for out-of-office days and working hours.
   time-zone: ${WG_TIME_ZONE:}
@@ -61,8 +66,11 @@ workflow-god:
   secret-key: ${WG_SECRET_KEY:}
   # Where Claude Desktop and Claude Code reach this server (the MCP endpoint is <public-url>/mcp).
   public-url: ${WG_PUBLIC_URL:http://localhost:${server.port}}
-  # Where the designer opens, for links Claude gives the admin.
+  # Where people open the screens: used for links in emails and links Claude gives the admin.
   client-url: ${WG_CLIENT_URL:http://localhost:5173}
+  # The built screens (client/dist after npm run build). When set, this server serves them too,
+  # so one address does everything; set client-url to the server's own address then.
+  client-dir: ${WG_CLIENT_DIR:}
   # The script Claude Desktop runs to reach the MCP endpoint.
   bridge-path: ${WG_BRIDGE_PATH:../../tools/claude-desktop-bridge.mjs}
 

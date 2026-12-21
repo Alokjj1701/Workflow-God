@@ -127,11 +127,29 @@ It signs in as an admin (`ADMIN_USER`, default `admin`; it asks for the password
 the password `Test-User-2027` (`TEST_PASSWORD` to change it). Running it again changes nothing.
 Remove them any time from **People → Remove test people**. `test-data/make-test-users.py` makes the file.
 
+### Running it for your team
+
+For a real server, build both halves once and let the server serve the screens too, so people open
+one address and there is no second web server to run:
+
+```bash
+cd client && npm ci && npm run build && cd ..
+cd backend && mvn -q install -DskipTests && cd ..
+WG_CLIENT_DIR=$PWD/client/dist WG_CLIENT_URL=https://workflows.example.com WG_SECURE_COOKIES=true \
+  java -jar backend/server/target/workflow-god-server-0.1.0-SNAPSHOT.jar
+```
+
+Put it behind your usual HTTPS proxy or load balancer. Built files are cached by browsers for a year
+(their names change with each build) and the page itself is checked every time, so copying a new
+`client/dist` into place reaches people on their next visit, with no restart.
+
 ### Settings
 
 | Setting | What it does |
 | --- | --- |
 | `WG_APPS_DIR` | Folder of apps to run (default `apps`). `WG_APP_DIR` runs a single app instead. |
+| `WG_CLIENT_DIR` | The built screens (`client/dist`). When set, the server serves them at its own address. |
+| `WG_CLIENT_URL` | The address people open, used for links in emails (default `http://localhost:5173`). The server warns at start-up if email is on and this still points at localhost. |
 | `WG_SMTP_HOST`, `WG_SMTP_PORT`, `WG_SMTP_USERNAME`, `WG_SMTP_PASSWORD`, `WG_MAIL_FROM` | Send real email. Without a host, emails are written to the server log. |
 | `WG_EMAIL_GROUP_TASKS` | Email the whole team when a task lands in its queue (default on). |
 | `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
@@ -162,7 +180,7 @@ Uploads must be an allowed type and really be what their name says (a program re
 refused); names are cleaned, and files always download as attachments with a type the server chose.
 
 **Other systems** (an ERP, a script, a reporting tool) call the same `/api` addresses with an access
-token an admin makes on the **Tokens** screen: `Authorization: Bearer wgt_…`. A token acts as one person
+token an admin makes on the **Connections** screen: `Authorization: Bearer wgt_…`. A token acts as one person
 (make a person just for the system, such as `erp-bot`), only for what it was given: `read` (look),
 `start` (start cases), `work` (take, fill in and submit tasks, comment) and `admin` (admin addresses,
 only for an admin's token). Tokens never sign in, change passwords, make tokens or change designs; they

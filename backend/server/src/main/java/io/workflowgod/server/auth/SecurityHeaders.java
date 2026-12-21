@@ -1,6 +1,7 @@
 package io.workflowgod.server.auth;
 
 import io.workflowgod.server.WgProperties;
+import io.workflowgod.server.web.Screens;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,9 +25,11 @@ import java.io.IOException;
 public class SecurityHeaders extends OncePerRequestFilter {
 
     private final boolean https;
+    private final Screens screens;
 
-    public SecurityHeaders(WgProperties props) {
+    public SecurityHeaders(WgProperties props, Screens screens) {
         this.https = props.secure();
+        this.screens = screens;
     }
 
     @Override
@@ -43,6 +46,8 @@ public class SecurityHeaders extends OncePerRequestFilter {
         if (path.startsWith("/api/") || path.equals("/mcp")) {
             res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox");
             res.setHeader("Cache-Control", "no-store");
+        } else if (screens.pagePolicy() != null) {
+            res.setHeader("Content-Security-Policy", screens.pagePolicy());
         }
         chain.doFilter(req, res);
     }
