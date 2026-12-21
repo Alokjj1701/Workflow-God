@@ -1662,3 +1662,4 @@ main:focus { outline: none; }
 .case-now-bar { height: 4px; border-radius: 999px; background: rgb(var(--w) / 0.06); overflow: hidden; max-width: 420px; }
 .case-now-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5fb8af, var(--aqua)); }
 .case-now + .stepper { margin-top: 18px; }
+.start-search { max-width: 260px; }

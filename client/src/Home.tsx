@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SavedViewsBar } from './SavedViews'
 import { SetupCard } from './admin/Setup'
+import type { AppRef } from './api'
 import { api, CaseSummary, InboxItem, Me } from './api'
 import { go } from './App'
 import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic } from './ui'
@@ -80,11 +81,6 @@ export default function Home({ me }: { me: Me }) {
   const shown = lists[tab]
   const overdue = (inbox || []).filter((i) => (i.mine || i.canClaim) && i.overdue).length
   const startable = me.apps.filter((a) => a.canStart)
-  const startGroups = useMemo(() => {
-    const m = new Map<string, typeof startable>()
-    for (const a of startable) m.set(a.category || '', [...(m.get(a.category || '') || []), a])
-    return [...m.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : b ? 1 : 0))
-  }, [me.apps])
   const firstName = me.name.split(' ')[0]
 
   return (
@@ -110,30 +106,20 @@ export default function Home({ me }: { me: Me }) {
 
       {me.admin && <SetupCard />}
 
-      {startable.length > 0 && (
-        <section className="card glass start-card">
-          <div className="section-head"><h2 className="h">Start something new</h2></div>
-          {startGroups.map(([cat, apps]) => (<div key={cat} className="start-group">
-          {startGroups.length > 1 && <h3 className="wf-group-title">{cat || 'Other'}</h3>}
-          <div className="start-grid">
-            {apps.map((a) => (
-              <button key={a.key} className="start-tile" onClick={() => start(a.key)} disabled={!!starting}>
-                <span className="icon-well">{starting === a.key ? <Icon.spinner /> : <Icon.plus />}</span>
-                <span>
-                  <div className="row-title">{a.name}</div>
-                  {a.description && <div className="row-sub clamp-2">{a.description}</div>}
-                </span>
-              </button>
-            ))}
-          </div>
-          </div>))}
-        </section>
-      )}
+      {startable.length > 0 && <StartCard apps={startable} starting={starting} onStart={start} />}
 
-      {me.apps.length > 1 && (
+      {me.apps.length > 1 && me.apps.length <= 6 && (
         <div className="filter-chips" role="group" aria-label="Show work from">
           <button className={'tag chip-btn' + (!appFilter ? ' on' : '')} aria-pressed={!appFilter} onClick={() => setAppFilter('')}>All apps</button>
           {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (appFilter === a.key ? ' on' : '')} aria-pressed={appFilter === a.key} onClick={() => setAppFilter(a.key)}>{a.name}</button>)}
+        </div>
+      )}
+      {me.apps.length > 6 && (
+        <div className="filter-chips">
+          <select className="input sm" value={appFilter} onChange={(e) => setAppFilter(e.target.value)} aria-label="Show work from">
+            <option value="">Work from every workflow</option>
+            {[...me.apps].sort((a, b) => a.name.localeCompare(b.name)).map((a) => <option key={a.key} value={a.key}>{a.name}{a.retired ? ' (retired)' : ''}</option>)}
+          </select>
         </div>
       )}
 
@@ -234,5 +220,49 @@ export default function Home({ me }: { me: Me }) {
         )}
       </section>
     </div>
+  )
+}
+
+const FEW = 6
+
+// The tiles for starting a case. With many workflows: a search box, grouping by category,
+// and only the first few until you ask for all of them.
+function StartCard({ apps, starting, onStart }: { apps: AppRef[]; starting: string; onStart: (key: string) => void }) {
+  const [q, setQ] = useState('')
+  const [all, setAll] = useState(false)
+  const words = q.trim().toLowerCase()
+  const matching = apps.filter((a) => !words || `${a.name} ${a.description || ''} ${a.category || ''}`.toLowerCase().includes(words))
+  const limited = !all && !words && matching.length > FEW + 2
+  const shown = limited ? matching.slice(0, FEW) : matching
+  const groups = useMemo(() => {
+    const m = new Map<string, AppRef[]>()
+    for (const a of shown) m.set(a.category || '', [...(m.get(a.category || '') || []), a])
+    return [...m.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : b ? 1 : 0))
+  }, [shown.map((a) => a.key).join()])
+  return (
+    <section className="card glass start-card">
+      <div className="section-head">
+        <h2 className="h">Start something new</h2>
+        {apps.length > FEW && <input className="input sm start-search" type="search" placeholder="Find a workflow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a workflow to start" />}
+      </div>
+      {matching.length === 0 && <div className="muted small">Nothing matches “{q.trim()}”. Try another word.</div>}
+      {groups.map(([cat, list]) => (
+        <div key={cat} className="start-group">
+          {groups.length > 1 && <h3 className="wf-group-title">{cat || 'Other'}</h3>}
+          <div className="start-grid">
+            {list.map((a) => (
+              <button key={a.key} className="start-tile" onClick={() => onStart(a.key)} disabled={!!starting}>
+                <span className="icon-well">{starting === a.key ? <Icon.spinner /> : <Icon.plus />}</span>
+                <span>
+                  <div className="row-title">{a.name}</div>
+                  {a.description && <div className="row-sub clamp-2">{a.description}</div>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {limited && <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setAll(true)}>Show all {matching.length} workflows <Icon.down /></button>}
+    </section>
   )
 }
