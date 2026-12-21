@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, Away, AdminPerson, GroupInfo, ImportResult, Me } from '../api'
-import { Avatar, Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { Avatar, Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive } from '../ui'
 import { askFirst, tell } from '../confirm'
 
 const PAGE = 50
@@ -31,13 +31,14 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
     api.users({ q: editId, limit: 20 }).then((r) => { const p = r.people.find((x) => x.id === editId); if (p) setEditing(p) }).catch(() => {})
   }, [editId])
   useEffect(() => {
+    const live = { current: true }
     const t = window.setTimeout(() => {
       api.users({
         q: q.trim() || undefined, group: group || undefined, role: role || undefined,
         active: show === 'all' ? undefined : show === 'active', test: testOnly ? true : undefined, offset, limit: PAGE,
-      }).then((r) => { setPeople(r.people); setTotal(r.total); setError('') }).catch((e) => setError(e.message))
+      }).then(whileLive(live, (r) => { setPeople(r.people); setTotal(r.total); setError('') })).catch(whileLive(live, (e) => setError(e.message)))
     }, 200)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [q, group, role, show, testOnly, offset, bump])
 
   const reload = () => setBump((b) => b + 1)
@@ -362,9 +363,10 @@ function AwayPanel({ person, onClose }: { person: AdminPerson; onClose: () => vo
   }, [person.id])
   useEffect(() => {
     if (q.trim().length < 2) { setMatches([]); return }
+    const live = { current: true }
     const t = window.setTimeout(() => api.users({ q: q.trim(), active: true, limit: 6 })
-      .then((r) => setMatches(r.people.filter((x) => x.id !== person.id))).catch(() => setMatches([])), 250)
-    return () => window.clearTimeout(t)
+      .then(whileLive(live, (r) => setMatches(r.people.filter((x) => x.id !== person.id)))).catch(whileLive(live, () => setMatches([]))), 250)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [q, person.id])
 
   const save = async () => {

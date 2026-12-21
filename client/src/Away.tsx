@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, Me } from './api'
-import { Callout, Icon, haptic } from './ui'
+import { Callout, Icon, haptic, whileLive } from './ui'
 
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const nice = (day: string) => new Date(day + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' })
@@ -21,8 +21,9 @@ export default function AwayPage({ me, onChange }: { me: Me; onChange: (m: Me) =
 
   useEffect(() => {
     if (q.trim().length < 2) { setMatches([]); return }
-    const t = window.setTimeout(() => api.people(q.trim()).then((p) => setMatches(p.filter((x) => x.id !== me.id))).catch(() => setMatches([])), 250)
-    return () => window.clearTimeout(t)
+    const live = { current: true }
+    const t = window.setTimeout(() => api.people(q.trim()).then(whileLive(live, (p) => setMatches(p.filter((x) => x.id !== me.id)))).catch(whileLive(live, () => setMatches([]))), 250)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [q, me.id])
 
   const save = async () => {

@@ -4,7 +4,7 @@ import { SetupCard } from './admin/Setup'
 import type { AppRef } from './api'
 import { api, CaseSummary, InboxItem, Me } from './api'
 import { go } from './App'
-import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic } from './ui'
+import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic, whileLive } from './ui'
 
 type Tab = 'mine' | 'queue' | 'others'
 
@@ -38,10 +38,11 @@ export default function Home({ me }: { me: Me }) {
   }, [])
 
   useEffect(() => {
+    const live = { current: true }
     const t = window.setTimeout(() => {
-      api.cases({ app: appFilter, q, status, children, limit: 50 }).then((c) => { setCases(c); setMoreCases(c.length === 50) }).catch((e) => setError(e.message))
+      api.cases({ app: appFilter, q, status, children, limit: 50 }).then(whileLive(live, (c) => { setCases(c); setMoreCases(c.length === 50) })).catch(whileLive(live, (e) => setError(e.message)))
     }, q ? 250 : 0)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [appFilter, q, status, children, refresh])
 
   const loadMore = () => api.cases({ app: appFilter, q, status, children, limit: 50, offset: cases?.length ?? 0 })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, GroupInfo, Me, WorkItem } from '../api'
-import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive } from '../ui'
 import { SavedViewsBar } from '../SavedViews'
 
 const PAGE = 100
@@ -24,12 +24,13 @@ export default function Work({ me }: { me: Me }) {
 
   useEffect(() => { api.groups().then(setGroups).catch(() => setGroups([])) }, [])
   useEffect(() => {
+    const live = { current: true }
     const t = window.setTimeout(() => {
       api.work({ app: app || undefined, group: group || undefined, q: q.trim() || undefined, overdue, unheld, offset, limit: PAGE })
-        .then((r) => { setItems(r.items); setTotal(r.total); setError('') })
-        .catch((e) => setError(e.message))
+        .then(whileLive(live, (r) => { setItems(r.items); setTotal(r.total); setError('') }))
+        .catch(whileLive(live, (e) => setError(e.message)))
     }, 200)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [app, group, q, overdue, unheld, offset, bump])
 
   const filter = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0); setPicked(new Set()) }
@@ -112,10 +113,11 @@ function BulkBar({ ids, count, onDone }: { ids: string[]; count: number; onDone:
 
   useEffect(() => {
     if (to.trim().length < 2) { setMatches([]); return }
+    const live = { current: true }
     const t = window.setTimeout(() => {
-      api.users({ q: to.trim(), active: true, limit: 6 }).then((r) => setMatches(r.people)).catch(() => setMatches([]))
+      api.users({ q: to.trim(), active: true, limit: 6 }).then(whileLive(live, (r) => setMatches(r.people))).catch(whileLive(live, () => setMatches([])))
     }, 250)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [to])
 
   const run = async (who: string | null) => {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { YAMLSeq } from 'yaml'
 import NewWorkflow from './NewWorkflow'
 import { api, ApiError, CheckView, DesignApp, DesignProblem, Me } from '../api'
-import { Callout, Icon, Skeleton, haptic } from '../ui'
+import { Callout, Icon, Skeleton, haptic, whileLive } from '../ui'
 import { Chips, Pills, Row, Select, Switch, Text } from './controls'
 import FieldsTab, { NewField } from './FieldsTab'
 import FilesTab from './FilesTab'
@@ -204,13 +204,14 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
     if (!draft) return
     const n = ++seq.current
     setChecking(true)
+    const live = { current: true }
     const t = window.setTimeout(() => {
       api.checkDesign(Object.entries(draft).map(([path, content]) => ({ path, content })))
-        .then((c) => { if (n === seq.current) { setCheck(c); setCheckError('') } })
-        .catch((e) => { if (n === seq.current) setCheckError(e.message) })
+        .then(whileLive(live, (c) => { if (n === seq.current) { setCheck(c); setCheckError('') } }))
+        .catch(whileLive(live, (e) => { if (n === seq.current) setCheckError(e.message) }))
         .finally(() => { if (n === seq.current) setChecking(false) })
     }, 650)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [draft])
 
   const m: Model | null = useMemo(() => (draft ? parse(draft) : null), [draft])

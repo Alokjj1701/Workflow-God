@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiToken, Webhook } from '../api'
-import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive } from '../ui'
 import { askFirst } from '../confirm'
 
 const SCOPES: [string, string, string][] = [
@@ -179,8 +179,9 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
 
   useEffect(() => {
     if (person.trim().length < 2) { setMatches([]); return }
-    const t = window.setTimeout(() => api.users({ q: person.trim(), active: true, limit: 6 }).then((r) => setMatches(r.people)).catch(() => setMatches([])), 250)
-    return () => window.clearTimeout(t)
+    const live = { current: true }
+    const t = window.setTimeout(() => api.users({ q: person.trim(), active: true, limit: 6 }).then(whileLive(live, (r) => setMatches(r.people))).catch(whileLive(live, () => setMatches([]))), 250)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [person])
 
   const make = async () => {

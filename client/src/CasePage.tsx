@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, statusWord, Answer, CaseView, Comment, Person, Run, Step } from './api'
 import { go } from './App'
-import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic } from './ui'
+import { Callout, Icon, Skeleton, Status, ago, fullDate, haptic, whileLive } from './ui'
 import { ReadTable, show } from './FieldInput'
 
 export default function CasePage({ caseId, me }: { caseId: string; me?: Person }) {
@@ -225,10 +225,11 @@ function AssignButton({ r, onDone }: { r: Run; onDone: (c: CaseView | null) => v
   const [matches, setMatches] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
     if (!open || !r.canAssign || to.trim().length < 2) { setMatches([]); return }
+    const live = { current: true }
     const t = window.setTimeout(() => {
-      api.users({ q: to.trim(), active: true, limit: 6 }).then((res) => setMatches(res.people)).catch(() => setMatches([]))
+      api.users({ q: to.trim(), active: true, limit: 6 }).then(whileLive(live, (res) => setMatches(res.people))).catch(whileLive(live, () => setMatches([])))
     }, 250)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [to, open, r.canAssign])
   if (!r.canAssign) {
     return <button className="btn ghost sm" disabled={busy} onClick={async () => { setBusy(true); try { await api.release(r.id); onDone(null) } finally { setBusy(false) } }}>Give back</button>
@@ -371,8 +372,9 @@ function Comments({ c }: { c: CaseView }) {
   useEffect(() => {
     const p = partial()
     if (!p) { setMatches([]); return }
-    const t = window.setTimeout(() => api.people(p.text).then(setMatches).catch(() => setMatches([])), 200)
-    return () => window.clearTimeout(t)
+    const live = { current: true }
+    const t = window.setTimeout(() => api.people(p.text).then(whileLive(live, setMatches)).catch(whileLive(live, () => setMatches([]))), 200)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [body])
 
   const pick = (id: string) => {

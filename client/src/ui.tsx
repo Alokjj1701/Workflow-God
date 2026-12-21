@@ -33,6 +33,14 @@ export function haptic(kind: 'tap' | 'success' | 'warn' = 'tap') {
 // ── Time ─────────────────────────────────────────────────────────────────────
 export { ago } from './time'
 
+/**
+ * For answers to searches typed as you go: runs fn only while the screen still wants this answer, so
+ * a slow reply to an earlier search can't overwrite a newer one. Set live.current = false when asking again.
+ */
+export function whileLive<T>(live: { current: boolean }, fn: (value: T) => void): (value: T) => void {
+  return (value) => { if (live.current) fn(value) }
+}
+
 export const fullDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''
 

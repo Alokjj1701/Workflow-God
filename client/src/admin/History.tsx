@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, HistoryEntry } from '../api'
-import { Callout, Empty, Icon, Skeleton, ago, fullDate } from '../ui'
+import { Callout, Empty, Icon, Skeleton, ago, fullDate, whileLive } from '../ui'
 
 const PAGE = 50
 const GROUPS: [string, string][] = [['', 'Everything'], ['people', 'People'], ['designs', 'Designs'], ['cases', 'Cases'], ['security', 'Sign-in and keys']]
@@ -16,12 +16,13 @@ export default function History() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    const live = { current: true }
     const t = window.setTimeout(() => {
       api.history({ group: group || undefined, q: q.trim() || undefined, offset, limit: PAGE })
-        .then((r) => { setEntries(r.entries); if (offset === 0) setIntact(r.intact); setError('') })
-        .catch((e) => setError(e.message))
+        .then(whileLive(live, (r) => { setEntries(r.entries); if (offset === 0) setIntact(r.intact); setError('') }))
+        .catch(whileLive(live, (e) => setError(e.message)))
     }, 200)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [group, q, offset])
 
   return (

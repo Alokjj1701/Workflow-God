@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, Me, WorkflowSummary } from '../api'
-import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic, whileLive } from '../ui'
 import NewWorkflow from '../designer/NewWorkflow'
 
 const NONE = '\u0000none'
@@ -166,8 +166,9 @@ function SettingsSheet({ me, wf, categories, onClose, onSaved }: {
 
   useEffect(() => {
     if (ownerQ.trim().length < 2) { setMatches([]); return }
-    const t = window.setTimeout(() => api.people(ownerQ.trim()).then(setMatches).catch(() => setMatches([])), 250)
-    return () => window.clearTimeout(t)
+    const live = { current: true }
+    const t = window.setTimeout(() => api.people(ownerQ.trim()).then(whileLive(live, setMatches)).catch(whileLive(live, () => setMatches([]))), 250)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [ownerQ])
 
   const retire = async (retired: boolean) => {
