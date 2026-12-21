@@ -36,6 +36,9 @@ What every app gets:
   task. Writing `@login` tells that person in the app and by email; people who can't see the case aren't
   told, and the writer is shown who they were. Comments can't be edited or deleted, so they stay part of
   the record.
+- **Saved views.** On My work, anyone can search their tasks, show only overdue ones, and save the
+  filters under a name to come back to with one click; admins can do the same on Open work. Each person
+  keeps up to 20 views per screen, and only sees their own.
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, GroupInfo, Me, WorkItem } from '../api'
 import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { SavedViewsBar } from '../SavedViews'
 
 const PAGE = 100
 
@@ -49,6 +50,11 @@ export default function Work({ me }: { me: Me }) {
           {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (app === a.key ? ' on' : '')} aria-pressed={app === a.key} onClick={() => filter(setApp)(a.key)}>{a.name}</button>)}
         </div>
       )}
+      <SavedViewsBar screen="work" current={{ app, group, q, overdue, unheld }}
+        onApply={(f) => {
+          setApp(String(f.app ?? '')); setGroup(String(f.group ?? '')); setQ(String(f.q ?? '')); setOverdue(f.overdue === true); setUnheld(f.unheld === true)
+          setOffset(0); setPicked(new Set())
+        }} />
       <section className="card glass">
         <div className="case-filters" style={{ marginBottom: 14 }}>
           <input className="input sm" type="search" placeholder="Case title or number" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search cases" />

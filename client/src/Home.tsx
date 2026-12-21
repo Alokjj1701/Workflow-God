@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SavedViewsBar } from './SavedViews'
 import { api, CaseSummary, InboxItem, Me } from './api'
 import { go } from './App'
 import { Callout, Empty, Icon, Skeleton, Status, ago, fullDate, greeting, haptic } from './ui'
@@ -17,6 +18,8 @@ export default function Home({ me }: { me: Me }) {
   const [status, setStatus] = useState('')
   const [children, setChildren] = useState(false)
   const [taking, setTaking] = useState('')
+  const [taskQ, setTaskQ] = useState('')
+  const [onlyOverdue, setOnlyOverdue] = useState(false)
 
   const loadInbox = () => api.inbox({ includeTaken: true }).then((items) => {
     setInbox(items)
@@ -62,15 +65,17 @@ export default function Home({ me }: { me: Me }) {
     }
   }
 
-  const inApp = (i: InboxItem) => !appFilter || i.appKey === appFilter
+  const words = taskQ.trim().toLowerCase()
+  const keep = (i: InboxItem) => (!appFilter || i.appKey === appFilter) && (!onlyOverdue || i.overdue)
+    && (!words || `${i.taskTitle} #${i.caseNumber} ${i.caseTitle} ${i.group || ''}`.toLowerCase().includes(words))
   const lists = useMemo(() => {
-    const all = (inbox || []).filter(inApp)
+    const all = (inbox || []).filter(keep)
     return {
       mine: all.filter((i) => i.mine),
       queue: all.filter((i) => i.canClaim),
       others: all.filter((i) => !i.mine && !i.canClaim && i.claimedBy),
     }
-  }, [inbox, appFilter])
+  }, [inbox, appFilter, words, onlyOverdue])
   const shown = lists[tab]
   const overdue = (inbox || []).filter((i) => (i.mine || i.canClaim) && i.overdue).length
   const startable = me.apps.filter((a) => a.canStart)
@@ -121,6 +126,12 @@ export default function Home({ me }: { me: Me }) {
         </div>
       )}
 
+      <SavedViewsBar screen="home" current={{ app: appFilter, tab, taskQ, overdue: onlyOverdue, q, status, children }}
+        onApply={(f) => {
+          setAppFilter(String(f.app ?? '')); setTab((['mine', 'queue', 'others'].includes(String(f.tab)) ? f.tab : 'mine') as Tab)
+          setTaskQ(String(f.taskQ ?? '')); setOnlyOverdue(f.overdue === true); setQ(String(f.q ?? '')); setStatus(String(f.status ?? '')); setChildren(f.children === true)
+        }} />
+
       <section className="card glass">
         <div className="section-head">
           <h2 className="h">Your work</h2>
@@ -130,7 +141,14 @@ export default function Home({ me }: { me: Me }) {
             ))}
           </div>
         </div>
-        {inbox === null ? <Skeleton rows={2} /> : shown.length === 0 ? (
+        <div className="case-filters" style={{ marginBottom: 12 }}>
+          <input className="input sm" type="search" placeholder="Find a task, case or team" value={taskQ} onChange={(e) => setTaskQ(e.target.value)} aria-label="Find in your work" />
+          <label className="toggle compact">
+            <input type="checkbox" checked={onlyOverdue} onChange={(e) => setOnlyOverdue(e.target.checked)} />
+            <span className="track" /><span className="small">Overdue only</span>
+          </label>
+        </div>
+        {inbox === null ? <Skeleton rows={2} /> : shown.length === 0 && (words || onlyOverdue) ? <Empty title="Nothing matches.">Try clearing the search or the overdue filter.</Empty> : shown.length === 0 ? (
           <Empty title={tab === 'mine' ? "You're all caught up." : tab === 'queue' ? 'Nothing waiting in your queues.' : 'Nobody else is working on anything here.'}>
             {tab === 'mine' ? 'Tasks you take from a queue, or that come straight to you, land here.' : tab === 'queue' ? `New tasks for ${me.groups.join(', ') || 'your groups'} appear here first.` : ''}
           </Empty>

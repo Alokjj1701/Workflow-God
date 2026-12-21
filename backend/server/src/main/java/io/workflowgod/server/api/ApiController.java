@@ -41,9 +41,12 @@ public class ApiController {
     private final NotificationService notices;
     private final Directory directory;
     private final io.workflowgod.server.cases.Comments comments;
+    private final io.workflowgod.server.prefs.SavedViews views;
 
-    public ApiController(CaseService cases, NotificationService notices, Directory directory, io.workflowgod.server.cases.Comments comments) {
+    public ApiController(CaseService cases, NotificationService notices, Directory directory, io.workflowgod.server.cases.Comments comments,
+                         io.workflowgod.server.prefs.SavedViews views) {
         this.comments = comments;
+        this.views = views;
         this.cases = cases;
         this.notices = notices;
         this.directory = directory;
@@ -228,6 +231,25 @@ public class ApiController {
             throw new EngineException(EngineException.Kind.INVALID, "Say who to give the task to", Map.of("to", "Required"));
         }
         return cases.caseView(cases.assign(runId, req.to().strip(), req.note(), me), me);
+    }
+
+    public record ViewBody(String screen, String name, Map<String, Object> filters) {
+    }
+
+    /** Your saved searches and filters for one screen ({@code home}, or {@code work} for admins). */
+    @GetMapping("/me/views")
+    public List<io.workflowgod.server.prefs.SavedViews.View> views(@RequestParam String screen, User me) {
+        return views.list(me, screen);
+    }
+
+    @PutMapping("/me/views")
+    public io.workflowgod.server.prefs.SavedViews.View saveView(@RequestBody ViewBody body, User me) {
+        return views.save(me, body.screen(), body.name(), body.filters());
+    }
+
+    @DeleteMapping("/me/views/{id}")
+    public void deleteView(@PathVariable long id, User me) {
+        views.delete(me, id);
     }
 
     public record CommentBody(String body, String runId) {
