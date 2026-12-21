@@ -611,6 +611,12 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); opaci
 .dock { width: fit-content; max-width: 100%; margin-left: auto; }
 .dock.wide { width: auto; }
 .dock-hint { display: inline-flex; align-items: center; gap: 7px; }
+.dock-hint.kept:empty { display: none; }
+.dock-hint.kept.failed { color: var(--amber); }
+.kept-note { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 0 0 14px; border-radius: var(--r-md); font-size: 14px; }
+.kept-note > svg { color: var(--mint); flex: none; }
+.kept-note > span { flex: 1; }
+@media (max-width: 640px) { .dock-hint.kept { display: none; } }
 .section-title .idx { color: var(--text-3); }
 .btn.on { background: rgb(var(--w) / 0.16); box-shadow: inset 0 1px 0 rgb(var(--spec) / 0.18), inset 0 0 0 1px rgb(var(--w) / 0.22); }
 .btn.danger.on { background: rgb(var(--coral-rgb) / 0.18); box-shadow: inset 0 0 0 1px rgb(var(--coral-rgb) / 0.45); }

@@ -6,6 +6,7 @@ import io.workflowgod.core.engine.User;
 import io.workflowgod.server.auth.Directory;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.cases.Comments;
+import io.workflowgod.server.cases.TaskDrafts;
 import io.workflowgod.server.cases.Views;
 import io.workflowgod.server.notify.NotificationService;
 import io.workflowgod.server.prefs.SavedViews;
@@ -44,6 +45,9 @@ public class ApiController {
 
     @Autowired
     private Welcome welcome;
+
+    @Autowired
+    private TaskDrafts drafts;
 
     private final CaseService cases;
     private final NotificationService notices;
@@ -204,9 +208,27 @@ public class ApiController {
         return cases.form(runId, me, req.answers() == null ? Map.of() : req.answers(), edit);
     }
 
+    /** Answers typed but not sent yet, kept as the person types; null when there are none. */
+    @GetMapping("/runs/{runId}/draft")
+    public TaskDrafts.Draft draft(@PathVariable String runId, User me) {
+        return drafts.get(runId, me);
+    }
+
+    @PutMapping("/runs/{runId}/draft")
+    public TaskDrafts.Draft saveDraft(@PathVariable String runId, @RequestBody AnswersRequest req, User me) {
+        return drafts.save(runId, me, req.answers());
+    }
+
+    @DeleteMapping("/runs/{runId}/draft")
+    public void discardDraft(@PathVariable String runId, User me) {
+        drafts.discard(runId, me);
+    }
+
     @PostMapping("/runs/{runId}/submit")
     public Views.CaseView submit(@PathVariable String runId, @RequestBody AnswersRequest req, User me) {
-        return cases.caseView(cases.submit(runId, req.answers() == null ? Map.of() : req.answers(), me), me);
+        UUID caseId = cases.submit(runId, req.answers() == null ? Map.of() : req.answers(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     @PostMapping("/runs/{runId}/edit")
@@ -219,7 +241,9 @@ public class ApiController {
 
     @PostMapping("/runs/{runId}/return")
     public Views.CaseView sendBack(@PathVariable String runId, @RequestBody SendBackRequest req, User me) {
-        return cases.caseView(cases.sendBack(runId, req.to(), req.comment(), me), me);
+        UUID caseId = cases.sendBack(runId, req.to(), req.comment(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     public record RejectRequest(String reason) {
@@ -227,7 +251,9 @@ public class ApiController {
 
     @PostMapping("/runs/{runId}/reject")
     public Views.CaseView reject(@PathVariable String runId, @RequestBody RejectRequest req, User me) {
-        return cases.caseView(cases.reject(runId, req.reason(), me), me);
+        UUID caseId = cases.reject(runId, req.reason(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     /** Takes a task from the group's queue so nobody else works on it at the same time. */

@@ -3,6 +3,7 @@
 export type AppRef = { key: string; name: string; description: string | null; canStart: boolean; category: string | null; paused: boolean; retired: boolean }
 export type WorkflowFile = { format: string; key: string; name: string; description: string | null; version: number; exportedAt: string; files: DesignFile[] }
 export type SetupStep = { key: string; title: string; why: string; done: boolean; detail: string | null; link: string | null }
+export type KeptAnswers = { answers: Record<string, unknown>; savedAt: string }
 export type SetupStatus = { workspace: string | null; currency: string; hidden: boolean; done: number; total: number; steps: SetupStep[] }
 export type WorkflowSummary = {
   key: string; name: string; description: string | null; category: string | null; ownerId: string | null; owner: string | null; paused: boolean; retired: boolean
@@ -272,6 +273,10 @@ export const api = {
     call<CaseView>('POST', `/cases/${id}/reopen`, { step, mode, keepAnswers, reason }),
   form: (runId: string, edit = false) => call<FormView>('GET', `/runs/${runId}/form?edit=${edit}`),
   draft: (runId: string, answers: Record<string, unknown>) => call<FormView>('POST', `/runs/${runId}/form`, { answers }),
+  /** Answers typed but not sent yet, kept on the server so a long form survives a closed tab. */
+  keptAnswers: (runId: string) => call<KeptAnswers | null>('GET', `/runs/${runId}/draft`),
+  keepAnswers: (runId: string, answers: Record<string, unknown>) => call<KeptAnswers>('PUT', `/runs/${runId}/draft`, { answers }),
+  forgetAnswers: (runId: string) => call<null>('DELETE', `/runs/${runId}/draft`),
   submit: (runId: string, answers: Record<string, unknown>) => call<CaseView>('POST', `/runs/${runId}/submit`, { answers }),
   edit: (runId: string, answers: Record<string, unknown>, reason: string) => call<CaseView>('POST', `/runs/${runId}/edit`, { answers, reason }),
   sendBack: (runId: string, to: string, comment: string) => call<CaseView>('POST', `/runs/${runId}/return`, { to, comment }),

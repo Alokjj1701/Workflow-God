@@ -39,12 +39,14 @@ environment variable.
 
 | File or folder | Holds |
 |---|---|
-| `App.tsx` | Sign-in state, the top bar and the routes (`#/`, `#/cases/<id>`, `#/runs/<id>`, `#/admin/...`, `#/design`). |
+| `App.tsx` | Sign-in state, the top bar and the routes; admin screens and the designer load only when opened (`#/`, `#/cases/<id>`, `#/runs/<id>`, `#/admin/...`, `#/design`). |
 | `api.ts` | Every call to the server and the shapes it returns. |
-| `Home.tsx`, `TaskPage.tsx`, `CasePage.tsx` | My work, a task's form, a case. |
+| `Home.tsx`, `TaskPage.tsx`, `CasePage.tsx` | My work, a task's form (answers kept on the server as people type), a case. |
 | `FieldInput.tsx` | Draws any question by its type, and tables (`TableField`, `ReadTable`). |
 | `grid.tsx`, `gridLogic.ts` | Table paging, finding, sorting, totals and CSV. The logic file has no screen code and is tested. |
 | `time.ts` | Times in words ("in 2d", "3h ago"), tested. |
+| `money.ts` | Money in the workspace's currency, tested. |
+| `confirm.tsx` | `askFirst()` and `tell()`: the app's own are-you-sure box. Use these, not the browser's `confirm` or `alert`. |
 | `admin/` | Workflows, People, Open work, Reports, History, Connections, Set-up. |
 | `designer/` | The designer: flow, step panel, questions, settings, build guide, preview, review and publish, the chat. |
 | `ui.tsx`, `styles.css`, `theme.ts` | Shared pieces, the look, light and dark. |
