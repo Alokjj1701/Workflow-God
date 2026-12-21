@@ -117,19 +117,21 @@ export default function App() {
           <BrandMark />
           <span className="brand-name">{me.workspace || 'Workflow God'}</span>
         </a>
-        <nav className="topbar-right" aria-label="Main">
+        <nav className={"topbar-right" + (me.admin ? " many" : "")} aria-label="Main">
+          <span className="nav-links">
           <NavLink on={!r[0]} href="#/" icon={<Icon.list />} label="My work" />
           {me.admin && (
             <>
               <NavLink on={r[0] === 'admin' && r[1] === 'workflows'} href="#/admin/workflows" icon={<Icon.flow />} label="Workflows" />
               <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens', 'workflows', 'setup'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="People" />
-              <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.list />} label="Open work" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.flag />} label="Open work" />
               <NavLink on={r[0] === 'admin' && r[1] === 'reports'} href="#/admin/reports" icon={<Icon.layers />} label="Reports" />
               <NavLink on={r[0] === 'admin' && r[1] === 'history'} href="#/admin/history" icon={<Icon.clock />} label="History" />
               <NavLink on={r[0] === 'admin' && r[1] === 'tokens'} href="#/admin/tokens" icon={<Icon.link />} label="Connections" />
               <NavLink on={r[0] === 'design'} href="#/design" icon={<Icon.pen />} label="Design" />
             </>
           )}
+          </span>
           <NotificationBell />
           <ThemeSwitch />
           <AccountMenu me={me} onChange={setMe} onSignOut={signOut} />
@@ -142,5 +144,5 @@ export default function App() {
 }
 
 function NavLink({ on, href, icon, label }: { on: boolean; href: string; icon: JSX.Element; label: string }) {
-  return <a className={'nav-link' + (on ? ' on' : '')} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>{icon} <span>{label}</span></a>
+  return <a className={"nav-link" + (on ? " on" : "")} href={href} aria-current={on ? "page" : undefined} aria-label={label} title={label}>{icon} <span>{label}</span></a>
 }

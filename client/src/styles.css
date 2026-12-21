@@ -1694,3 +1694,19 @@ table.grid tr.row-error .grid-n { color: var(--coral); }
 .section-nav a .mono { color: var(--text-4); margin-right: 2px; }
 section.section[id^='sec-'] { scroll-margin-top: 130px; }
 .offline { max-width: 520px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+
+/* Top bar with many admin links: icons only on narrower screens (names show on hover and to screen
+   readers), and the links scroll sideways on a phone rather than pushing the bar off screen. */
+@media (max-width: 1280px) {
+  .topbar-right.many .nav-link span { display: none; }
+  .topbar-right.many .nav-link { padding: 0 12px; }
+}
+@media (max-width: 640px) {
+  .topbar { gap: 8px; }
+  .topbar-right { min-width: 0; }
+  .nav-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .brand-name { display: none; }
+}
+.nav-links { display: flex; align-items: center; gap: 8px; }
+.nav-links .nav-link { flex: none; }
