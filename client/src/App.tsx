@@ -69,6 +69,9 @@ export default function App() {
   const route = useRoute()
   const [me, setMe] = useState<Me | null>(null)
   const [state, setState] = useState<'loading' | 'signed-out' | 'change-password' | 'in' | 'offline'>('loading')
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const [ended, setEnded] = useState(false)
   useTitle(state !== 'in' ? (state === 'signed-out' ? 'Sign in' : null) : screenTitle(route))
   const [bump, setBump] = useState(0)
 
@@ -85,7 +88,11 @@ export default function App() {
       })
 
   useEffect(() => {
-    whenSignedOut((code) => setState(code === 'PASSWORD_CHANGE_REQUIRED' ? 'change-password' : 'signed-out'))
+    whenSignedOut((code) => {
+      // Signed out by the server while working (a long break, or signed out from another device): say so.
+      if (code !== 'PASSWORD_CHANGE_REQUIRED' && stateRef.current === 'in') setEnded(true)
+      setState(code === 'PASSWORD_CHANGE_REQUIRED' ? 'change-password' : 'signed-out')
+    })
     load()
   }, [])
 
@@ -106,8 +113,10 @@ export default function App() {
   }
 
   const signOut = async (everywhere = false) => {
+    stateRef.current = 'signed-out'
     await (everywhere ? api.logoutAll() : api.logout()).catch(() => {})
     setMe(null)
+    setEnded(false)
     setState('signed-out')
     go('/')
   }
@@ -123,7 +132,7 @@ export default function App() {
       </section>
     </main></div>
   )
-  if (state === 'signed-out') return <SignIn onSignedIn={signedIn} />
+  if (state === 'signed-out') return <SignIn onSignedIn={(m) => { setEnded(false); signedIn(m) }} ended={ended} />
   if (state === 'change-password' || !me) return <ChoosePassword me={me} onDone={signedIn} onSignOut={signOut} />
 
   setCurrency(me.currency)

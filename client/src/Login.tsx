@@ -3,7 +3,7 @@ import { api, ApiError, Me } from './api'
 import { BrandMark, Callout, Icon, ThemeSwitch, haptic } from './ui'
 
 // The sign-in screen, and the screen for choosing a new password (first sign-in, or after a reset).
-export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
+export function SignIn({ onSignedIn, ended }: { onSignedIn: (me: Me) => void; ended?: boolean }) {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   // A company sign-in that failed comes back with ?sso_error=...; show it once and tidy the address.
@@ -42,6 +42,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
         {options.workspace && <div className="eyebrow">{options.workspace}</div>}
         <h1 className="display auth-title">Sign <em>in</em>.</h1>
         <p className="lede">{options.passwordLogin ? 'Use your user id or email address.' : 'Sign in with your company account.'}</p>
+        {ended && <Callout kind="info">You were signed out, after a while without use or from another device. Sign in to carry on; answers you were typing into a task were kept.</Callout>}
         {options.sso && (
           <a className={'btn auth-go' + (options.passwordLogin ? '' : ' primary')} href="/api/auth/sso"><Icon.shield /> Sign in with your company account</a>
         )}
