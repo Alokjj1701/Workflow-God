@@ -75,7 +75,7 @@ export default function Tokens() {
 
 const EVENT_WORDS: Record<string, string> = {
   'case.started': 'A case starts', 'task.opened': 'A task opens', 'task.submitted': 'A task is submitted', 'task.returned': 'A task is sent back',
-  'task.assigned': 'An admin gives a task to someone', 'case.completed': 'A case finishes', 'case.rejected': 'A case is rejected', 'case.reopened': 'A case is reopened',
+  'task.assigned': 'An admin gives a task to someone', 'task.escalated': 'A task stays overdue and is escalated', 'case.completed': 'A case finishes', 'case.rejected': 'A case is rejected', 'case.reopened': 'A case is reopened',
 }
 
 function WebhooksSection() {

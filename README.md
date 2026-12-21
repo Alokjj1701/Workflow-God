@@ -48,6 +48,9 @@ What every app gets:
 - **Keyboard and screen readers.** A skip link past the top bar, focus moves to each new page, every box
   on a task form is tied to its label, help text and error (grid cells say their column and row), required
   questions and wrong answers are announced, and icon-only buttons say what they do.
+- **Escalation.** A task can say who to tell when it stays overdue (`escalate: {after: 2d, to: group:Leads}`).
+  They get a notice once, the case history records it, and webhooks can pass it on. In the vendor sample,
+  an unconfirmed budget goes to the onboarding admins two days after it was due.
 - **Working hours.** An app can say when people work (time zone, days, hours, holidays; designer → Settings); due times then
   count working time, so a task due in 8 hours opened on Friday evening is due Monday afternoon.
 - **Out of office.** Anyone can set the days they're away and who covers (account menu → Out of office).
@@ -134,8 +137,8 @@ token an admin makes on the **Tokens** screen: `Authorization: Bearer wgt_…`. 
 only for an admin's token). Tokens never sign in, change passwords, make tokens or change designs; they
 end within a year, can be revoked at once, and only a hash is stored. Making and revoking are in History.
 **Webhooks** (same screen, **Connections**) tell another system when a case starts, finishes, is rejected
-or reopened, or a task opens, is submitted, sent back or given to someone. Messages carry the case and
-task but no form answers, are signed (`X-WG-Signature: sha256=` HMAC of `X-WG-Timestamp` + `.` + body with
+or reopened, or a task opens, is submitted, sent back or given to someone. Messages carry the case (number and
+title, which can include an answer if the app's case title uses one) and the task, never the form's answers; are signed (`X-WG-Signature: sha256=` HMAC of `X-WG-Timestamp` + `.` + body with
 the webhook's secret), are written in the same transaction as the change and retried for about four
 hours. By default only https:// addresses outside your own network are allowed.
 

@@ -360,6 +360,23 @@ public final class Engine {
     }
 
     /**
+     * Records that an open run stayed overdue and its escalation group was told. Not a person's action:
+     * the server calls it when {@code escalateAt} passes. Does nothing for a closed or already escalated run.
+     */
+    public boolean escalate(CaseState s, String runId, Outcome out) {
+        TaskRun run = s.run(runId).orElse(null);
+        if (run == null || run.status != TaskRun.Status.OPEN || run.escalateAt == null) {
+            return false;
+        }
+        TaskDef task = app.task(run.taskKey);
+        run.escalateAt = null;
+        s.updatedAt = now();
+        String who = task.escalate() == null ? "an admin" : task.escalate().label();
+        system(out, "task.escalated", task.title() + " is still open after its due time, so " + who + " was told.", run.id);
+        return true;
+    }
+
+    /**
      * Gives an open task to someone else because the person it was with is away. Not an admin action:
      * the server calls it for out-of-office periods people set themselves. {@code justOpened} tasks are
      * re-addressed quietly (the "task opened" notice then goes to the new person); others are recorded as
@@ -616,6 +633,10 @@ public final class Engine {
             var wh = app.app().workingHours();
             run.dueAt = wh == null ? run.openedAt.plus(Durations.parse(task.dueIn()))
                     : wh.add(run.openedAt, Durations.working(task.dueIn(), wh));
+            if (task.escalate() != null && task.escalate().after() != null) {
+                run.escalateAt = wh == null ? run.dueAt.plus(Durations.parse(task.escalate().after()))
+                        : wh.add(run.dueAt, Durations.working(task.escalate().after(), wh));
+            }
         }
         String waitingFor;
         Assignment a = task.assignment();

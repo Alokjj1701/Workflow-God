@@ -52,7 +52,7 @@ public class Webhooks {
 
     private static final Logger log = LoggerFactory.getLogger(Webhooks.class);
     public static final List<String> EVENTS = List.of("case.started", "task.opened", "task.submitted", "task.returned", "task.assigned",
-            "case.completed", "case.rejected", "case.reopened");
+            "task.escalated", "case.completed", "case.rejected", "case.reopened");
     static final int MAX_ATTEMPTS = 8;
     private static final String PURPOSE = "webhook";
     private static final SecureRandom RANDOM = new SecureRandom();

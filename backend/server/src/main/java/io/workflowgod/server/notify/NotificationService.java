@@ -73,6 +73,7 @@ public class NotificationService {
                                     s.title + "\n" + e.summary() + (e.note() == null ? "" : "\nNote: " + e.note()), s, r, true);
                         }
                     });
+                    case "task.escalated" -> s.run(e.runId()).ifPresent(r -> escalated(s, r));
                     case "case.completed" -> {
                         if (s.parentId == null && !s.startedBy.equals(actor.id())) {
                             send(List.of(s.startedBy), "completed", s.title + " is complete", "Everything is done.", s, null, true);
@@ -127,6 +128,23 @@ public class NotificationService {
         }
         to.remove(actor.id());
         send(to, kind, title, body.toString(), s, r, !group || props.emailGroups());
+    }
+
+    private void escalated(CaseState s, TaskRun r) {
+        TaskDef t = apps.engine(s.appKey, s.appVersion).app().task(r.taskKey);
+        if (t == null || t.escalate() == null) {
+            return;
+        }
+        List<String> to = new ArrayList<>();
+        if (t.escalate().group() != null) {
+            directory.members(t.escalate().group()).forEach(p -> to.add(p.id()));
+        } else {
+            to.add(s.startedBy);
+        }
+        String holder = r.claimedBy != null ? directory.name(r.claimedBy) : r.assignedUser != null ? directory.name(r.assignedUser)
+                : "the " + r.assignedGroup + " queue (nobody has taken it)";
+        String due = r.dueAt == null ? "" : "\nIt was due " + DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm z").withZone(props.zone()).format(r.dueAt) + ".";
+        send(to, "escalated", "Overdue and escalated: " + t.title(), s.title + "\nIt is with " + holder + "." + due, s, r, true);
     }
 
     /** Overdue reminder, from the SLA watcher. */

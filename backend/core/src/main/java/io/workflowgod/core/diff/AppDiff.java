@@ -178,6 +178,10 @@ public final class AppDiff {
             if (!Objects.equals(old.dueIn(), t.dueIn())) {
                 add(Kind.SMALL, "Task " + name + (t.dueIn() == null ? " no longer has a due time." : " is now due within " + t.dueIn() + "."));
             }
+            if (!Objects.equals(old.escalate(), t.escalate())) {
+                add(Kind.SMALL, "Task " + name + (t.escalate() == null ? " no longer escalates when overdue."
+                        : " now tells " + t.escalate().label() + " when it is " + t.escalate().after() + " past due (for tasks opened from now on)."));
+            }
             formChanges(name, old, t);
             if (!Objects.equals(old.buttons(), t.buttons())) {
                 add(Kind.SMALL, "The buttons on " + name + " change.");

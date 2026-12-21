@@ -57,7 +57,8 @@ client                   the screens (React); they draw whatever the server says
   answer, for example `group:Procurement_{region}`; the answer is cleaned to letters, digits and
   `_`), or `starter` (the person who started the case). `fallback: group:Name` is used when the
   picked team doesn't exist. `due_in: 8h` (or `30m`, `2d`, `1w`) sets when the task is due;
-  overdue tasks get one reminder.
+  overdue tasks get one reminder. `escalate: {after: 1d, to: group:Leads}` (or `to: starter`) tells
+  that team once when the task is still open that long after its due time; it needs `due_in`.
 - `working_hours` in `app.yaml` (`time_zone`, `days`, `from`, `to`, `holidays`) makes `due_in`
   count working time: `8h` is eight working hours, `2d` two working days, `1w` a working week.
   Without it, due times are calendar time.

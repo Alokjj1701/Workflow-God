@@ -30,6 +30,8 @@ public class TaskRun {
     public Instant openedAt;
     /** When the run becomes overdue, from the task's due_in; null for no due date. */
     public Instant dueAt;
+    /** When to tell the escalation group that the run is still overdue; null when there is no one to tell or it was done. */
+    public Instant escalateAt;
     public Instant closedAt;
     public String closedBy;
     public String closedNote;

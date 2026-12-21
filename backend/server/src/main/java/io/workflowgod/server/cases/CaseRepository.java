@@ -77,13 +77,15 @@ public class CaseRepository {
         for (TaskRun r : s.runs) {
             rows.add(new Object[]{r.id, caseId, r.stepKey, r.taskKey, r.assignedGroup, r.assignedUser, r.claimedBy, r.status.name(),
                     Timestamp.from(r.openedAt), r.closedAt == null ? null : Timestamp.from(r.closedAt),
-                    r.dueAt == null ? null : Timestamp.from(r.dueAt), r.reason == null ? "FLOW" : r.reason.name()});
+                    r.dueAt == null ? null : Timestamp.from(r.dueAt), r.reason == null ? "FLOW" : r.reason.name(),
+                    r.escalateAt == null ? null : Timestamp.from(r.escalateAt)});
         }
         jdbc.batchUpdate("""
-                insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason,
+                                       escalate_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by,
-                    assigned_user = excluded.assigned_user""", rows);
+                    assigned_user = excluded.assigned_user, escalate_at = excluded.escalate_at""", rows);
         for (Submission sub : out.submissions()) {
             jdbc.update("""
                     insert into submissions (case_id, run_id, step_key, kind, actor_id, answers, note, created_at)
@@ -319,6 +321,17 @@ public class CaseRepository {
     public Optional<CaseRef> ref(UUID id) {
         return jdbc.query("select id, number, title from cases where id = ?",
                 rs -> rs.next() ? Optional.of(new CaseRef(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3))) : Optional.empty(), id);
+    }
+
+    /** Open runs whose escalation time has passed. */
+    public List<String> escalationsDue(int limit) {
+        return jdbc.queryForList("select id from task_runs where status = 'OPEN' and escalate_at < now() order by escalate_at limit ?",
+                String.class, limit);
+    }
+
+    /** Tries a failed escalation again later, so it doesn't hold up the others. */
+    public void postponeEscalation(String runId) {
+        jdbc.update("update task_runs set escalate_at = now() + interval '1 hour' where id = ?", runId);
     }
 
     /** Open runs past their due time that nobody has been told about yet. */

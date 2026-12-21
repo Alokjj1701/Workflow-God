@@ -307,7 +307,8 @@ public final class AppLoader {
         String fallback = text(n, "fallback");
         return new TaskDef(text(n, "key"), n.has("number") ? n.get("number").asInt() : null, text(n, "title"),
                 text(n, "description"), group, form, buttons, att, file, assignTo,
-                fallback == null ? null : fallback.substring("group:".length()), text(n, "due_in"));
+                fallback == null ? null : fallback.substring("group:".length()), text(n, "due_in"),
+                n.has("escalate") ? new TaskDef.Escalation(text(n.get("escalate"), "after"), text(n.get("escalate"), "to")) : null);
     }
 
     private static WorkflowDef workflow(JsonNode n, String file) {

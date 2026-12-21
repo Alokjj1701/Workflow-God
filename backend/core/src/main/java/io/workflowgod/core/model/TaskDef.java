@@ -10,6 +10,7 @@ import java.util.List;
  * @param assignTo      {@code assigned_to} exactly as written; see {@link Assignment}
  * @param fallbackGroup the group used when a placeholder field is empty
  * @param dueIn         how long the task may stay open, such as 2d or 8h; null for no due date
+ * @param escalate      who to tell when the task is still open some time after it was due; null for nobody
  */
 public record TaskDef(
         String key,
@@ -23,7 +24,24 @@ public record TaskDef(
         String file,
         String assignTo,
         String fallbackGroup,
-        String dueIn) {
+        String dueIn,
+        Escalation escalate) {
+
+    /**
+     * Telling someone more senior when a task stays overdue.
+     *
+     * @param after how long past the due time, such as 4h or 1d
+     * @param to    {@code group:Name} or {@code starter}
+     */
+    public record Escalation(String after, String to) {
+        public String group() {
+            return to != null && to.startsWith("group:") ? to.substring("group:".length()) : null;
+        }
+
+        public String label() {
+            return group() != null ? group() : "the person who started the case";
+        }
+    }
 
     public record Buttons(String submitLabel, ReturnButton returnButton, RejectButton rejectButton) {
     }

@@ -116,6 +116,27 @@
       "type": "string",
       "pattern": "^[1-9][0-9]*[mhdw]$",
       "description": "How long the task may stay open before it is overdue: 30m, 8h, 2d or 1w"
+    },
+    "escalate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "after",
+        "to"
+      ],
+      "description": "Tell someone when the task is still open some time after its due time. Needs due_in.",
+      "properties": {
+        "after": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*[mhdw]$",
+          "description": "How long past the due time: 30m, 4h, 1d or 1w"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^(group:[A-Za-z][A-Za-z0-9_]*|starter)$",
+          "description": "group:Name or starter"
+        }
+      }
     }
   },
   "$defs": {

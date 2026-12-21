@@ -64,7 +64,7 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
 }
 
 const KIND_ICON: Record<string, () => JSX.Element> = {
-  assigned: Icon.flag, mentioned: Icon.user, returned: Icon.undo, reopened: Icon.undo, overdue: Icon.clock, completed: Icon.check, rejected: Icon.x,
+  assigned: Icon.flag, mentioned: Icon.user, escalated: Icon.alert, returned: Icon.undo, reopened: Icon.undo, overdue: Icon.clock, completed: Icon.check, rejected: Icon.x,
 }
 
 /** The bell: unread notifications, refreshed every 30 seconds. */

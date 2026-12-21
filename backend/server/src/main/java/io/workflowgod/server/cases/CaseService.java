@@ -54,11 +54,13 @@ public class CaseService {
     private final io.workflowgod.server.files.UploadPolicy uploads;
     private final io.workflowgod.server.auth.Away away;
     private final io.workflowgod.server.notify.Webhooks webhooks;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
     private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
                        io.workflowgod.server.files.UploadPolicy uploads, io.workflowgod.server.auth.Away away,
-                       io.workflowgod.server.notify.Webhooks webhooks) {
+                       io.workflowgod.server.notify.Webhooks webhooks, org.springframework.transaction.support.TransactionTemplate tx) {
+        this.tx = tx;
         this.webhooks = webhooks;
         this.uploads = uploads;
         this.away = away;
@@ -506,6 +508,36 @@ public class CaseService {
         }
         away.markApplied(p.id());
         return moved;
+    }
+
+    // ---------------------------------------------------------------- escalation
+
+    /**
+     * Escalates every open task that stayed overdue past its escalation time. Each task is saved in its
+     * own transaction, so one that can't be escalated (its app was removed, say) doesn't hold up the rest.
+     */
+    public int escalateDue() {
+        int n = 0;
+        for (String runId : repo.escalationsDue(100)) {
+            try {
+                Boolean did = tx.execute(t -> {
+                    boolean[] d = {false};
+                    onRun(runId, SYSTEM, (engine, s) -> {
+                        Outcome out = Outcome.empty();
+                        d[0] = engine.escalate(s, runId, out);
+                        return out;
+                    });
+                    return d[0];
+                });
+                if (Boolean.TRUE.equals(did)) {
+                    n++;
+                }
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(CaseService.class).warn("Could not escalate task {}; trying again in an hour: {}", runId, e.getMessage());
+                repo.postponeEscalation(runId);
+            }
+        }
+        return n;
     }
 
     // ---------------------------------------------------------------- open work (admins)
