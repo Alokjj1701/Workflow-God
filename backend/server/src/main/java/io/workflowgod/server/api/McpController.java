@@ -73,7 +73,8 @@ public class McpController {
         }
         JsonNode msg;
         try {
-            msg = JSON.readTree(body == null ? "" : body);
+            // The database can't hold U+0000, so it is dropped here as it is from every other request body (see PlainText).
+            msg = JSON.readTree(body == null ? "" : body.replaceAll("(?<!\\\\)\\\\u0000", ""));
         } catch (JsonProcessingException e) {
             msg = null;
         }

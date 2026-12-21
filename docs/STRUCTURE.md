@@ -29,7 +29,7 @@ A one-page map for anyone building on it. Workflows themselves are plain YAML (s
 | `design` | The designer: drafts, checking, publishing, previews, new workflows and the ready-made starters (`AppTemplates`, files in `resources/starters/`). |
 | `notify` | In-app notices, email, webhooks, due-time and escalation watchers, out-of-office hand-over. |
 | `records` | Case export and the optional clean-up of old finished cases. |
-| `web` | Serves the built screens from the server itself when `WG_CLIENT_DIR` is set (`Screens`), with caching and the page security policy. |
+| `web` | Serves the built screens from the server itself when `WG_CLIENT_DIR` is set (`Screens`), with caching and the page security policy; keeps the NUL character out of everything stored (`PlainText`). |
 | `reports`, `prefs`, `setup`, `files`, `assistant` | Reports; saved views; the set-up checklist, workspace name and welcome; upload rules and limits; design by chat with Claude. |
 
 Database changes are Flyway migrations in `backend/server/src/main/resources/db/migration`
