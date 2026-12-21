@@ -89,6 +89,11 @@ export default function Home({ me }: { me: Me }) {
           </div>
         )}
       </section>
+      {me.away?.now && (
+        <div className="callouts" style={{ margin: '0 0 14px' }}>
+          <Callout kind="info">You're out of office until {me.away.endsOn}. {me.away.delegateName} gets your tasks. <a href="#/away"><u>Change</u></a></Callout>
+        </div>
+      )}
 
       {error && <div style={{ marginBottom: 18 }}><Callout kind="error">{error}</Callout></div>}
 

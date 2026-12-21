@@ -57,7 +57,11 @@ public class AdminController {
 
     private final io.workflowgod.server.auth.AdminHistory history;
 
-    public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history) {
+    private final io.workflowgod.server.cases.CaseService cases;
+
+    public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history,
+                           io.workflowgod.server.cases.CaseService cases) {
+        this.cases = cases;
         this.history = history;
         this.accounts = accounts;
         this.directory = directory;
@@ -76,6 +80,20 @@ public class AdminController {
     }
 
     public record HistoryView(List<HistoryEntry> entries, boolean intact) {
+    }
+
+    @PutMapping("/users/{id}/away")
+    public io.workflowgod.server.cases.Views.AwayView setAway(Directory.Person me, @PathVariable String id, @RequestBody ApiController.AwayRequest req) {
+        admin(me);
+        directory.find(id).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no person '" + id + "'"));
+        return cases.setAway(id, req.delegate(), req.startsOn(), req.endsOn(), req.note(), me.asUser());
+    }
+
+    @DeleteMapping("/users/{id}/away")
+    public org.springframework.http.ResponseEntity<Void> cancelAway(Directory.Person me, @PathVariable String id) {
+        admin(me);
+        cases.cancelAway(id, me.asUser());
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     /** Who did what outside cases, newest first, with a check that nothing in it was changed. */

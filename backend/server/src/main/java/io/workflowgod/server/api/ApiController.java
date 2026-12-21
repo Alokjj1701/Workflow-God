@@ -12,6 +12,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +53,27 @@ public class ApiController {
     }
 
     public record Preferences(Boolean emailNotifications) {
+    }
+
+    public record AwayRequest(java.time.LocalDate startsOn, java.time.LocalDate endsOn, String delegate, String note) {
+    }
+
+    @PutMapping("/me/away")
+    public Views.Me setAway(Directory.Person me, @RequestBody AwayRequest req) {
+        cases.setAway(me.id(), req.delegate(), req.startsOn(), req.endsOn(), req.note(), me.asUser());
+        return cases.me(directory.find(me.id()).orElseThrow());
+    }
+
+    @DeleteMapping("/me/away")
+    public Views.Me cancelAway(Directory.Person me) {
+        cases.cancelAway(me.id(), me.asUser());
+        return cases.me(directory.find(me.id()).orElseThrow());
+    }
+
+    /** Find a colleague by name, to pick who covers while you are away. */
+    @GetMapping("/people")
+    public List<Views.PersonRef> people(@RequestParam(required = false) String q, User me) {
+        return cases.findPeople(q);
     }
 
     @PutMapping("/me/preferences")

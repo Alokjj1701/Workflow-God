@@ -82,7 +82,8 @@ public class CaseRepository {
         jdbc.batchUpdate("""
                 insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by""", rows);
+                on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by,
+                    assigned_user = excluded.assigned_user""", rows);
         for (Submission sub : out.submissions()) {
             jdbc.update("""
                     insert into submissions (case_id, run_id, step_key, kind, actor_id, answers, note, created_at)

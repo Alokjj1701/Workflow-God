@@ -356,6 +356,32 @@ public final class Engine {
         event(out, "task.assigned", admin, admin.name() + " gave " + app.task(run.taskKey).title() + " to " + to.name() + ".", List.of(), note, run.id);
     }
 
+    /**
+     * Gives an open task to someone else because the person it was with is away. Not an admin action:
+     * the server calls it for out-of-office periods people set themselves. {@code justOpened} tasks are
+     * re-addressed quietly (the "task opened" notice then goes to the new person); others are recorded as
+     * given to them, which sends them a notice.
+     */
+    public void handOver(CaseState s, String runId, String toId, String toName, String why, boolean justOpened, Outcome out) {
+        TaskRun run = s.run(runId).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no task run " + runId));
+        if (run.status != TaskRun.Status.OPEN) {
+            return;
+        }
+        if (run.assignedUser != null) {
+            run.assignedUser = toId;
+        }
+        if (justOpened) {
+            if (run.assignedUser == null) {
+                run.claimedBy = toId;
+            }
+        } else {
+            run.claimedBy = toId;
+        }
+        s.updatedAt = now();
+        out.events().add(new AuditEvent(justOpened ? "task.handed_over" : "task.assigned", null, "System",
+                app.task(run.taskKey).title() + " went to " + toName + " because " + why + ".", List.of(), null, run.id, now()));
+    }
+
     public void submit(CaseState s, String runId, Map<String, Object> answers, User user, Outcome out) {
         TaskRun run = openRun(s, runId, user);
         TaskDef task = app.task(run.taskKey);

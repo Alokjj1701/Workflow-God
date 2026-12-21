@@ -17,7 +17,14 @@ public final class Views {
     }
 
     public record Me(String id, String name, String email, List<String> groups, boolean admin, boolean canStart, String role,
-                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps) {
+                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps, AwayView away) {
+    }
+
+    /** An out-of-office period: from and to which day, and who covers. */
+    public record AwayView(java.time.LocalDate startsOn, java.time.LocalDate endsOn, String delegateId, String delegateName, String note, boolean now) {
+    }
+
+    public record PersonRef(String id, String name) {
     }
 
     public record AppInfoView(String key, String name, String description, int version, String fingerprint, List<TaskInfo> tasks) {

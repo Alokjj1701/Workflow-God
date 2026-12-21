@@ -45,6 +45,10 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
             <span className="track" />
             <span>Email me about new tasks{!me.email && <span className="muted small"> (no email address on file)</span>}</span>
           </label>
+          <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); go('/away') }}>
+            <span className="icon-well sm"><Icon.clock /></span>
+            <span><div className="who-name">Out of office</div><div className="who-role">{me.away ? `${me.away.now ? 'Away' : 'Away from ' + me.away.startsOn} until ${me.away.endsOn}` : 'Hand your tasks to someone while you are away'}</div></span>
+          </button>
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onSignOut() }}>
             <span className="icon-well sm"><Icon.back /></span><span><div className="who-name">Sign out</div></span>
           </button>

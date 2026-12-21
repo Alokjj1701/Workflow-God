@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -51,10 +52,13 @@ public class CaseService {
     private final NotificationService notices;
 
     private final io.workflowgod.server.files.UploadPolicy uploads;
+    private final io.workflowgod.server.auth.Away away;
+    private static final User SYSTEM = new User("system", "System", Set.of());
 
     public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
-                       io.workflowgod.server.files.UploadPolicy uploads) {
+                       io.workflowgod.server.files.UploadPolicy uploads, io.workflowgod.server.auth.Away away) {
         this.uploads = uploads;
+        this.away = away;
         this.apps = apps;
         this.repo = repo;
         this.props = props;
@@ -74,7 +78,7 @@ public class CaseService {
         User u = p.asUser();
         List<Views.AppRef> refs = appRefs(u);
         return new Views.Me(p.id(), p.name(), p.email(), List.copyOf(p.groups()), u.admin(), refs.stream().anyMatch(Views.AppRef::canStart),
-                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs);
+                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()));
     }
 
     public List<Views.AppRef> appRefs(User u) {
@@ -135,6 +139,7 @@ public class CaseService {
 
         void settle(CaseState s, Outcome out, boolean created, User actor) {
             List<CaseFlow.Touched> touched = CaseFlow.settle(this, s, out, created);
+            redirectForAway(touched);
             for (CaseFlow.Touched t : touched) {
                 if (t.created()) {
                     repo.insert(t.state(), t.outcome());
@@ -377,6 +382,126 @@ public class CaseService {
 
     private CaseState load(UUID caseId) {
         return repo.find(caseId).map(CaseRepository.Loaded::state).orElseThrow(() -> notFound("There is no such case"));
+    }
+
+    // ---------------------------------------------------------------- out of office
+
+    public Views.AwayView awayView(String userId) {
+        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+        return away.currentOrNext(userId, today).map(p -> new Views.AwayView(p.startsOn(), p.endsOn(), p.delegateId(),
+                directory.name(p.delegateId()), p.note(), p.covers(today))).orElse(null);
+    }
+
+    /** Sets someone's out-of-office period. {@code by} is the person themselves or an admin. */
+    @Transactional
+    public Views.AwayView setAway(String userId, String delegateId, java.time.LocalDate from, java.time.LocalDate to, String note, User by) {
+        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+        if (from == null || to == null) {
+            throw new EngineException(EngineException.Kind.INVALID, "Say from and to which day you are away");
+        }
+        if (to.isBefore(from)) {
+            throw new EngineException(EngineException.Kind.INVALID, "The last day can't be before the first", Map.of("endsOn", "Before the first day"));
+        }
+        if (to.isBefore(today)) {
+            throw new EngineException(EngineException.Kind.INVALID, "Those days are already over", Map.of("endsOn", "In the past"));
+        }
+        if (to.isAfter(from.plusDays(366))) {
+            throw new EngineException(EngineException.Kind.INVALID, "Keep it to a year at most", Map.of("endsOn", "Too far"));
+        }
+        if (delegateId == null || delegateId.equals(userId)) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick someone else to look after the tasks", Map.of("delegate", "Pick someone"));
+        }
+        Directory.Person delegate = directory.find(delegateId).filter(Directory.Person::active)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + delegateId + "'", Map.of("delegate", "Unknown")));
+        String cleanNote = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(note.strip().length(), 300));
+        io.workflowgod.server.auth.Away.Period p = away.set(userId, delegate.id(), from, to, cleanNote, by.id(), today);
+        directory.log(by.id(), "user.away", userId, from + " to " + to + ", tasks to " + delegate.name());
+        if (p.covers(today)) {
+            handOverForAway(p);
+        }
+        return awayView(userId);
+    }
+
+    @Transactional
+    public void cancelAway(String userId, User by) {
+        if (away.cancel(userId, java.time.LocalDate.now(props.zone()))) {
+            directory.log(by.id(), "user.back", userId, null);
+        }
+    }
+
+    /** Active people whose name or id matches, for picking who covers. Only names and ids. */
+    public List<Views.PersonRef> findPeople(String q) {
+        if (q == null || q.strip().length() < 2) {
+            return List.of();
+        }
+        return directory.search(q.strip(), null, null, true, null, 0, 8).people().stream()
+                .map(p -> new Views.PersonRef(p.id(), p.name())).toList();
+    }
+
+    /** Who should get a task meant for this person today: the person themselves, or whoever covers for them. */
+    private Optional<Directory.Person> coverFor(String userId) {
+        java.time.LocalDate today = java.time.LocalDate.now(props.zone());
+        String current = userId;
+        Set<String> seen = new java.util.HashSet<>();
+        Directory.Person cover = null;
+        while (current != null && seen.add(current) && seen.size() <= 5) {
+            Optional<io.workflowgod.server.auth.Away.Period> p = away.on(current, today);
+            if (p.isEmpty()) {
+                break;
+            }
+            Directory.Person next = directory.find(p.get().delegateId()).filter(Directory.Person::active).orElse(null);
+            if (next == null) {
+                break;
+            }
+            cover = next;
+            current = next.id();
+        }
+        return Optional.ofNullable(cover).filter(c -> !c.id().equals(userId));
+    }
+
+    /** Tasks that just opened for someone who is away go straight to the person covering for them. */
+    private void redirectForAway(List<CaseFlow.Touched> touched) {
+        for (CaseFlow.Touched t : touched) {
+            Set<String> opened = new java.util.HashSet<>();
+            t.outcome().events().stream().filter(e -> "task.opened".equals(e.type()) && e.runId() != null).forEach(e -> opened.add(e.runId()));
+            for (TaskRun r : List.copyOf(t.state().runs)) {
+                String with = r.claimedBy != null ? r.claimedBy : r.assignedUser;
+                if (r.status != TaskRun.Status.OPEN || with == null || !opened.contains(r.id)) {
+                    continue;
+                }
+                coverFor(with).ifPresent(c -> apps.engine(t.state().appKey, t.state().appVersion)
+                        .handOver(t.state(), r.id, c.id(), c.name(), directory.name(with) + " is away", true, t.outcome()));
+            }
+        }
+    }
+
+    /** Hands every open task that is with someone who has gone away to the person covering for them. */
+    @Transactional
+    public int handOverForAway(io.workflowgod.server.auth.Away.Period p) {
+        Directory.Person cover = coverFor(p.userId()).orElse(null);
+        int moved = 0;
+        if (cover != null) {
+            Map<String, List<String>> byCase = new java.util.LinkedHashMap<>();
+            for (String[] row : away.openRunsWith(p.userId())) {
+                byCase.computeIfAbsent(row[1], k -> new ArrayList<>()).add(row[0]);
+            }
+            String why = directory.name(p.userId()) + " is away until " + p.endsOn();
+            for (var e : byCase.entrySet()) {
+                Store store = new Store();
+                CaseState s = store.load(e.getKey());
+                if (s == null || s.status != CaseState.Status.ACTIVE) {
+                    continue;
+                }
+                Outcome out = Outcome.empty();
+                for (String runId : e.getValue()) {
+                    apps.engine(s.appKey, s.appVersion).handOver(s, runId, cover.id(), cover.name(), why, false, out);
+                    moved++;
+                }
+                store.settle(s, out, false, SYSTEM);
+            }
+        }
+        away.markApplied(p.id());
+        return moved;
     }
 
     // ---------------------------------------------------------------- moving to a new version

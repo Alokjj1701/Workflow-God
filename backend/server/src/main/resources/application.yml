@@ -54,6 +54,8 @@ workflow-god:
   upload-types: ${WG_UPLOAD_TYPES:}
   # Largest upload in MB. Keep spring.servlet.multipart above it.
   upload-max-mb: ${WG_UPLOAD_MAX_MB:25}
+  # The organisation's time zone (for example Asia/Kolkata), used for out-of-office days and working hours.
+  time-zone: ${WG_TIME_ZONE:}
   # Who notification emails come from. Emails are sent through spring.mail (WG_SMTP_HOST etc.);
   # with no SMTP host they are written to the server log instead.
   mail-from: ${WG_MAIL_FROM:workflow-god@localhost}

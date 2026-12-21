@@ -4,7 +4,9 @@ export type AppRef = { key: string; name: string; description: string | null; ca
 export type Me = {
   id: string; name: string; email: string | null; groups: string[]; admin: boolean; canStart: boolean; role: 'admin' | 'worker'
   mustChangePassword: boolean; emailNotifications: boolean; test: boolean; apps: AppRef[]
+  away: Away | null
 }
+export type Away = { startsOn: string; endsOn: string; delegateId: string; delegateName: string; note: string | null; now: boolean }
 /** @deprecated kept so older screens compile: the signed-in person. */
 export type Person = Me
 export type AppInfo = { key: string; name: string; description: string; version: number; fingerprint: string }
@@ -135,6 +137,9 @@ export const api = {
   logout: () => call<null>('POST', '/auth/logout'),
   changePassword: (current: string, password: string) => call<Me>('POST', '/auth/password', { current, password }),
   me: () => call<Me>('GET', '/me'),
+  setAway: (a: { startsOn: string; endsOn: string; delegate: string; note: string }) => call<Me>('PUT', '/me/away', a),
+  cancelAway: () => call<Me>('DELETE', '/me/away'),
+  people: (q: string) => call<{ id: string; name: string }[]>('GET', '/people' + qs({ q })),
   preferences: (emailNotifications: boolean) => call<Me>('PUT', '/me/preferences', { emailNotifications }),
   app: (key?: string) => call<AppInfo>('GET', '/app' + qs({ key })),
   inbox: (o: { includeTaken?: boolean; app?: string } = {}) => call<InboxItem[]>('GET', '/inbox' + qs(o)),
