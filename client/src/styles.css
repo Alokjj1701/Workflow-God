@@ -28,8 +28,9 @@
   --ink-2: #0c0e14;
   --text: #eceef3;
   --text-2: rgb(var(--text-rgb) / 0.66);
-  --text-3: rgb(var(--text-rgb) / 0.42);
-  --text-4: rgb(var(--text-rgb) / 0.26);
+  /* Quieter text still meets WCAG AA (4.5:1) on the darkest and lightest panels. */
+  --text-3: rgb(var(--text-rgb) / 0.6);
+  --text-4: rgb(var(--text-rgb) / 0.52);
   --line: rgb(var(--w) / 0.07);
   --line-2: rgb(var(--w) / 0.12);
 
@@ -897,6 +898,9 @@ textarea.input.d-input { min-height: 74px; }
   --k: 92 70 34; --ka: 0.45;
   --sh: 74 56 26; --sha: 0.3;
   --text-rgb: 27 38 31;
+  --text-2: rgb(var(--text-rgb) / 0.78);
+  --text-3: rgb(var(--text-rgb) / 0.7);
+  --text-4: rgb(var(--text-rgb) / 0.66);
   --aqua-rgb: 31 90 67;       /* racing green */
   --coral-rgb: 138 40 34;     /* oxblood */
   --amber-rgb: 138 92 16;     /* ochre */
