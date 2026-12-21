@@ -17,6 +17,7 @@ import PeopleTab, { PEOPLE_FILE } from './PeopleTab'
 import SettingsTab from './SettingsTab'
 import StepInspector from './StepInspector'
 import { Draft, Model, afterList, changedFiles, edit, fileName, newFile, parse, put, sameDraft, slug } from './model'
+import { askFirst } from '../confirm'
 
 type Tab = 'flow' | 'fields' | 'people' | 'settings' | 'files'
 const LEGACY = 'wg-design-draft'
@@ -222,7 +223,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
   const w = m.workflows[wPick] || (m.app && m.workflows[m.app.start]) || Object.values(m.workflows)[0]
   const workflowList = Object.values(m.workflows)
   const switchApp = async (key: string) => {
-    if (changed.length && !confirm('Your unpublished changes to this app stay saved as a draft. Switch app?')) return
+    if (changed.length && !(await askFirst({ title: 'Switch to another workflow?', body: 'Your unpublished changes here stay saved as a draft, ready when you come back.', action: 'Switch' }))) return
     try {
       await api.selectDesignApp(key)
       window.location.reload()

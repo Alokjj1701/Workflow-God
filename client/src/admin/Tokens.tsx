@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiToken, Webhook } from '../api'
 import { Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { askFirst } from '../confirm'
 
 const SCOPES: [string, string, string][] = [
   ['read', 'Look', 'See cases, tasks, forms, files and notifications'],
@@ -20,7 +21,7 @@ export default function Tokens() {
   useEffect(() => { load() }, [])
 
   const revoke = async (t: ApiToken) => {
-    if (!window.confirm(`Revoke "${t.name}"? The system using it stops working with Workflow God at once.`)) return
+    if (!(await askFirst({ title: `Revoke "${t.name}"?`, body: 'The system using it stops working with Workflow God at once. This can\'t be undone.', action: 'Revoke', danger: true }))) return
     try {
       await api.revokeApiToken(t.id)
       haptic('success')
@@ -138,7 +139,7 @@ function WebhooksSection() {
               <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
                 <button className="btn ghost sm" onClick={() => act(() => api.testWebhook(h.id))}><Icon.play /> Send a test</button>
                 <button className="btn ghost sm" onClick={() => act(() => api.setWebhookActive(h.id, !h.active))}>{h.active ? 'Switch off' : 'Switch on'}</button>
-                <button className="btn ghost sm" aria-label={`Remove webhook ${h.name}`} onClick={() => { if (window.confirm(`Remove "${h.name}"? It stops at once.`)) act(() => api.deleteWebhook(h.id)) }}><Icon.trash /> Remove</button>
+                <button className="btn ghost sm" aria-label={`Remove webhook ${h.name}`} onClick={async () => { if (await askFirst({ title: `Remove "${h.name}"?`, body: 'Workflow God stops sending it updates at once.', action: 'Remove', danger: true })) act(() => api.deleteWebhook(h.id)) }}><Icon.trash /> Remove</button>
               </div>
             </li>
           ))}

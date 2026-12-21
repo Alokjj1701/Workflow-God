@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, Me, Report } from '../api'
 import { Callout, Empty, Icon, Skeleton, ago } from '../ui'
+import { askFirst } from '../confirm'
 
 const day = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
@@ -90,7 +91,7 @@ function Records({ app }: { app: string }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => { api.retention().then(setRet).catch(() => setRet(null)) }, [])
   const runNow = async () => {
-    if (!ret || !window.confirm(`Remove ${ret.dueNow} finished ${ret.dueNow === 1 ? 'case' : 'cases'} older than ${ret.days} days, with their history and files? This can't be undone.`)) return
+    if (!ret || !(await askFirst({ title: `Remove ${ret.dueNow} finished ${ret.dueNow === 1 ? 'case' : 'cases'}?`, body: `Cases finished more than ${ret.days} days ago go, with their history and files. Cases on hold stay. This can't be undone.`, action: 'Remove them', danger: true }))) return
     setBusy(true)
     try {
       const r = await api.runRetention()

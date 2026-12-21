@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, Me, Notice } from './api'
 import { go } from './App'
 import { Avatar, Icon, ago, fullDate, haptic } from './ui'
+import { askFirst } from './confirm'
 
 function useClickAway(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null)
@@ -66,8 +67,9 @@ export function AccountMenu({ me, onChange, onSignOut }: { me: Me; onChange: (m:
           <button className="menu-item" role="menuitem" onClick={() => { setOpen(false); onSignOut() }}>
             <span className="icon-well sm"><Icon.back /></span><span><div className="who-name">Sign out</div></span>
           </button>
-          <button className="menu-item" role="menuitem" onClick={() => {
-            if (window.confirm('Sign out on every device and browser, this one included?')) { setOpen(false); onSignOut(true) }
+          <button className="menu-item" role="menuitem" onClick={async () => {
+            setOpen(false)
+            if (await askFirst({ title: 'Sign out everywhere?', body: 'Every device and browser signed in as you is signed out, this one included.', action: 'Sign out everywhere' })) onSignOut(true)
           }}>
             <span className="icon-well sm"><Icon.lock /></span><span><div className="who-name">Sign out everywhere</div><div className="who-role">For a lost phone or a shared computer</div></span>
           </button>

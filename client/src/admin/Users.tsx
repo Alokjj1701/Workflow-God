@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, Away, AdminPerson, GroupInfo, ImportResult, Me } from '../api'
 import { Avatar, Callout, Empty, Icon, Skeleton, ago, fullDate, haptic } from '../ui'
+import { askFirst, tell } from '../confirm'
 
 const PAGE = 50
 
@@ -53,7 +54,7 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
     }
   }
   const reset = async (p: AdminPerson) => {
-    if (!confirm(`Give ${p.name} a new temporary password? Their old one stops working and they are signed out.`)) return
+    if (!(await askFirst({ title: `Give ${p.name} a new temporary password?`, body: 'Their old one stops working at once and they are signed out everywhere.', action: 'Reset password' }))) return
     try {
       const r = await api.resetPassword(p.id)
       setSecret({ who: p.name, password: r.temporaryPassword })
@@ -63,12 +64,12 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
     }
   }
   const removeTest = async () => {
-    if (!confirm('Remove every person marked as test data? Real people are not touched.')) return
+    if (!(await askFirst({ title: 'Remove every test person?', body: 'Everyone marked as test data is removed. Real people are not touched.', action: 'Remove test people', danger: true }))) return
     try {
       const r = await api.deleteTestUsers()
       setSecret(null)
       setError('')
-      alert(`Removed ${r.deleted} test ${r.deleted === 1 ? 'person' : 'people'}.`)
+      tell(`Removed ${r.deleted} test ${r.deleted === 1 ? 'person' : 'people'}`)
       reload()
     } catch (e) {
       setError((e as Error).message)

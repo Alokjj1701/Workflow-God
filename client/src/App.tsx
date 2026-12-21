@@ -4,6 +4,7 @@ import Home from './Home'
 import CasePage from './CasePage'
 import TaskPage from './TaskPage'
 import { setCurrency } from './money'
+import { ConfirmHost } from './confirm'
 import SetupPage from './admin/Setup'
 import Welcome from './Welcome'
 import AwayPage from './Away'
@@ -161,6 +162,7 @@ export default function App() {
         </ScreenFailed>
       </main>
       {!me.welcomed && <Welcome me={me} onDone={setMe} />}
+      <ConfirmHost />
     </div>
   )
 }
