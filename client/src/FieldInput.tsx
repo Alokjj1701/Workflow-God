@@ -7,16 +7,27 @@ type Row = Record<string, unknown>
 
 // Draws one field. What kind of box to show comes from the field's type in the app files.
 // `runId` lets file questions upload; `bare` draws just the box, for a cell in a grid.
-export default function FieldInput({ field, value, error, onChange, runId, bare }: {
-  field: Field; value: unknown; error?: string; onChange: (v: unknown) => void; runId?: string; bare?: boolean
+// `cellLabel` and `cellId` name a box inside a grid row, where there is no visible label of its own.
+export default function FieldInput({ field, value, error, onChange, runId, bare, cellLabel, cellId }: {
+  field: Field; value: unknown; error?: string; onChange: (v: unknown) => void; runId?: string; bare?: boolean; cellLabel?: string; cellId?: string
 }) {
-  const id = 'f-' + field.key
+  const id = cellId || 'f-' + field.key
+  const required = field.required && field.editable
   const label = bare ? null : (
-    <label htmlFor={id}>
+    <label htmlFor={id} id={id + '-label'}>
       {field.label}
-      {field.required && field.editable && <span className="req" title="Required" aria-label="required" />}
+      {required && <><span className="req" title="Required" aria-hidden="true" /><span className="sr-only"> (required)</span></>}
     </label>
   )
+  // Ties the box to its help text and error for screen readers, and marks it required or wrong.
+  const described = [field.help && !bare ? id + '-help' : '', error ? id + '-error' : ''].filter(Boolean).join(' ') || undefined
+  const a11y = {
+    id,
+    'aria-required': required || undefined,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': described,
+    'aria-label': bare ? cellLabel || field.label : undefined,
+  }
   if (field.type === 'table') return <TableField field={field} value={value} error={error} onChange={onChange} runId={runId} />
   if (!field.editable) {
     const empty = isEmpty(value)
@@ -36,7 +47,7 @@ export default function FieldInput({ field, value, error, onChange, runId, bare 
     case 'long_text':
       input = (
         <>
-          <textarea id={id} rows={bare ? 2 : 5} value={text} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+          <textarea {...a11y} rows={bare ? 2 : 5} value={text} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
           {!bare && max && text.length > max * 0.6 && <div className="counter mono">{text.length}/{max}</div>}
         </>
       )
@@ -46,18 +57,18 @@ export default function FieldInput({ field, value, error, onChange, runId, bare 
       input = (
         <span className={field.type === 'money' && !bare ? 'money' : undefined}>
           {field.type === 'money' && !bare && <span className="unit">₹</span>}
-          <input id={id} type="number" inputMode="decimal" value={text} placeholder={placeholder}
+          <input {...a11y} type="number" inputMode="decimal" value={text} placeholder={placeholder}
             min={field.limits?.min ?? undefined} max={field.limits?.max ?? undefined}
             onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
         </span>
       )
       break
     case 'date':
-      input = <input id={id} type="date" value={text} onChange={(e) => onChange(e.target.value || null)} />
+      input = <input {...a11y} type="date" value={text} onChange={(e) => onChange(e.target.value || null)} />
       break
     case 'choice':
       input = (
-        <select id={id} value={text} onChange={(e) => onChange(e.target.value || null)}>
+        <select {...a11y} value={text} onChange={(e) => onChange(e.target.value || null)}>
           <option value="">Choose…</option>
           {field.options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -66,7 +77,8 @@ export default function FieldInput({ field, value, error, onChange, runId, bare 
     case 'multi_choice': {
       const picked = Array.isArray(value) ? (value as string[]) : []
       input = (
-        <div className="multi" id={id} role="group" aria-label={field.label}>
+        <div className="multi" id={id} role="group" aria-label={bare ? cellLabel || field.label : undefined} aria-labelledby={bare ? undefined : id + '-label'}
+          aria-describedby={described}>
           {field.options.map((o) => {
             const on = picked.includes(o)
             return (
@@ -82,7 +94,8 @@ export default function FieldInput({ field, value, error, onChange, runId, bare 
     }
     case 'yes_no':
       input = (
-        <div className="segmented" id={id} role="group" data-v={value === true ? 'true' : value === false ? 'false' : 'none'}>
+        <div className="segmented" id={id} role="group" aria-label={bare ? cellLabel || field.label : undefined} aria-labelledby={bare ? undefined : id + '-label'}
+          aria-describedby={described} data-v={value === true ? 'true' : value === false ? 'false' : 'none'}>
           <span className="thumb" />
           {([['Yes', true], ['No', false]] as const).map(([l, v]) => (
             <button key={l} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>
@@ -91,24 +104,24 @@ export default function FieldInput({ field, value, error, onChange, runId, bare 
       )
       break
     case 'file':
-      input = <FileField field={field} value={value} onChange={onChange} runId={runId} compact={bare} />
+      input = <FileField field={field} value={value} onChange={onChange} runId={runId} compact={bare} label={bare ? cellLabel || field.label : field.label} />
       break
     default:
-      input = <input id={id} type="text" value={text} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      input = <input {...a11y} type="text" value={text} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
   }
-  if (bare) return <div className={'cell-input' + (error ? ' has-error' : '')}>{input}</div>
+  if (bare) return <div className={'cell-input' + (error ? ' has-error' : '')}>{input}{error && <span className="sr-only" id={id + '-error'}>{error}</span>}</div>
   return (
     <div className={'field' + (error ? ' has-error' : '')}>
       {label}
       {input}
-      {field.help && <div className="help">{field.help}</div>}
-      {error && <div className="field-error"><Icon.alert />{error}</div>}
+      {field.help && <div className="help" id={id + '-help'}>{field.help}</div>}
+      {error && <div className="field-error" id={id + '-error'}><Icon.alert />{error}</div>}
     </div>
   )
 }
 
 // ── Files ────────────────────────────────────────────────────────────────────
-function FileField({ field, value, onChange, runId, compact }: { field: Field; value: unknown; onChange: (v: unknown) => void; runId?: string; compact?: boolean }) {
+function FileField({ field, value, onChange, runId, compact, label }: { field: Field; value: unknown; onChange: (v: unknown) => void; runId?: string; compact?: boolean; label: string }) {
   const files = (Array.isArray(value) ? value : []) as FileRef[]
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -144,10 +157,11 @@ function FileField({ field, value, onChange, runId, compact }: { field: Field; v
         <label className={'file-add' + (busy ? ' busy' : '')}>
           {busy ? <Icon.spinner /> : <Icon.upload />}
           <span>{busy ? 'Uploading…' : compact ? 'Add' : files.length ? 'Add another file' : 'Upload a file'}</span>
-          <input type="file" multiple={max - files.length > 1} disabled={busy || !runId} onChange={(e) => { add(e.target.files); e.target.value = '' }} />
+          <input type="file" aria-label={'Upload a file for ' + label} multiple={max - files.length > 1} disabled={busy || !runId} onChange={(e) => { add(e.target.files); e.target.value = '' }} />
         </label>
       )}
-      {problem && <div className="field-error"><Icon.alert />{problem}</div>}
+      {problem && <div className="field-error" role="alert"><Icon.alert />{problem}</div>}
+      <span className="sr-only" aria-live="polite">{busy ? 'Uploading' : ''}</span>
     </div>
   )
 }
@@ -170,17 +184,18 @@ function TableField({ field, value, error, onChange, runId }: { field: Field; va
     <div className={'field grid-field' + (error ? ' has-error' : '')}>
       <label>
         {field.label}
-        {field.required && field.editable && <span className="req" title="Required" aria-label="required" />}
+        {field.required && field.editable && <><span className="req" title="Required" aria-hidden="true" /><span className="sr-only"> (required)</span></>}
         <span className="muted small mono grid-count">{rows.length}{field.limits?.maxRows ? `/${field.limits.maxRows}` : ''} {rows.length === 1 ? 'row' : 'rows'}</span>
       </label>
       {field.help && <div className="help" style={{ marginTop: 0, marginBottom: 10 }}>{field.help}</div>}
       <div className="grid-scroll">
         <table className="grid">
+          <caption className="sr-only">{field.label}</caption>
           <thead>
             <tr>
-              <th className="grid-n">#</th>
-              {cols.map((c) => <th key={c.key} className={c.editable ? undefined : 'result'}>{c.label}{c.required && field.editable && <span className="req" />}</th>)}
-              {field.editable && <th className="grid-actions" aria-label="Row actions" />}
+              <th scope="col" className="grid-n"><span aria-hidden="true">#</span><span className="sr-only">Row</span></th>
+              {cols.map((c) => <th scope="col" key={c.key} className={c.editable ? undefined : 'result'}>{c.label}{c.required && field.editable && <><span className="req" aria-hidden="true" /><span className="sr-only"> (required)</span></>}</th>)}
+              {field.editable && <th scope="col" className="grid-actions"><span className="sr-only">Row actions</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -192,14 +207,15 @@ function TableField({ field, value, error, onChange, runId }: { field: Field; va
                 <td className="grid-n mono">{i + 1}</td>
                 {cols.map((c) => (
                   <td key={c.key} className={c.editable && field.editable ? undefined : 'result'}>
-                    <FieldInput bare field={{ ...c, editable: c.editable && field.editable }} value={r[c.key]} runId={runId} onChange={(v) => setCell(i, c.key, v)} />
+                    <FieldInput bare field={{ ...c, editable: c.editable && field.editable }} value={r[c.key]} runId={runId} onChange={(v) => setCell(i, c.key, v)}
+                      cellLabel={`${c.label}, row ${i + 1}`} cellId={`f-${field.key}-${i}-${c.key}`} />
                   </td>
                 ))}
                 {field.editable && (
                   <td className="grid-actions">
-                    <button type="button" className="d-icon" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><Icon.up /></button>
-                    <button type="button" className="d-icon" title="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon.down /></button>
-                    <button type="button" className="d-icon" title="Remove row" onClick={() => removeRow(i)}><Icon.trash /></button>
+                    <button type="button" className="d-icon" title="Move up" aria-label={`Move row ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon.up /></button>
+                    <button type="button" className="d-icon" title="Move down" aria-label={`Move row ${i + 1} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon.down /></button>
+                    <button type="button" className="d-icon" title="Remove row" aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(i)}><Icon.trash /></button>
                   </td>
                 )}
               </tr>
@@ -207,8 +223,8 @@ function TableField({ field, value, error, onChange, runId }: { field: Field; va
           </tbody>
         </table>
       </div>
-      {field.editable && rows.length < maxRows && <button type="button" className="btn sm grid-add" onClick={addRow}><Icon.plus /> Add a row</button>}
-      {error && <div className="field-error"><Icon.alert />{error}</div>}
+      {field.editable && rows.length < maxRows && <button type="button" className="btn sm grid-add" onClick={addRow}><Icon.plus /> Add a row<span className="sr-only"> to {field.label}</span></button>}
+      {error && <div className="field-error" role="alert"><Icon.alert />{error}</div>}
     </div>
   )
 }

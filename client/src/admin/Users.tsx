@@ -95,7 +95,7 @@ export default function Users({ me }: { me: Me }) {
             <div><h3 className="h" style={{ fontSize: 20 }}>Temporary password for {secret.who}</h3><div className="muted small">Shown once. Pass it on privately; they choose their own when they first sign in.</div></div>
           </div>
           <div className="secret mono">{secret.password}
-            <button className="d-icon" title="Copy" onClick={() => { navigator.clipboard?.writeText(secret.password); haptic('success') }}><Icon.copy /></button>
+            <button className="d-icon" title="Copy" aria-label="Copy the password" onClick={() => { navigator.clipboard?.writeText(secret.password); haptic('success') }}><Icon.copy /></button>
           </div>
           <div className="sheet-actions"><button className="btn" onClick={() => setSecret(null)}>Done</button></div>
         </div>
@@ -231,7 +231,7 @@ function PersonForm({ person, groups, me, onClose, onSaved }: {
       </div>
       <div className="field">
         <label>Teams <span className="muted small mono">{picked.length} picked</span></label>
-        <input className="input sm" placeholder="Find a team" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input className="input sm" placeholder="Find a team" aria-label="Find a team" value={find} onChange={(e) => setFind(e.target.value)} />
         <div className="team-pick">
           {shown.map((g) => (
             <button key={g} type="button" className={'multi-opt' + (picked.includes(g) ? ' on' : '')} aria-pressed={picked.includes(g)} onClick={() => flip(g)}>
@@ -240,7 +240,7 @@ function PersonForm({ person, groups, me, onClose, onSaved }: {
           ))}
         </div>
         <div className="inline-add">
-          <input className="input sm" placeholder="New team name" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} />
+          <input className="input sm" placeholder="New team name" aria-label="New team name" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} />
           <button type="button" className="btn sm" disabled={!newGroup} onClick={() => { if (!picked.includes(newGroup)) setPicked([...picked, newGroup]); setNewGroup('') }}><Icon.plus /> Add team</button>
         </div>
       </div>

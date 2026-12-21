@@ -203,7 +203,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
           <select className="input" value={backTo} onChange={(e) => setBackTo(e.target.value)} aria-label="Send back to">
             {b.sendBack.to.map((s) => <option key={s.key} value={s.key}>{s.number}. {s.title}</option>)}
           </select>
-          <textarea autoFocus placeholder={b.sendBack.commentRequired ? 'What needs to change? (required)' : 'What needs to change?'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea autoFocus aria-label="What needs to change" placeholder={b.sendBack.commentRequired ? 'What needs to change? (required)' : 'What needs to change?'} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="sheet-actions">
             <button className="btn ghost" onClick={() => setMode('')}>Cancel</button>
             <button className="btn primary" disabled={busy} onClick={() => act(() => api.sendBack(runId, backTo, note))}>{busy ? <Icon.spinner /> : <Icon.undo />} Send back</button>
@@ -216,7 +216,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
             <span className="sheet-icon"><Icon.x /></span>
             <div><h3 className="h" style={{ fontSize: 22 }}>Reject the whole case</h3><div className="muted small">This ends the case for everyone.</div></div>
           </div>
-          <textarea autoFocus placeholder={b.reject.reasonRequired ? 'Why is this rejected? (required)' : 'Why is this rejected?'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea autoFocus aria-label="Why this is rejected" placeholder={b.reject.reasonRequired ? 'Why is this rejected? (required)' : 'Why is this rejected?'} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="sheet-actions">
             <button className="btn ghost" onClick={() => setMode('')}>Cancel</button>
             <button className="btn danger solid" disabled={busy} onClick={() => act(() => api.reject(runId, note))}>{busy ? <Icon.spinner /> : <Icon.x />} Reject case</button>
@@ -228,7 +228,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
 
       {edit ? (
         <div className="dock glass wide">
-          <input className="input" placeholder="Why are you changing this? (shown in the history)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input className="input" aria-label="Why you are changing this (shown in the history)" placeholder="Why are you changing this? (shown in the history)" value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn ghost" onClick={() => history.back()}>Cancel</button>
           <button className="btn primary" disabled={busy} onClick={() => act(() => api.edit(runId, onlyShown(), note))}>{busy ? <Icon.spinner /> : <Icon.check />} Save changes</button>
         </div>

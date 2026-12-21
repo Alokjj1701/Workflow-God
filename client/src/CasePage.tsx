@@ -242,13 +242,13 @@ function AssignButton({ r, onDone }: { r: Run; onDone: (c: CaseView | null) => v
   }
   return (
     <div className="assign-pop glass">
-      <input className="input sm" autoFocus placeholder="Name or login" value={to} onChange={(e) => setTo(e.target.value)} />
+      <input className="input sm" autoFocus placeholder="Name or login" aria-label="Person to give the task to" value={to} onChange={(e) => setTo(e.target.value)} />
       {matches.length > 0 && (
         <div className="assign-matches">
           {matches.map((m) => <button key={m.id} type="button" className={'chip-btn' + (to === m.id ? ' on' : '')} onClick={() => setTo(m.id)}>{m.name} <span className="mono muted">{m.id}</span></button>)}
         </div>
       )}
-      <input className="input sm" placeholder="Note for them (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input className="input sm" placeholder="Note for them (optional)" aria-label="Note for them" value={note} onChange={(e) => setNote(e.target.value)} />
       {error && <div className="field-error"><Icon.alert />{error}</div>}
       <div className="sheet-actions">
         <button className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
@@ -329,7 +329,7 @@ function Reopen({ c, onDone }: { c: CaseView; onDone: (c: CaseView) => void }) {
           {preview.length ? preview.map((s) => <span key={s.key} className="tag">{s.number !== null ? `${s.number}. ` : ''}{s.title}</span>) : <span className="muted small">None</span>}
         </div>
       </div>
-      <textarea placeholder="Why? (shown in the history)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <textarea placeholder="Why? (shown in the history)" aria-label="Why you are reopening (shown in the history)" value={reason} onChange={(e) => setReason(e.target.value)} />
       {error && <Callout kind="error">{error}</Callout>}
       <div className="sheet-actions">
         <button className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>

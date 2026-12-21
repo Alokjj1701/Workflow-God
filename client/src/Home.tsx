@@ -121,8 +121,8 @@ export default function Home({ me }: { me: Me }) {
 
       {me.apps.length > 1 && (
         <div className="filter-chips" role="group" aria-label="Show work from">
-          <button className={'tag chip-btn' + (!appFilter ? ' on' : '')} onClick={() => setAppFilter('')}>All apps</button>
-          {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (appFilter === a.key ? ' on' : '')} onClick={() => setAppFilter(a.key)}>{a.name}</button>)}
+          <button className={'tag chip-btn' + (!appFilter ? ' on' : '')} aria-pressed={!appFilter} onClick={() => setAppFilter('')}>All apps</button>
+          {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (appFilter === a.key ? ' on' : '')} aria-pressed={appFilter === a.key} onClick={() => setAppFilter(a.key)}>{a.name}</button>)}
         </div>
       )}
 
@@ -135,9 +135,9 @@ export default function Home({ me }: { me: Me }) {
       <section className="card glass">
         <div className="section-head">
           <h2 className="h">Your work</h2>
-          <div className="d-pills inbox-tabs" role="tablist">
+          <div className="d-pills inbox-tabs" role="tablist" aria-label="Which tasks to show">
             {([['mine', 'Yours', lists.mine.length], ['queue', 'Team queues', lists.queue.length], ['others', 'Taken by others', lists.others.length]] as const).map(([k, l, n]) => (
-              <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}<span className="pill-count">{n}</span></button>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}<span className="pill-count">{n}</span></button>
             ))}
           </div>
         </div>

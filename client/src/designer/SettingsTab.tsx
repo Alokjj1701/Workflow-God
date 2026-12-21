@@ -57,7 +57,7 @@ export default function SettingsTab({ m, update }: { m: Model; update: Update })
           )
         })}
         <div className="d-inline" style={{ marginTop: 6 }}>
-          <input className="input d-input" placeholder="NewTeam" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/\s+/g, ''))} />
+          <input className="input d-input" aria-label="New team name" placeholder="NewTeam" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/\s+/g, ''))} />
           <button className="btn sm" disabled={!groupOk} onClick={() => { update((d) => edit(d, 'groups.yaml', (doc) => doc.setIn([newGroup], doc.createNode({})))); setNewGroup('') }}>
             <Icon.plus /> Add group
           </button>

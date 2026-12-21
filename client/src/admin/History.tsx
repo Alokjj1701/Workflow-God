@@ -39,7 +39,7 @@ export default function History() {
       <section className="card glass">
         <div className="case-filters" style={{ marginBottom: 14 }}>
           <div className="filter-chips" role="group" aria-label="Kind of change" style={{ margin: 0 }}>
-            {GROUPS.map(([k, l]) => <button key={k} className={'tag chip-btn' + (group === k ? ' on' : '')} onClick={() => { setGroup(k); setOffset(0) }}>{l}</button>)}
+            {GROUPS.map(([k, l]) => <button key={k} className={'tag chip-btn' + (group === k ? ' on' : '')} aria-pressed={group === k} onClick={() => { setGroup(k); setOffset(0) }}>{l}</button>)}
           </div>
           <input className="input sm" type="search" placeholder="Search by person, app or detail" value={q} onChange={(e) => { setQ(e.target.value); setOffset(0) }} aria-label="Search history" />
         </div>

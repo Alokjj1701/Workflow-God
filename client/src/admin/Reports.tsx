@@ -25,7 +25,7 @@ export default function Reports({ me }: { me: Me }) {
       </section>
       {me.apps.length > 1 && (
         <div className="filter-chips" role="group" aria-label="App">
-          {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (app === a.key ? ' on' : '')} onClick={() => setApp(a.key)}>{a.name}</button>)}
+          {me.apps.map((a) => <button key={a.key} className={'tag chip-btn' + (app === a.key ? ' on' : '')} aria-pressed={app === a.key} onClick={() => setApp(a.key)}>{a.name}</button>)}
         </div>
       )}
       {error && <Callout kind="error">{error}</Callout>}

@@ -103,7 +103,7 @@ export default function Report({ check, checking, changed, error, publishing, on
               <span className="small">Publish anyway. I'll update the walk-throughs that fail.</span>
             </label>
           )}
-          <textarea className="input" rows={2} placeholder="What changed and why (kept with the backup of the old design)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea className="input" rows={2} aria-label="What changed and why" placeholder="What changed and why (kept with the backup of the old design)" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="sheet-actions" style={{ marginTop: 12 }}>
             <span className="d-hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>New cases use it at once; running cases keep their version.</span>
             <button className="btn primary" disabled={!canPublish} onClick={() => onPublish(note, anyway)}>

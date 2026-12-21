@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, whenSignedOut, Me } from './api'
 import Home from './Home'
 import CasePage from './CasePage'
@@ -60,6 +60,15 @@ export default function App() {
     document.title = 'Workflow God'
   }, [])
 
+  // After moving to another screen, put keyboard and screen reader focus at the start of the new page.
+  const mainRef = useRef<HTMLElement>(null)
+  const routeKey = route.join('/')
+  const firstRoute = useRef(true)
+  useEffect(() => {
+    if (firstRoute.current) { firstRoute.current = false; return }
+    mainRef.current?.focus({ preventScroll: true })
+  }, [routeKey])
+
   const signedIn = (m: Me) => {
     setMe(m)
     setState(m.mustChangePassword ? 'change-password' : 'in')
@@ -90,29 +99,34 @@ export default function App() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>Skip to main content</a>
       <header className="topbar glass">
         <a className="brand" href="#/" aria-label="Home">
           <BrandMark />
           <span className="brand-name">Workflow God</span>
         </a>
-        <div className="topbar-right">
-          <a className={'nav-link' + (!r[0] ? ' on' : '')} href="#/"><Icon.list /> <span>My work</span></a>
+        <nav className="topbar-right" aria-label="Main">
+          <NavLink on={!r[0]} href="#/" icon={<Icon.list />} label="My work" />
           {me.admin && (
             <>
-              <a className={'nav-link' + (r[0] === 'admin' && !['history', 'reports', 'work', 'tokens'].includes(r[1]) ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
-              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'work' ? ' on' : '')} href="#/admin/work"><Icon.list /> <span>Open work</span></a>
-              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'reports' ? ' on' : '')} href="#/admin/reports"><Icon.layers /> <span>Reports</span></a>
-              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'history' ? ' on' : '')} href="#/admin/history"><Icon.clock /> <span>History</span></a>
-              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'tokens' ? ' on' : '')} href="#/admin/tokens"><Icon.lock /> <span>Tokens</span></a>
-              <a className={'nav-link' + (r[0] === 'design' ? ' on' : '')} href="#/design"><Icon.flow /> <span>Design</span></a>
+              <NavLink on={r[0] === 'admin' && !['history', 'reports', 'work', 'tokens'].includes(r[1])} href="#/admin/users" icon={<Icon.users />} label="Users" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'work'} href="#/admin/work" icon={<Icon.list />} label="Open work" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'reports'} href="#/admin/reports" icon={<Icon.layers />} label="Reports" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'history'} href="#/admin/history" icon={<Icon.clock />} label="History" />
+              <NavLink on={r[0] === 'admin' && r[1] === 'tokens'} href="#/admin/tokens" icon={<Icon.lock />} label="Tokens" />
+              <NavLink on={r[0] === 'design'} href="#/design" icon={<Icon.flow />} label="Design" />
             </>
           )}
           <NotificationBell />
           <ThemeSwitch />
           <AccountMenu me={me} onChange={setMe} onSignOut={signOut} />
-        </div>
+        </nav>
       </header>
-      <main>{page}</main>
+      <main id="main" tabIndex={-1} ref={mainRef}>{page}</main>
     </div>
   )
+}
+
+function NavLink({ on, href, icon, label }: { on: boolean; href: string; icon: JSX.Element; label: string }) {
+  return <a className={'nav-link' + (on ? ' on' : '')} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>{icon} <span>{label}</span></a>
 }
