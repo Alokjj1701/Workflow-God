@@ -142,6 +142,7 @@ const qs = (o: Record<string, unknown>) => {
 export const api = {
   login: (login: string, password: string) => call<{ me: Me; token: string }>('POST', '/auth/login', { login, password }),
   logout: () => call<null>('POST', '/auth/logout'),
+  authOptions: () => call<{ sso: boolean; passwordLogin: boolean }>('GET', '/auth/options'),
   changePassword: (current: string, password: string) => call<Me>('POST', '/auth/password', { current, password }),
   me: () => call<Me>('GET', '/me'),
   setAway: (a: { startsOn: string; endsOn: string; delegate: string; note: string }) => call<Me>('PUT', '/me/away', a),

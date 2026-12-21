@@ -69,3 +69,12 @@ workflow-god:
   client-url: ${WG_CLIENT_URL:http://localhost:5173}
   # The script Claude Desktop runs to reach the MCP endpoint.
   bridge-path: ${WG_BRIDGE_PATH:../../tools/claude-desktop-bridge.mjs}
+
+# Company single sign-on through a sign-in proxy. Off unless a header is named. See docs/SSO.md.
+workflow-god.sso:
+  header: ${WG_SSO_HEADER:}
+  name-header: ${WG_SSO_NAME_HEADER:}
+  trusted-proxies: ${WG_SSO_TRUSTED_PROXIES:}
+  auto-create: ${WG_SSO_AUTO_CREATE:false}
+  password-login: ${WG_SSO_PASSWORD_LOGIN:true}
+

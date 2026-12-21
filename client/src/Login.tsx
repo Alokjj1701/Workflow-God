@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { api, ApiError, Me } from './api'
 import { BrandMark, Callout, Icon, ThemeSwitch, haptic } from './ui'
 
@@ -8,6 +8,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [options, setOptions] = useState({ sso: false, passwordLogin: true })
+  useEffect(() => { api.authOptions().then(setOptions).catch(() => {}) }, [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -30,7 +32,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
       <form className="auth-card glass enter" onSubmit={submit}>
         <div className="auth-brand"><BrandMark /><span className="brand-name">Workflow God</span></div>
         <h1 className="display auth-title">Sign <em>in</em>.</h1>
-        <p className="lede">Use your user id or email address.</p>
+        <p className="lede">{options.passwordLogin ? 'Use your user id or email address.' : 'Sign in with your company account.'}</p>
+        {options.sso && (
+          <a className={'btn auth-go' + (options.passwordLogin ? '' : ' primary')} href="/api/auth/sso"><Icon.shield /> Sign in with your company account</a>
+        )}
+        {options.sso && options.passwordLogin && <div className="auth-or muted small">or with a Workflow God password</div>}
+        {options.passwordLogin && <>
         <div className="field">
           <label htmlFor="login">User id or email</label>
           <input id="login" type="text" autoComplete="username" autoFocus value={login} onChange={(e) => setLogin(e.target.value)} />
@@ -42,6 +49,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
         {error && <Callout kind="error">{error}</Callout>}
         <button className="btn primary auth-go" disabled={busy || !login || !password}>{busy ? <Icon.spinner /> : <Icon.lock />} Sign in</button>
         <p className="muted small auth-foot">Forgot your password? An admin can reset it for you.</p>
+        </>}
+        {!options.passwordLogin && error && <Callout kind="error">{error}</Callout>}
       </form>
     </div>
   )

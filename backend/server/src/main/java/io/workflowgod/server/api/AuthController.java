@@ -6,6 +6,7 @@ import io.workflowgod.server.auth.Accounts;
 import io.workflowgod.server.auth.AuthFilter;
 import io.workflowgod.server.auth.Directory;
 import io.workflowgod.server.auth.LoginLimiter;
+import io.workflowgod.server.auth.SsoGate;
 import io.workflowgod.server.auth.Sessions;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.cases.Views;
@@ -41,8 +42,13 @@ public class AuthController {
     private final Directory directory;
     private final WgProperties props;
     private final LoginLimiter limiter;
+    private final SsoGate sso;
+    private final String clientUrl;
 
-    public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props, LoginLimiter limiter) {
+    public AuthController(Accounts accounts, Sessions sessions, CaseService cases, Directory directory, WgProperties props, LoginLimiter limiter,
+                          SsoGate sso, @org.springframework.beans.factory.annotation.Value("${workflow-god.client-url:/}") String clientUrl) {
+        this.sso = sso;
+        this.clientUrl = clientUrl;
         this.limiter = limiter;
         this.accounts = accounts;
         this.sessions = sessions;
@@ -56,6 +62,9 @@ public class AuthController {
         if (req == null || req.login() == null || req.password() == null) {
             throw new EngineException(EngineException.Kind.INVALID, "Enter your user id and password");
         }
+        if (!sso.passwordLogin()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Sign in with your company account");
+        }
         String address = http.getRemoteAddr();
         limiter.check(address);
         Accounts.SignedIn s;
@@ -67,6 +76,27 @@ public class AuthController {
         }
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(s.token(), Duration.ofDays(30)).toString())
                 .body(new LoginReply(cases.me(s.person()), s.token()));
+    }
+
+    public record Options(boolean sso, boolean passwordLogin) {
+    }
+
+    /** What the sign-in page offers. */
+    @org.springframework.web.bind.annotation.GetMapping("/options")
+    public Options options() {
+        return new Options(sso.enabled(), sso.passwordLogin());
+    }
+
+    /**
+     * Company sign-in: the sign-in proxy sends the browser here with the person's identity in a
+     * header. Starts a session and goes to the screens.
+     */
+    @org.springframework.web.bind.annotation.GetMapping("/sso")
+    public ResponseEntity<Void> sso(HttpServletRequest http) {
+        String who = sso.identity(http.getRemoteAddr(), http::getHeader);
+        Accounts.SignedIn s = accounts.ssoLogin(who, sso.name(http::getHeader), sso.autoCreate(), http.getHeader(HttpHeaders.USER_AGENT));
+        return ResponseEntity.status(302).header(HttpHeaders.SET_COOKIE, cookie(s.token(), Duration.ofDays(30)).toString())
+                .header(HttpHeaders.LOCATION, clientUrl == null || clientUrl.isBlank() ? "/" : clientUrl).build();
     }
 
     @PostMapping("/logout")

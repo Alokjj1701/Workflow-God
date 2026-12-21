@@ -82,6 +82,7 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_EMAIL_GROUP_TASKS` | Email the whole team when a task lands in its queue (default on). |
 | `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
 | `WG_SESSION_HOURS` | How long a sign-in lasts without use (default 12). |
+| `WG_SSO_HEADER`, `WG_SSO_TRUSTED_PROXIES` | Company sign-in through a sign-in proxy; see [docs/SSO.md](docs/SSO.md). |
 | `WG_TIME_ZONE` | The organisation's time zone, for example `Asia/Kolkata` (default: the server's). |
 | `WG_UPLOAD_TYPES`, `WG_UPLOAD_MAX_MB` | Which file types people may upload (default: PDF, pictures, office files, text, CSV, email, zip) and the largest size (default 25 MB). |
 | `WG_LOGIN_FAILURES_PER_ADDRESS` | Wrong passwords from one address in 10 minutes before sign-in from it pauses (default 20). |

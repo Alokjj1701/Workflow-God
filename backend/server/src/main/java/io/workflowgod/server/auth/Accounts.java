@@ -65,6 +65,36 @@ public class Accounts {
         return new SignedIn(directory.find(p.id()).orElseThrow(), sessions.create(p.id(), userAgent));
     }
 
+    /**
+     * Signs in someone the company's sign-in proxy vouches for, by user id or email. With
+     * {@code autoCreate}, someone new is added as a worker with no teams, and the history says so.
+     */
+    @Transactional
+    public SignedIn ssoLogin(String identity, String displayName, boolean autoCreate, String userAgent) {
+        Directory.Person p = directory.findLogin(identity).orElse(null);
+        if (p == null) {
+            if (!autoCreate) {
+                throw new EngineException(EngineException.Kind.NOT_ALLOWED, "You signed in with the company account " + identity
+                        + ", but there is no Workflow God account for it. Ask an admin to add you");
+            }
+            String id = identity.contains("@") ? identity.substring(0, identity.indexOf('@')) : identity;
+            id = id.replaceAll("[^a-z0-9._-]", ".").replaceAll("^[^a-z]+", "");
+            if (id.isEmpty() || directory.find(id).isPresent()) {
+                id = (id.isEmpty() ? "user" : id) + "." + Integer.toHexString(identity.hashCode() & 0xfff);
+            }
+            String name = displayName == null || displayName.isBlank() ? identity : displayName.strip();
+            directory.insert(id, name, identity.contains("@") ? identity : null, Directory.Role.worker, false,
+                    Passwords.hash(Passwords.random()), false, java.util.Set.of());
+            directory.log(null, "user.created", id, "worker, added by company sign-in");
+            p = directory.find(id).orElseThrow();
+        }
+        if (!p.active()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Your Workflow God account is switched off. Ask an admin");
+        }
+        directory.loginSucceeded(p.id());
+        return new SignedIn(directory.find(p.id()).orElseThrow(), sessions.create(p.id(), userAgent));
+    }
+
     @Transactional
     public void changePassword(Directory.Person me, String current, String next, String keepToken) {
         if (!Passwords.matches(current, me.passwordHash())) {
