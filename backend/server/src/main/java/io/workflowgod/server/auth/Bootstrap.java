@@ -51,7 +51,7 @@ public class Bootstrap {
                     .map(directory::find).flatMap(Optional::stream).filter(p -> p.test() && p.active()).count();
             if (leftOver > 0) {
                 log.warn("{} sample people from sample-users.yaml are still active and share the sample password."
-                        + " Remove them with Users > Remove test people unless this is a test setup", leftOver);
+                        + " Remove them with People > Remove test people unless this is a test setup", leftOver);
             }
             return;
         }
