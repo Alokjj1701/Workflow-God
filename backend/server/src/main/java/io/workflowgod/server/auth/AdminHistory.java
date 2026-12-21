@@ -46,7 +46,9 @@ public class AdminHistory {
             Map.entry("apikey.saved", new String[]{"security", "Saved a Claude API key"}),
             Map.entry("apikey.removed", new String[]{"security", "Removed a Claude API key"}),
             Map.entry("token.created", new String[]{"security", "Made a Claude Desktop or Code token"}),
-            Map.entry("token.revoked", new String[]{"security", "Revoked a Claude Desktop or Code token"}));
+            Map.entry("token.revoked", new String[]{"security", "Revoked a Claude Desktop or Code token"}),
+            Map.entry("apitoken.created", new String[]{"security", "Made an access token for another system"}),
+            Map.entry("apitoken.revoked", new String[]{"security", "Revoked an access token"}));
 
     public record Entry(long id, Instant at, String actorId, String action, String targetId, String detail) {
         public String group() {

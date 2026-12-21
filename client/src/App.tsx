@@ -8,6 +8,7 @@ import Users from './admin/Users'
 import History from './admin/History'
 import Reports from './admin/Reports'
 import Work from './admin/Work'
+import Tokens from './admin/Tokens'
 import AwayPage from './Away'
 import { ChoosePassword, SignIn } from './Login'
 import { AccountMenu, NotificationBell } from './Account'
@@ -82,7 +83,7 @@ export default function App() {
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
   else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
   else if (r[0] === 'admin') page = !me.admin ? <Callout kind="error">Only admins can look after people.</Callout>
-    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : <Users me={me} />
+    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : <Users me={me} />
   else if (r[0] === 'away') page = <AwayPage me={me} onChange={setMe} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
   else page = <Home key={bump} me={me} />
@@ -98,10 +99,11 @@ export default function App() {
           <a className={'nav-link' + (!r[0] ? ' on' : '')} href="#/"><Icon.list /> <span>My work</span></a>
           {me.admin && (
             <>
-              <a className={'nav-link' + (r[0] === 'admin' && !['history', 'reports', 'work'].includes(r[1]) ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
+              <a className={'nav-link' + (r[0] === 'admin' && !['history', 'reports', 'work', 'tokens'].includes(r[1]) ? ' on' : '')} href="#/admin/users"><Icon.users /> <span>Users</span></a>
               <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'work' ? ' on' : '')} href="#/admin/work"><Icon.list /> <span>Open work</span></a>
               <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'reports' ? ' on' : '')} href="#/admin/reports"><Icon.layers /> <span>Reports</span></a>
               <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'history' ? ' on' : '')} href="#/admin/history"><Icon.clock /> <span>History</span></a>
+              <a className={'nav-link' + (r[0] === 'admin' && r[1] === 'tokens' ? ' on' : '')} href="#/admin/tokens"><Icon.lock /> <span>Tokens</span></a>
               <a className={'nav-link' + (r[0] === 'design' ? ' on' : '')} href="#/design"><Icon.flow /> <span>Design</span></a>
             </>
           )}

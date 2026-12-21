@@ -27,6 +27,9 @@ import java.util.Set;
  * the person (cross-site request forgery).
  *
  * <p>Someone who must change their password can only do that, see who they are, or sign out.
+ *
+ * <p>Other systems send {@code Authorization: Bearer wgt_...}, an access token an admin made. It acts
+ * as one person and only for the calls its scopes allow ({@link ApiTokens#allows}).
  */
 @Component
 @Order(1)
@@ -39,12 +42,16 @@ public class AuthFilter extends OncePerRequestFilter {
     private static final Set<String> WHILE_CHANGING_PASSWORD = Set.of("/api/auth/password", "/api/auth/logout", "/api/me", "/api/auth/me");
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    public static final String API_TOKEN_ATTRIBUTE = "wg.apiToken";
+
     private final Sessions sessions;
     private final Directory directory;
+    private final ApiTokens apiTokens;
 
-    public AuthFilter(Sessions sessions, Directory directory) {
+    public AuthFilter(Sessions sessions, Directory directory, ApiTokens apiTokens) {
         this.sessions = sessions;
         this.directory = directory;
+        this.apiTokens = apiTokens;
     }
 
     @Override
@@ -57,6 +64,10 @@ public class AuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String path = req.getRequestURI().substring(req.getContextPath().length());
         String bearer = bearer(req);
+        if (bearer != null && bearer.startsWith(ApiTokens.PREFIX)) {
+            viaApiToken(bearer, path, req, res, chain);
+            return;
+        }
         String token = bearer != null ? bearer : cookie(req);
         Optional<Directory.Person> person = sessions.userFor(token).flatMap(directory::find).filter(Directory.Person::active);
         if (person.isEmpty()) {
@@ -77,11 +88,28 @@ public class AuthFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
+    private void viaApiToken(String token, String path, HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws IOException, ServletException {
+        Optional<ApiTokens.Grant> grant = apiTokens.grantFor(token);
+        Optional<Directory.Person> person = grant.flatMap(g -> directory.find(g.userId())).filter(Directory.Person::active);
+        if (person.isEmpty()) {
+            deny(res, 401, "This access token isn't valid: it may have ended or been revoked", "SIGN_IN");
+            return;
+        }
+        if (!ApiTokens.allows(grant.get().scopes(), req.getMethod(), path, person.get().role() == Directory.Role.admin)) {
+            deny(res, 403, "This access token isn't allowed to do that", "SCOPE");
+            return;
+        }
+        req.setAttribute(ATTRIBUTE, person.get());
+        req.setAttribute(API_TOKEN_ATTRIBUTE, grant.get());
+        chain.doFilter(req, res);
+    }
+
     static String bearer(HttpServletRequest req) {
         String h = req.getHeader("Authorization");
         if (h != null && h.regionMatches(true, 0, "Bearer ", 0, 7)) {
             String t = h.substring(7).strip();
-            return t.startsWith("wgs_") ? t : null;
+            return t.startsWith("wgs_") || t.startsWith(ApiTokens.PREFIX) ? t : null;
         }
         return null;
     }

@@ -1541,3 +1541,11 @@ a.btn.auth-go { display: inline-flex; align-items: center; justify-content: cent
 .saved-x:hover, .saved-x:focus-visible { color: var(--text); }
 .saved-x svg { width: 12px; height: 12px; }
 .saved-new { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* Access tokens. */
+.token-scopes { border: 0; margin: 0; }
+.token-scopes legend { font-size: 13.5px; font-weight: 500; color: var(--text-2); padding: 0; margin-bottom: 8px; }
+.check-line { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; cursor: pointer; }
+.check-line input { width: 16px; height: 16px; accent-color: var(--aqua); }
+.token-copy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.token-copy code { flex: 1 1 320px; padding: 10px 12px; border-radius: 10px; background: rgb(var(--w) / 0.05); box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; user-select: all; }

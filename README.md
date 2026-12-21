@@ -108,7 +108,16 @@ downloads, HTTPS-only when `WG_SECURE_COOKIES=true`), and there are no cross-sit
 Admins see a **History** screen of who added or changed people, published designs, moved or reopened
 cases and changed passwords or keys; like case histories, each line is chained so changes show.
 Uploads must be an allowed type and really be what their name says (a program renamed to `.pdf` is
-refused); names are cleaned, and files always download as attachments with a type the server chose. Email, Teams or Slack can be added as another notification channel without touching
+refused); names are cleaned, and files always download as attachments with a type the server chose.
+
+**Other systems** (an ERP, a script, a reporting tool) call the same `/api` addresses with an access
+token an admin makes on the **Tokens** screen: `Authorization: Bearer wgt_…`. A token acts as one person
+(make a person just for the system, such as `erp-bot`), only for what it was given: `read` (look),
+`start` (start cases), `work` (take, fill in and submit tasks, comment) and `admin` (admin addresses,
+only for an admin's token). Tokens never sign in, change passwords, make tokens or change designs; they
+end within a year, can be revoked at once, and only a hash is stored. Making and revoking are in History.
+
+Email, Teams or Slack can be added as another notification channel without touching
 the workflow engine (see `backend/server/src/main/java/io/workflowgod/server/notify`).
 
 After you change an app's files, restart the server or publish from the designer. New cases use the

@@ -30,6 +30,10 @@ export type Comment = {
   mentions: { id: string; name: string }[]; at: string
 }
 export type SavedView = { id: number; screen: string; name: string; filters: Record<string, string | number | boolean | null> }
+export type ApiToken = {
+  id: number; personId: string; person: string; name: string; last4: string; scopes: string[]; createdBy: string
+  createdAt: string; expiresAt: string; lastUsedAt: string | null; live: boolean
+}
 export type Counts = { mine: number; queue: number; overdue: number; unreadNotifications: number }
 export type Step = { key: string; number: number | null; title: string; group: string; status: string | null; kind: 'task' | 'subflow' }
 export type FileInfo = { id: string; name: string; size: number; runId: string }
@@ -197,6 +201,9 @@ export const api = {
   work: (o: { app?: string; task?: string; holder?: string; group?: string; overdue?: boolean; unheld?: boolean; q?: string; offset?: number; limit?: number }) =>
     call<{ items: WorkItem[]; total: number }>('GET', '/admin/work' + qs(o)),
   reassign: (runIds: string[], to: string | null, note: string) => call<BulkResult>('POST', '/admin/work/reassign', { runIds, to, note }),
+  apiTokens: () => call<ApiToken[]>('GET', '/admin/tokens'),
+  createApiToken: (t: { person: string; name: string; scopes: string[]; days: number }) => call<{ info: ApiToken; token: string }>('POST', '/admin/tokens', t),
+  revokeApiToken: (id: number) => call<null>('DELETE', `/admin/tokens/${id}`),
   history: (o: { group?: string; q?: string; offset?: number; limit?: number }) =>
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),

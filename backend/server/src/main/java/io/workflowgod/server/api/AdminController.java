@@ -58,10 +58,14 @@ public class AdminController {
     private final io.workflowgod.server.auth.AdminHistory history;
 
     private final io.workflowgod.server.cases.CaseService cases;
+
+    private final io.workflowgod.server.auth.ApiTokens apiTokens;
     private final io.workflowgod.server.reports.Reports reports;
 
     public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history,
-                           io.workflowgod.server.cases.CaseService cases, io.workflowgod.server.reports.Reports reports) {
+                           io.workflowgod.server.cases.CaseService cases, io.workflowgod.server.reports.Reports reports,
+                           io.workflowgod.server.auth.ApiTokens apiTokens) {
+        this.apiTokens = apiTokens;
         this.reports = reports;
         this.cases = cases;
         this.history = history;
@@ -103,6 +107,48 @@ public class AdminController {
     public io.workflowgod.server.reports.Reports.Report report(Directory.Person me, @RequestParam(required = false) String app) {
         admin(me);
         return reports.report(app);
+    }
+
+    public record TokenBody(String person, String name, List<String> scopes, Integer days) {
+    }
+
+    public record TokenView(long id, String personId, String person, String name, String last4, List<String> scopes, String createdBy,
+                            Instant createdAt, Instant expiresAt, Instant lastUsedAt, boolean live) {
+    }
+
+    public record CreatedTokenView(TokenView info, String token) {
+    }
+
+    private TokenView tokenView(io.workflowgod.server.auth.ApiTokens.TokenInfo t) {
+        return new TokenView(t.id(), t.userId(), directory.name(t.userId()), t.name(), t.last4(), t.scopes(), directory.name(t.createdBy()),
+                t.createdAt(), t.expiresAt(), t.lastUsedAt(), t.live());
+    }
+
+    /** Access tokens other systems use, live or ended but not revoked. Never the tokens themselves. */
+    @GetMapping("/tokens")
+    public List<TokenView> tokens(Directory.Person me) {
+        admin(me);
+        return apiTokens.list().stream().map(this::tokenView).toList();
+    }
+
+    /** Makes an access token that acts as one person. The token is in this answer only. */
+    @PostMapping("/tokens")
+    public CreatedTokenView createToken(Directory.Person me, @RequestBody TokenBody body) {
+        admin(me);
+        Directory.Person owner = directory.find(body.person() == null ? "" : body.person().strip()).filter(Directory.Person::active)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "Pick an active person for the token to act as", Map.of("person", "Required")));
+        var created = apiTokens.create(owner, body.name(), body.scopes(), body.days() == null ? 90 : body.days(), me.id());
+        directory.log(me.id(), "apitoken.created", owner.id(), created.info().name() + " (" + String.join(", ", created.info().scopes())
+                + "), ends " + created.info().expiresAt().toString().substring(0, 10));
+        return new CreatedTokenView(tokenView(created.info()), created.token());
+    }
+
+    @DeleteMapping("/tokens/{id}")
+    public void revokeToken(Directory.Person me, @PathVariable long id) {
+        admin(me);
+        String owner = apiTokens.revoke(id)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no such access token"));
+        directory.log(me.id(), "apitoken.revoked", owner, "token " + id);
     }
 
     public record BulkBody(List<String> runIds, String to, String note) {
