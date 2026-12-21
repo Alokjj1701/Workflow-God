@@ -92,7 +92,7 @@ What every app gets:
 
 ## Run it
 
-You need Java 21, Maven, Node 20+ and Docker.
+You need Java 21, Maven, Node 22+ and Docker.
 
 ```bash
 # 1. Start the database

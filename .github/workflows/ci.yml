@@ -1,0 +1,63 @@
+# Checks every push and pull request: the engine and server tests (with a throwaway Postgres),
+# every app in apps/, and the screens' tests and build. Nothing is deployed or published.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Engine, server and apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: workflowgod
+          POSTGRES_USER: workflowgod
+          POSTGRES_PASSWORD: workflowgod
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U workflowgod" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      WG_TEST_DB_URL: jdbc:postgresql://localhost:5432/workflowgod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tests
+        working-directory: backend
+        run: mvn -B -q install
+      - name: Check every app
+        run: for app in apps/*/; do ./wg check "$app"; done
+
+  screens:
+    name: Screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
