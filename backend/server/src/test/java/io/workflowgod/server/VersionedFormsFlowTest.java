@@ -101,6 +101,8 @@ class VersionedFormsFlowTest {
         assertThat(answer(caseA, "project_name").path("label").asText()).isEqualTo("Project name");
         assertThat(answer(caseA, "department").path("display").asText()).isEqualTo("Sales");
         assertThat(answer(caseA, "start_date").path("display").asText()).isNotBlank();
+        // It can't be moved to version 2, since a step it has done changed: its answers stay as given.
+        assertThat(call("meera", HttpMethod.POST, "/api/cases/" + a + "/move-to-newest", null).getStatusCode().value()).isEqualTo(409);
         // Its review form still shows the version-1 questions read-only.
         JsonNode reviewA = ok(call("priya", HttpMethod.GET, "/api/runs/" + openRun(a, "technical_review") + "/form", null));
         assertThat(reviewA.toString()).contains("Project name", "start_date").doesNotContain("cost_lines", "Project title");
