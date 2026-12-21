@@ -295,7 +295,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
       )}
 
       {mode === 'back' && b.sendBack && (
-        <div className="sheet glass warn" ref={sheet}>
+        <div className="sheet glass warn" ref={sheet} onKeyDown={(e) => { if (e.key === 'Escape') setMode('') }}>
           <div className="sheet-head">
             <span className="sheet-icon"><Icon.undo /></span>
             <div><h3 className="h" style={{ fontSize: 22 }}>{b.sendBack.label}</h3><div className="muted small">The task you pick opens again with your comment.</div></div>
@@ -311,7 +311,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
         </div>
       )}
       {mode === 'reject' && b.reject && (
-        <div className="sheet glass bad" ref={sheet}>
+        <div className="sheet glass bad" ref={sheet} onKeyDown={(e) => { if (e.key === 'Escape') setMode('') }}>
           <div className="sheet-head">
             <span className="sheet-icon"><Icon.x /></span>
             <div><h3 className="h" style={{ fontSize: 22 }}>Reject the whole case</h3><div className="muted small">This ends the case for everyone.</div></div>
