@@ -13,8 +13,8 @@ export default function Welcome({ me, onDone }: { me: Me; onDone: (m: Me) => voi
     { icon: <Icon.flow />, title: `Welcome, ${first}`, body: [
       `You look after ${place}: the people, the teams and the workflows they follow.`,
       'Everyone else sees only their own tasks, so what you set up here is what they get.'] },
-    { icon: <Icon.check />, title: 'Set it up in six steps', body: [
-      'Your home screen has a set-up checklist: name the workspace, add people and teams, make a workflow, try it, and invite everyone.',
+    { icon: <Icon.check />, title: 'Set it up, step by step', body: [
+      'Your home screen has a set-up checklist: name the workspace, add your details, add people and teams, make a workflow, try it, and invite everyone.',
       'Each step ticks itself off when it’s done, and you can do them in any order.'] },
     { icon: <Icon.layers />, title: 'Build and run workflows', body: [
       'Workflows lists everything people can start. Make a new one from scratch or from a copy, and the designer guides you step by step.',

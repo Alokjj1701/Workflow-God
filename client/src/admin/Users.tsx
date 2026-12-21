@@ -6,7 +6,7 @@ const PAGE = 50
 
 // Admin screen for people: find, add, edit, switch off, reset passwords and load a CSV.
 // Admins look after people and designs; everybody else just works on tasks.
-export default function Users({ me }: { me: Me }) {
+export default function Users({ me, editId }: { me: Me; editId?: string }) {
   const [people, setPeople] = useState<AdminPerson[] | null>(null)
   const [total, setTotal] = useState(0)
   const [groups, setGroups] = useState<GroupInfo[]>([])
@@ -24,6 +24,11 @@ export default function Users({ me }: { me: Me }) {
   const [bump, setBump] = useState(0)
 
   useEffect(() => { api.groups().then(setGroups).catch(() => {}) }, [bump])
+  // Opened from a link like #/admin/users/edit/<id>: open that person's form.
+  useEffect(() => {
+    if (!editId) return
+    api.users({ q: editId, limit: 20 }).then((r) => { const p = r.people.find((x) => x.id === editId); if (p) setEditing(p) }).catch(() => {})
+  }, [editId])
   useEffect(() => {
     const t = window.setTimeout(() => {
       api.users({

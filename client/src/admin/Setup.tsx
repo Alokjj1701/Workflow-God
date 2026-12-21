@@ -3,6 +3,7 @@ import { api, Me, SetupStatus, SetupStep } from '../api'
 import { Callout, Icon, Skeleton, haptic } from '../ui'
 
 const ACTION: Record<string, string> = {
+  you: 'Edit my details',
   people: 'Add people',
   teams: 'Set up teams',
   workflow: 'New workflow',
@@ -24,7 +25,7 @@ export default function SetupPage({ me, onNamed }: { me: Me; onNamed: (name: str
       <section className="hero">
         <div className="eyebrow">Admin</div>
         <h1 className="display">Set up <em>{s?.workspace || 'your workspace'}</em></h1>
-        <p className="lede">Six short steps get your team from an empty workspace to real work. Do them in any order; each one ticks itself off when it's done.</p>
+        <p className="lede">A few short steps get your team from an empty workspace to real work. Do them in any order; each one ticks itself off when it's done.</p>
         {s && <div className="hero-meta"><span><b>{s.done}</b>of {s.total} done</span>{s.hidden && <span>Hidden from your home screen</span>}</div>}
       </section>
       {error && <Callout kind="error">{error}</Callout>}

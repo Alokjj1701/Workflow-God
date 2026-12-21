@@ -38,7 +38,7 @@ public class SetupController {
     @GetMapping
     public SetupChecklist.Status status(Directory.Person me) {
         admin(me);
-        return checklist.status();
+        return checklist.status(me);
     }
 
     @PutMapping
@@ -52,6 +52,6 @@ public class SetupController {
         if (body.hidden() != null) {
             workspace.setSetupHidden(body.hidden(), me.id());
         }
-        return checklist.status();
+        return checklist.status(me);
     }
 }

@@ -28,7 +28,7 @@ public class SetupChecklist {
         this.jdbc = jdbc;
     }
 
-    public Status status() {
+    public Status status(io.workflowgod.server.auth.Directory.Person me) {
         String name = workspace.name();
         int people = count("select count(*) from users where active and not is_test and role = 'worker'");
         int inTeams = count("select count(distinct g.user_id) from user_groups g join users u on u.id = g.user_id where u.active and not u.is_test");
@@ -39,6 +39,9 @@ public class SetupChecklist {
         List<Step> steps = new ArrayList<>();
         steps.add(new Step("name", "Name your workspace", "It's shown on the sign-in page and at the top of every screen, so people know they're in the right place.",
                 name != null, name != null ? name : null, null));
+        boolean hasEmail = me.email() != null && !me.email().isBlank();
+        steps.add(new Step("you", "Add your own name and email", "So people know who set this up, and so notices and password resets reach you.",
+                hasEmail && !"Administrator".equals(me.name()), hasEmail ? me.email() : null, "#/admin/users/edit/" + me.id()));
         steps.add(new Step("people", "Add the people who'll do the work", "Add them one by one, or load a CSV file with everyone at once.",
                 people > 0, people == 0 ? null : people + (people == 1 ? " person so far" : " people so far"), "#/admin/users"));
         steps.add(new Step("teams", "Put people in teams", "Tasks go to a team, and everyone in it sees the task in their team's queue.",

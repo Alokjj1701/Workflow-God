@@ -95,7 +95,7 @@ export default function App() {
   if (r[0] === 'cases' && r[1]) page = <CasePage key={bump + r[1]} caseId={r[1]} me={me} />
   else if (r[0] === 'design') page = <Designer key={bump} me={me} onPublished={() => setBump((b) => b + 1)} />
   else if (r[0] === 'admin') page = !me.admin ? <Callout kind="error">Only admins can look after people.</Callout>
-    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows key={r[2] || ''} me={me} startNew={r[2] === 'new'} /> : r[1] === 'setup' ? <SetupPage me={me} onNamed={(n) => setMe({ ...me, workspace: n })} /> : <Users me={me} />
+    : r[1] === 'history' ? <History /> : r[1] === 'reports' ? <Reports me={me} /> : r[1] === 'work' ? <Work me={me} /> : r[1] === 'tokens' ? <Tokens /> : r[1] === 'workflows' ? <Workflows key={r[2] || ''} me={me} startNew={r[2] === 'new'} /> : r[1] === 'setup' ? <SetupPage me={me} onNamed={(n) => setMe({ ...me, workspace: n })} /> : <Users key={r[3] || ''} me={me} editId={r[2] === 'edit' ? r[3] : undefined} />
   else if (r[0] === 'away') page = <AwayPage me={me} onChange={setMe} />
   else if (r[0] === 'runs' && r[1]) page = <TaskPage key={bump + r.join('/')} runId={r[1]} edit={r[2] === 'edit'} />
   else page = <Home key={bump} me={me} />

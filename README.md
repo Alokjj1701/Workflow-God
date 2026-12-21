@@ -37,8 +37,8 @@ What every app gets:
 - **A welcome on first sign-in.** A four-card tour in plain words: for people doing tasks, where their
   work is, how team queues and tasks work, and out of office; for admins, the set-up checklist,
   building workflows and keeping work moving. It shows once; the account menu brings it back.
-- **First-time set-up.** Admins get a six-step checklist on their home screen (and in the account
-  menu): name the workspace, add people, put them in teams, make the first workflow, try a case, and
+- **First-time set-up.** Admins get a seven-step checklist on their home screen (and in the account
+  menu): name the workspace, add their own name and email, add people, put them in teams, make the first workflow, try a case, and
   tell people how to sign in (with a ready-to-copy message). Each step ticks itself off from what's in
   the workspace. The workspace name shows on the sign-in page and at the top of every screen.
 - **Build guide in the designer.** Above the designer, six plain steps every workflow needs (say what

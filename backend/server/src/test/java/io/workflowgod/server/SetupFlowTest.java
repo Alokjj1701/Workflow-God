@@ -55,8 +55,9 @@ class SetupFlowTest {
     void adminsSeeTheChecklistAndNameTheWorkspace() {
         try {
             JsonNode s = ok(call("meera", HttpMethod.GET, "/api/admin/setup", null));
-            assertThat(s.path("total").asInt()).isEqualTo(6);
-            assertThat(s.path("steps").size()).isEqualTo(6);
+            assertThat(s.path("total").asInt()).isEqualTo(7);
+            assertThat(s.path("steps").size()).isEqualTo(7);
+            assertThat(find(s.path("steps"), "you").path("link").asText()).isEqualTo("#/admin/users/edit/meera");
             assertThat(s.path("steps").get(0).path("key").asText()).isEqualTo("name");
             assertThat(s.path("steps").get(0).path("why").asText()).isNotBlank();
 
