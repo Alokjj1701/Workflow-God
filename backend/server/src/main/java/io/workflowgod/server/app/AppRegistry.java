@@ -56,8 +56,13 @@ public class AppRegistry {
     private final Map<String, Engine> engines = new ConcurrentHashMap<>();
     private final Map<String, Slot> slots = new LinkedHashMap<>();
 
+    /** Where new apps are made; null when the server runs a single app (WG_APP_DIR). */
+    private final Path appsRoot;
+
     public AppRegistry(JdbcTemplate jdbc, WgProperties props) {
         this.jdbc = jdbc;
+        this.appsRoot = props.appDir() != null && !props.appDir().isBlank() ? null
+                : Path.of(props.appsDir() == null || props.appsDir().isBlank() ? "../../apps" : props.appsDir()).toAbsolutePath().normalize();
         for (Path dir : appFolders(props)) {
             Slot s = load(dir);
             slots.put(s.key(), s);
@@ -91,6 +96,20 @@ public class AppRegistry {
         Map<String, User> sample = UserFile.load(dir.resolve("sample-users.yaml"));
         log.info("Running {} version {} from {}", r.app().app().name(), version, dir);
         return new Slot(key, dir, r.app(), version, sample);
+    }
+
+    public Path appsRoot() {
+        return appsRoot;
+    }
+
+    /** Starts running a new app from its folder. */
+    public synchronized Slot add(Path dir) {
+        Slot s = load(dir);
+        if (slots.containsKey(s.key())) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "There is already an app with the key " + s.key());
+        }
+        slots.put(s.key(), s);
+        return s;
     }
 
     /** Reads an app's folder again and makes it the design new cases start on. Returns the version now current. */

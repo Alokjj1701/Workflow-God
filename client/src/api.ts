@@ -221,6 +221,8 @@ export const api = {
   history: (o: { group?: string; q?: string; offset?: number; limit?: number }) =>
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),
+  designTemplates: () => call<{ key: string; name: string; description: string }[]>('GET', '/design/templates'),
+  createDesignApp: (name: string, description: string, template: string) => call<DesignApp[]>('POST', '/design/apps', { name, description, template }),
   selectDesignApp: (app: string) => call<DesignApp[]>('PUT', '/design/app', { app }),
   views: (screen: string) => call<SavedView[]>('GET', '/me/views' + qs({ screen })),
   saveView: (screen: string, name: string, filters: SavedView['filters']) => call<SavedView>('PUT', '/me/views', { screen, name, filters }),

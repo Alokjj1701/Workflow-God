@@ -117,6 +117,81 @@ public class DesignService {
         return user.id() + "@" + app(user).key();
     }
 
+    // ------------------------------------------------------------- new apps
+
+    public record Template(String key, String name, String description) {
+    }
+
+    /** What a new workflow can start from: a short blank one, or a copy of an app already running. */
+    public List<Template> templates(User user) {
+        requireAdmin(user);
+        List<Template> out = new ArrayList<>();
+        out.add(new Template("blank", "Start from scratch", "Two steps to build on: someone makes a request, then a team approves or rejects it."));
+        for (AppRegistry.Slot s : registry.slots()) {
+            out.add(new Template("copy:" + s.key(), "Copy of " + s.current().app().name(), s.current().app().description()));
+        }
+        return out;
+    }
+
+    /**
+     * Makes a new app (a workflow people can start) in the apps folder, from a template, checks it and
+     * starts running it. The admin's designer switches to it. Returns its key.
+     */
+    public synchronized String createApp(User user, String name, String description, String template) {
+        requireAdmin(user);
+        Path root = registry.appsRoot();
+        if (root == null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This server runs a single app (WG_APP_DIR). Set WG_APPS_DIR to a folder of apps to add more");
+        }
+        String n = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+        if (n.length() < 3 || n.length() > 60) {
+            throw new EngineException(EngineException.Kind.INVALID, "Give the workflow a name of 3 to 60 characters", java.util.Map.of("name", "3 to 60 characters"));
+        }
+        String base = n.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        if (base.isEmpty() || !Character.isLetter(base.charAt(0))) {
+            base = "workflow_" + base;
+        }
+        base = base.length() > 40 ? base.substring(0, 40).replaceAll("_+$", "") : base;
+        String key = base;
+        for (int i = 2; registry.has(key) || Files.exists(root.resolve(key.replace('_', '-'))); i++) {
+            key = base + "_" + i;
+        }
+        String desc = description == null ? "" : description.strip();
+        if (desc.length() > 300) {
+            throw new EngineException(EngineException.Kind.INVALID, "Keep the description under 300 characters", java.util.Map.of("description", "Too long"));
+        }
+        List<DesignFile> files;
+        String t = template == null || template.isBlank() ? "blank" : template;
+        if (t.equals("blank")) {
+            files = AppTemplates.blank(key, n, desc);
+        } else if (t.startsWith("copy:")) {
+            AppRegistry.Slot from = registry.slot(t.substring("copy:".length()));
+            files = AppTemplates.renamed(files(from.path()), key, n, desc);
+        } else {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick a template");
+        }
+        Path dir = root.resolve(key.replace('_', '-'));
+        try {
+            Files.createDirectories(dir);
+            write(dir, files);
+            LoadResult r = Checker.check(dir);
+            if (!r.ok()) {
+                throw new EngineException(EngineException.Kind.INVALID, "The new workflow didn't pass its checks: "
+                        + r.errors().stream().map(Object::toString).findFirst().orElse(""));
+            }
+            registry.add(dir);
+        } catch (IOException e) {
+            deleteTree(dir);
+            throw new EngineException(EngineException.Kind.CONFLICT, "Could not make the workflow's folder: " + e.getMessage());
+        } catch (RuntimeException e) {
+            deleteTree(dir);
+            throw e;
+        }
+        selectApp(user, key);
+        history.log(user.id(), "app.created", key, n + (t.equals("blank") ? " (from scratch)" : " (copy of " + t.substring(5) + ")"));
+        return key;
+    }
+
     // ------------------------------------------------------------------ read
 
     public DesignView read(User user) {

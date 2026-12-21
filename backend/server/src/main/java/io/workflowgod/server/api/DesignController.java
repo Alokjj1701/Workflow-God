@@ -54,6 +54,22 @@ public class DesignController {
     public record SelectBody(String app) {
     }
 
+    public record NewAppBody(String name, String description, String template) {
+    }
+
+    /** What a new workflow can start from. */
+    @GetMapping("/templates")
+    public java.util.List<DesignService.Template> templates(User me) {
+        return design.templates(me);
+    }
+
+    /** Makes a new workflow and switches the designer to it. */
+    @PostMapping("/apps")
+    public java.util.List<AppChoice> createApp(User me, @RequestBody NewAppBody body) {
+        design.createApp(me, body.name(), body.description(), body.template());
+        return apps(me);
+    }
+
     @PutMapping("/app")
     public java.util.List<AppChoice> select(User me, @RequestBody SelectBody body) {
         design.selectApp(me, body.app());

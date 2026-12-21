@@ -1,6 +1,7 @@
 import AssistantPanel, { Spark } from './AssistantPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { YAMLSeq } from 'yaml'
+import NewWorkflow from './NewWorkflow'
 import { api, ApiError, CheckView, DesignApp, DesignProblem, Me } from '../api'
 import { Callout, Icon, Skeleton, haptic } from '../ui'
 import { Chips, Pills, Row, Select, Switch, Text } from './controls'
@@ -40,6 +41,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
   const [fieldThen, setFieldThen] = useState<((k: string) => void) | null>(null)
   const [focusFile, setFocusFile] = useState<string | undefined>()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [making, setMaking] = useState(false)
   const past = useRef<Draft[]>([])
   const future = useRef<Draft[]>([])
   const lastPush = useRef(0)
@@ -295,14 +297,16 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
           <a className="crumb" href="#/"><Icon.back /> My work</a>
           <div className="eyebrow" style={{ margin: '16px 0 8px' }}>Designer · live version v{version}</div>
           <h1 className="title">Design <em className="d-em">{m.app?.name || 'the app'}</em></h1>
-          {apps.length > 1 && (
-            <div className="d-app-pick">
-              <span className="muted small">App</span>
-              <select className="input sm" value={apps.find((a) => a.selected)?.key || ''} onChange={(e) => switchApp(e.target.value)} aria-label="App to design">
+          <div className="d-app-pick">
+            {apps.length > 1 && <>
+              <span className="muted small">Workflow</span>
+              <select className="input sm" value={apps.find((a) => a.selected)?.key || ''} onChange={(e) => switchApp(e.target.value)} aria-label="Workflow to design">
                 {apps.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
               </select>
-            </div>
-          )}
+            </>}
+            <button className="btn ghost sm" onClick={() => setMaking(true)}><Icon.plus /> New workflow</button>
+          </div>
+          {making && <NewWorkflow onClose={() => setMaking(false)} onDone={() => window.location.reload()} />}
           <div className="d-status">
             {status}
             <span className="d-changes">{changed.length ? `${changed.length} file${changed.length > 1 ? 's' : ''} changed` : 'No unpublished changes'}</span>

@@ -29,6 +29,9 @@ What every app gets:
   reopened or goes past its due time. Email is logged to the console until you set an SMTP server.
 - **Reports.** Admins see, per app, running cases, how long cases usually take, cases started and
   finished each week, and which tasks and teams have work waiting or overdue.
+- **New workflows from the screens.** Designer → **New workflow**: start from scratch (a working
+  request-then-approval flow to build on) or from a copy of a workflow you already run, give it a name,
+  and it opens in the designer. It's checked before it goes live; History records who made it.
 - **Open work.** Admins see every open task in running cases, filter by app, team, overdue or not yet
   taken, tick up to 200 at once, and give them to one person or put them back in their team's queue.
   Tasks that closed meanwhile are skipped with a reason; each move is in the case history and in History.
