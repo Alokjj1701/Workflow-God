@@ -70,6 +70,13 @@ export type HistoryEntry = {
   at: string; actorId: string | null; actorName: string; action: string; label: string; group: string
   targetId: string | null; targetName: string | null; detail: string | null
 }
+export type Report = {
+  appKey: string; appName: string; at: string
+  totals: { running: number; completed: number; rejected: number; startedLast30: number; completedLast30: number; medianDays: number | null; openTasks: number; overdueTasks: number }
+  tasks: { taskKey: string; number: number | null; title: string; open: number; overdue: number; oldestDays: number | null; averageHours: number | null }[]
+  teams: { team: string; open: number; overdue: number; waiting: number }[]
+  weeks: { weekOf: string; started: number; completed: number }[]
+}
 export type DesignApp = { key: string; name: string; selected: boolean }
 
 export type DesignFile = { path: string; content: string }
@@ -174,6 +181,7 @@ export const api = {
   },
   deleteTestUsers: () => call<{ deleted: number }>('DELETE', '/admin/users/test'),
   groups: () => call<GroupInfo[]>('GET', '/admin/groups'),
+  report: (app?: string) => call<Report>('GET', '/admin/reports' + qs({ app })),
   history: (o: { group?: string; q?: string; offset?: number; limit?: number }) =>
     call<{ entries: HistoryEntry[]; intact: boolean }>('GET', '/admin/history' + qs(o)),
   designApps: () => call<DesignApp[]>('GET', '/design/apps'),

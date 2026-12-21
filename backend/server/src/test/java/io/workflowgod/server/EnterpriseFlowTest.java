@@ -73,6 +73,19 @@ class EnterpriseFlowTest {
     @Autowired OutboxWorker outbox;
     @Autowired SlaWatcher sla;
 
+    @Test
+    void reportsShowWhereWorkWaitsForAdminsOnly() {
+        assertThat(call("asha", HttpMethod.GET, "/api/admin/reports?app=vendor_onboarding_app", null).getStatusCode().value()).isEqualTo(403);
+        ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", "vendor_onboarding_app")));
+        JsonNode r = ok(call("meera", HttpMethod.GET, "/api/admin/reports?app=vendor_onboarding_app", null));
+        assertThat(r.path("appName").asText()).isEqualTo("Vendor onboarding");
+        assertThat(r.path("weeks").size()).isEqualTo(8);
+        assertThat(r.path("weeks").get(7).path("started").asInt()).isPositive();
+        assertThat(r.path("totals").path("running").asInt()).isPositive();
+        assertThat(r.path("tasks").toString()).contains("Request a new vendor");
+        assertThat(r.path("teams").size()).isPositive();
+    }
+
     // ---------------------------------------------------------------- sign-in and roles
 
     @Test

@@ -58,9 +58,11 @@ public class AdminController {
     private final io.workflowgod.server.auth.AdminHistory history;
 
     private final io.workflowgod.server.cases.CaseService cases;
+    private final io.workflowgod.server.reports.Reports reports;
 
     public AdminController(Accounts accounts, Directory directory, AppRegistry apps, io.workflowgod.server.auth.AdminHistory history,
-                           io.workflowgod.server.cases.CaseService cases) {
+                           io.workflowgod.server.cases.CaseService cases, io.workflowgod.server.reports.Reports reports) {
+        this.reports = reports;
         this.cases = cases;
         this.history = history;
         this.accounts = accounts;
@@ -94,6 +96,13 @@ public class AdminController {
         admin(me);
         cases.cancelAway(id, me.asUser());
         return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
+    /** Figures for one app: cases, how long they take, where work waits, and weekly flow. */
+    @GetMapping("/reports")
+    public io.workflowgod.server.reports.Reports.Report report(Directory.Person me, @RequestParam(required = false) String app) {
+        admin(me);
+        return reports.report(app);
     }
 
     /** Who did what outside cases, newest first, with a check that nothing in it was changed. */

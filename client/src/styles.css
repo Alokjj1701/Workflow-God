@@ -1481,3 +1481,32 @@ table.grid .cell-value.empty { color: var(--text-4); font-style: italic; }
 .history-tag.designs { color: var(--lilac); }
 .history-tag.cases { color: var(--aqua); }
 .hero-meta .seal { font-size: 13px; }
+
+/* reports */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat-tile { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.stat-value { font: 400 40px/1 var(--serif); letter-spacing: -0.02em; }
+.stat-unit { font: 400 14px var(--sans); color: var(--text-3); letter-spacing: 0; }
+.stat-hot { color: var(--amber); }
+.report-table { min-width: 0; }
+.report-table .num-col { text-align: right; white-space: nowrap; width: 1%; }
+.report-table td.hot { color: var(--amber); }
+/* chart colours: validated categorical slots 1 and 2, stepped per theme */
+.viz { --series-1: #338ced; --series-2: #e76624; }
+[data-theme='light'] .viz { --series-1: #257de0; --series-2: #f47230; }
+.viz-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.viz-legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-2); }
+.viz-legend span, .viz-tip div { display: inline-flex; align-items: center; gap: 6px; }
+.viz-tip div { display: flex; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.sw.s1 { background: var(--series-1); }
+.sw.s2 { background: var(--series-2); }
+.viz-plot { position: relative; }
+.viz-plot svg { width: 100%; height: auto; display: block; overflow: visible; }
+.viz-grid { stroke: var(--line); stroke-width: 1; }
+.viz-base { stroke: var(--line-2); stroke-width: 1; }
+.viz-tick { fill: var(--text-3); font: 400 11px var(--mono); }
+.viz-bar.s1 { fill: var(--series-1); }
+.viz-bar.s2 { fill: var(--series-2); }
+.viz-hover { fill: rgb(var(--w) / 0.05); }
+.viz-tip { position: absolute; top: 0; transform: translateX(-50%); padding: 10px 12px; font-size: 13px; pointer-events: none; min-width: 140px; z-index: 5; }
