@@ -102,4 +102,15 @@ Add `--json` to any command for output a program can read. Exit codes: 0 fine, 1
 
 If you change the engine or server: `cd backend && mvn test` (core tests always run; the server
 test runs when `WG_TEST_DB_URL` points at a Postgres or Docker is available). For the client:
-`cd client && npm run build`.
+`cd client && npm test && npm run build`. [docs/STRUCTURE.md](docs/STRUCTURE.md) says where each
+part lives.
+
+Shared pieces to reuse rather than rebuild in the screens:
+
+- `askFirst()` / `tell()` (`confirm.tsx`) for are-you-sure questions and notices, never the browser's
+  `confirm` or `alert`.
+- `Scrim` (`ui.tsx`) around any pop-up box or side sheet: focus, Tab, Escape and backdrop clicks.
+- `whileLive()` (`ui.tsx`) for searches typed as you go, so an old answer can't replace a newer one.
+- `useTitle()` (`ui.tsx`) to name the browser tab; `formatMoney()` (`money.ts`) for amounts.
+- New web addresses need nothing extra for safety: `EndpointAccessTest` calls every one signed out and
+  as a worker. On the server, `Like.anywhere()` turns a search box into a SQL pattern.
