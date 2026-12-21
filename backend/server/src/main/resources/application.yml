@@ -87,3 +87,14 @@ workflow-god.retention:
 workflow-god.webhooks:
   allow-private: ${WG_WEBHOOKS_ALLOW_PRIVATE:false}
   allow-http: ${WG_WEBHOOKS_ALLOW_HTTP:false}
+
+# Company sign-in straight with an OpenID Connect provider (Entra ID, Okta, Google, Keycloak). Off unless
+# an issuer and client id are set. See docs/SSO.md.
+workflow-god.oidc:
+  issuer: ${WG_OIDC_ISSUER:}
+  client-id: ${WG_OIDC_CLIENT_ID:}
+  client-secret: ${WG_OIDC_CLIENT_SECRET:}
+  redirect-uri: ${WG_OIDC_REDIRECT_URI:}
+  claim: ${WG_OIDC_CLAIM:email}
+  auto-create: ${WG_OIDC_AUTO_CREATE:false}
+  label: ${WG_OIDC_LABEL:}

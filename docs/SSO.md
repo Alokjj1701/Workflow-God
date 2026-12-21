@@ -1,7 +1,8 @@
 # Company sign-in (single sign-on)
 
 Workflow God can let people sign in with their company account (Microsoft Entra ID, Okta, Google
-Workspace, Keycloak and others) through a **sign-in proxy**: a small service in front of Workflow God
+Workspace, Keycloak and others) in two ways: **directly with OpenID Connect** (see the last section),
+or through a **sign-in proxy**: a small service in front of Workflow God
 that sends people to the company's sign-in page and then passes on who they are in a header.
 Common choices are [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/), Azure App Proxy,
 Cloudflare Access, or the gateway that comes with Okta or Keycloak.
@@ -54,9 +55,30 @@ WG_SECURE_COOKIES=true
 Behind a load balancer, also set `server.forward-headers-strategy: framework` so Workflow God sees the
 proxy's address correctly.
 
-## Building a direct connection instead
+## Direct connection with OpenID Connect
+
+No proxy needed. Register Workflow God as a web app at your identity provider with the redirect address
+`https://<your server>/api/auth/oidc/callback`, then set:
+
+| Setting | What it is |
+| --- | --- |
+| `WG_OIDC_ISSUER` | The provider's issuer, e.g. `https://login.microsoftonline.com/<tenant id>/v2.0`, `https://<org>.okta.com`, `https://accounts.google.com` |
+| `WG_OIDC_CLIENT_ID`, `WG_OIDC_CLIENT_SECRET` | From the app registration. Keep the secret in an environment variable or secret store. |
+| `WG_OIDC_REDIRECT_URI` | Exactly the redirect address you registered. |
+| `WG_OIDC_CLAIM` | Which claim names the person: `email` (default), `preferred_username` or `upn`. It must match a person's login or email in Workflow God. |
+| `WG_OIDC_AUTO_CREATE` | `true` adds people the first time they sign in, as workers with no teams. Default `false`. |
+| `WG_OIDC_LABEL` | The button's words, e.g. `Sign in with Microsoft`. |
+| `WG_SSO_PASSWORD_LOGIN` | `false` hides the password form, so everyone uses the company sign-in. |
+
+How it is checked: the server uses the authorization code flow with PKCE. The random state, nonce and
+code verifier live in an encrypted, HttpOnly cookie for 10 minutes. The ID token must be signed with
+RS256 or ES256 by one of the keys the provider publishes (keys are refreshed when they rotate), and its
+issuer, audience, expiry, issue time and nonce must all match. Provider addresses must use https. An
+email claim marked unverified is refused. When something doesn't match, the person lands back on the
+sign-in page with the reason, and nobody is signed in.
+
+## How the code fits together
 
 The sign-in logic lives in `backend/server/src/main/java/io/workflowgod/server/auth`: `SsoGate` decides
-who a request is, and `Accounts.ssoLogin` finds or adds the person and starts a session. A direct
-OpenID Connect login can reuse `Accounts.ssoLogin` the same way once it has checked the identity
-provider's token.
+who a proxied request is, `Oidc` runs the OpenID Connect flow and checks tokens, and `Accounts.ssoLogin`
+finds or adds the person and starts a session.

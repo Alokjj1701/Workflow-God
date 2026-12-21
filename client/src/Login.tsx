@@ -6,9 +6,13 @@ import { BrandMark, Callout, Icon, ThemeSwitch, haptic } from './ui'
 export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  // A company sign-in that failed comes back with ?sso_error=...; show it once and tidy the address.
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
+  useEffect(() => {
+    if (window.location.search.includes('sso_error')) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+  }, [])
   const [busy, setBusy] = useState(false)
-  const [options, setOptions] = useState({ sso: false, passwordLogin: true })
+  const [options, setOptions] = useState<{ sso: boolean; passwordLogin: boolean; oidc?: boolean; oidcLabel?: string | null }>({ sso: false, passwordLogin: true })
   useEffect(() => { api.authOptions().then(setOptions).catch(() => {}) }, [])
 
   const submit = async (e: FormEvent) => {
@@ -36,7 +40,10 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
         {options.sso && (
           <a className={'btn auth-go' + (options.passwordLogin ? '' : ' primary')} href="/api/auth/sso"><Icon.shield /> Sign in with your company account</a>
         )}
-        {options.sso && options.passwordLogin && <div className="auth-or muted small">or with a Workflow God password</div>}
+        {options.oidc && !options.sso && (
+          <a className={'btn auth-go' + (options.passwordLogin ? '' : ' primary')} href="/api/auth/oidc/start"><Icon.shield /> {options.oidcLabel || 'Sign in with your company account'}</a>
+        )}
+        {(options.sso || options.oidc) && options.passwordLogin && <div className="auth-or muted small">or with a Workflow God password</div>}
         {options.passwordLogin && <>
         <div className="field">
           <label htmlFor="login">User id or email</label>

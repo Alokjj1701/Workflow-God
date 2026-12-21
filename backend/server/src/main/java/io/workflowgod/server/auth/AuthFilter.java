@@ -38,7 +38,8 @@ public class AuthFilter extends OncePerRequestFilter {
     public static final String ATTRIBUTE = "wg.person";
     public static final String TOKEN_ATTRIBUTE = "wg.token";
     public static final String CSRF_HEADER = "X-WG-Request";
-    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/options", "/api/auth/sso", "/api/health");
+    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/options", "/api/auth/sso", "/api/auth/oidc/start",
+            "/api/auth/oidc/callback", "/api/health");
     private static final Set<String> WHILE_CHANGING_PASSWORD = Set.of("/api/auth/password", "/api/auth/logout", "/api/me", "/api/auth/me");
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Addresses only admins may use. Each handler checks too; this is a second lock on the same door. */

@@ -102,6 +102,7 @@ Remove them any time from **Users → Remove test people**. `test-data/make-test
 | `WG_SECURE_COOKIES` | Set to `true` behind HTTPS so the sign-in cookie is only sent over HTTPS. |
 | `WG_SESSION_HOURS` | How long a sign-in lasts without use (default 12). |
 | `WG_SSO_HEADER`, `WG_SSO_TRUSTED_PROXIES` | Company sign-in through a sign-in proxy; see [docs/SSO.md](docs/SSO.md). |
+| `WG_OIDC_ISSUER`, `WG_OIDC_CLIENT_ID`, `WG_OIDC_CLIENT_SECRET`, `WG_OIDC_REDIRECT_URI` | Company sign-in straight with Entra ID, Okta, Google or Keycloak (OpenID Connect); see [docs/SSO.md](docs/SSO.md). |
 | `WG_TIME_ZONE` | The organisation's time zone, for example `Asia/Kolkata` (default: the server's). |
 | `WG_UPLOAD_TYPES`, `WG_UPLOAD_MAX_MB` | Which file types people may upload (default: PDF, pictures, office files, text, CSV, email, zip) and the largest size (default 25 MB). |
 | `WG_RETENTION_FINISHED_CASE_DAYS` | Remove finished cases (with sub-cases, history, comments and files) this many days after they finish. 0 keeps everything (default). |

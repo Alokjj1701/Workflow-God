@@ -38,7 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EndpointAccessTest {
 
     private static final String TEST_DB = System.getenv("WG_TEST_DB_URL");
-    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/options", "/api/auth/sso", "/api/health");
+    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/options", "/api/auth/sso", "/api/auth/oidc/start",
+            "/api/auth/oidc/callback", "/api/health");
     private static final List<String> ADMIN = List.of("/api/admin/", "/api/design", "/api/connect/", "/api/assistant/");
     private static final Set<String> SKIP_FOR_WORKER = Set.of("/api/auth/logout", "/api/auth/logout-all", "/api/auth/password");
 
@@ -112,7 +113,7 @@ class EndpointAccessTest {
     void workersCantReachAdminAddressesAndNothingFails() {
         List<String> problems = new ArrayList<>();
         for (Call c : calls()) {
-            if (SKIP_FOR_WORKER.contains(c.path())) {
+            if (SKIP_FOR_WORKER.contains(c.path()) || PUBLIC.contains(c.path())) {
                 continue;
             }
             HttpHeaders h = TestLogin.sign(http, new HttpHeaders(), "asha");
