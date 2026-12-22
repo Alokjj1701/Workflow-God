@@ -50,7 +50,7 @@ export default function Reports({ me }: { me: Me }) {
               <div className="section-head"><h2 className="h" style={{ fontSize: 22 }}>Where tasks are waiting</h2></div>
               {r.tasks.length === 0 ? <Empty title="No open tasks" /> : (
                 <div className="grid-scroll"><table className="grid read report-table">
-                  <thead><tr><th>Task</th><th className="num-col">Open</th><th className="num-col">Overdue</th><th className="num-col">Oldest</th><th className="num-col">Usually takes</th></tr></thead>
+                  <thead><tr><th scope="col">Task</th><th scope="col" className="num-col">Open</th><th scope="col" className="num-col">Overdue</th><th scope="col" className="num-col">Oldest</th><th scope="col" className="num-col">Usually takes</th></tr></thead>
                   <tbody>{r.tasks.map((t) => (
                     <tr key={t.taskKey}>
                       <td>{t.number !== null && <span className="mono muted">{String(t.number).padStart(2, '0')} </span>}{t.title}</td>
@@ -66,7 +66,7 @@ export default function Reports({ me }: { me: Me }) {
               <div className="section-head"><h2 className="h" style={{ fontSize: 22 }}>By team</h2></div>
               {r.teams.length === 0 ? <Empty title="No open tasks" /> : (
                 <div className="grid-scroll"><table className="grid read report-table">
-                  <thead><tr><th>Team</th><th className="num-col">Open</th><th className="num-col">Not taken</th><th className="num-col">Overdue</th></tr></thead>
+                  <thead><tr><th scope="col">Team</th><th scope="col" className="num-col">Open</th><th scope="col" className="num-col">Not taken</th><th scope="col" className="num-col">Overdue</th></tr></thead>
                   <tbody>{r.teams.map((t) => (
                     <tr key={t.team}><td>{t.team}</td><td className="num-col mono">{t.open}</td><td className="num-col mono">{t.waiting}</td>
                       <td className={'num-col mono' + (t.overdue ? ' hot' : '')}>{t.overdue || '–'}</td></tr>))}</tbody>
@@ -163,7 +163,7 @@ function WeekChart({ weeks }: { weeks: Report['weeks'] }) {
       </div>
       {table ? (
         <table className="grid read report-table">
-          <thead><tr><th>Week of</th><th className="num-col">Started</th><th className="num-col">Finished</th></tr></thead>
+          <thead><tr><th scope="col">Week of</th><th scope="col" className="num-col">Started</th><th scope="col" className="num-col">Finished</th></tr></thead>
           <tbody>{weeks.map((w) => <tr key={w.weekOf}><td>{day(w.weekOf)}</td><td className="num-col mono">{w.started}</td><td className="num-col mono">{w.completed}</td></tr>)}</tbody>
         </table>
       ) : (
