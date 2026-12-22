@@ -2,6 +2,7 @@ import { Fragment, ReactNode, useEffect, useRef, useState } from 'react'
 import { api, ApiError, AssistantStatus, ChatEntry } from '../api'
 import ConnectClaude from './ConnectClaude'
 import { Icon, haptic } from '../ui'
+import { askFirst } from '../confirm'
 
 const MODEL_NAMES: Record<string, string> = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5' }
 const IDEAS = [
@@ -156,6 +157,7 @@ export default function AssistantPanel({ onClose, onDraftChanged, onReview }: {
     }
   }
   const removeKey = async () => {
+    if (!(await askFirst({ title: 'Remove the Claude key?', body: 'Design by chat stops working for you until you add a key again. Your key is deleted from this server; other admins keep theirs.', action: 'Remove key', danger: true }))) return
     try {
       await api.deleteApiKey()
     } catch (e) {
