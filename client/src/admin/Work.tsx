@@ -58,7 +58,7 @@ export default function Work({ me }: { me: Me }) {
         }} />
       <section className="card glass">
         <div className="case-filters" style={{ marginBottom: 14 }}>
-          <input className="input sm" type="search" placeholder="Case title or number" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search cases" />
+          <input className="input sm" type="search" maxLength={200} placeholder="Case title or number" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search cases" />
           <select className="input sm" value={group} onChange={(e) => filter(setGroup)(e.target.value)} aria-label="Team">
             <option value="">Every team</option>
             {groups.map((g) => <option key={g.name} value={g.name}>{g.name}</option>)}

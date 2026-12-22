@@ -152,7 +152,7 @@ export default function Home({ me }: { me: Me }) {
           </div>
         </div>
         <div className="case-filters" style={{ marginBottom: 12 }}>
-          <input className="input sm" type="search" placeholder="Find a task, case or team" value={taskQ} onChange={(e) => setTaskQ(e.target.value)} aria-label="Find in your work" />
+          <input className="input sm" type="search" maxLength={200} placeholder="Find a task, case or team" value={taskQ} onChange={(e) => setTaskQ(e.target.value)} aria-label="Find in your work" />
           <label className="toggle compact">
             <input type="checkbox" checked={onlyOverdue} onChange={(e) => setOnlyOverdue(e.target.checked)} />
             <span className="track" /><span className="small">Overdue only</span>
@@ -196,7 +196,7 @@ export default function Home({ me }: { me: Me }) {
         <div className="section-head">
           <h2 className="h">Cases you can see</h2>
           <div className="case-filters">
-            <input className="input sm" type="search" placeholder="Search by title or number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search cases" />
+            <input className="input sm" type="search" maxLength={200} placeholder="Search by title or number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search cases" />
             <select className="input sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
               <option value="">Any status</option>
               <option value="ACTIVE">In progress</option>
@@ -261,7 +261,7 @@ function StartCard({ apps, starting, onStart }: { apps: AppRef[]; starting: stri
     <section className="card glass start-card">
       <div className="section-head">
         <h2 className="h">Start something new</h2>
-        {apps.length > FEW && <input className="input sm start-search" type="search" placeholder="Find a workflow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a workflow to start" />}
+        {apps.length > FEW && <input className="input sm start-search" type="search" maxLength={200} placeholder="Find a workflow" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a workflow to start" />}
       </div>
       {matching.length === 0 && <div className="muted small">Nothing matches “{q.trim()}”. Try another word.</div>}
       {groups.map(([cat, list]) => (

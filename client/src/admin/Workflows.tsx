@@ -98,7 +98,7 @@ export default function Workflows({ me, startNew }: { me: Me; startNew?: boolean
 
       <section className="card glass">
         <div className="case-filters" style={{ marginBottom: 6 }}>
-          <input className="input sm" type="search" placeholder="Name, owner or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search workflows" />
+          <input className="input sm" type="search" maxLength={200} placeholder="Name, owner or category" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search workflows" />
           <label className="toggle compact"><input type="checkbox" checked={onlyPaused} onChange={(e) => setOnlyPaused(e.target.checked)} /><span className="track" /><span>Paused only</span></label>
           {retiredCount > 0 && <label className="toggle compact"><input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /><span className="track" /><span>Show retired ({retiredCount})</span></label>}
         </div>

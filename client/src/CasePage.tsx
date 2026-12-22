@@ -127,7 +127,7 @@ export default function CasePage({ caseId, me }: { caseId: string; me?: Person }
           <div className="section-head"><h2 className="h">Answers so far</h2>
             {c.answers.length > 20 && <span className="muted small mono">{c.answers.length}</span>}</div>
           {c.answers.length > 20 && (
-            <input className="input sm answers-find" type="search" aria-label="Find an answer" placeholder="Find an answer by question or text"
+            <input className="input sm answers-find" type="search" maxLength={200} aria-label="Find an answer" placeholder="Find an answer by question or text"
               value={findAnswer} onChange={(e) => setFindAnswer(e.target.value)} />
           )}
           {c.answers.length === 0 ? <p className="muted">Nothing yet.</p> : shownAnswers.length === 0 ? <p className="muted">No answer matches “{findAnswer}”.</p> : (

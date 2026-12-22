@@ -52,7 +52,7 @@ export function GridTools({ label, total, view, csv }: {
   return (
     <div className="grid-tools">
       {total > 10 && (
-        <input className="input sm" type="search" placeholder="Find in this table" value={view.find} onChange={(e) => view.setFind(e.target.value)} aria-label={`Find in ${label}`} />
+        <input className="input sm" type="search" maxLength={200} placeholder="Find in this table" value={view.find} onChange={(e) => view.setFind(e.target.value)} aria-label={`Find in ${label}`} />
       )}
       {view.sort && <button type="button" className="btn ghost sm" onClick={() => view.setSort(null)}>Back to the original order</button>}
       {view.filtered && <span className="muted small" aria-live="polite">{view.items.length} of {total} rows match</span>}

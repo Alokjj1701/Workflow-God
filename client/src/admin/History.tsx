@@ -42,7 +42,7 @@ export default function History() {
           <div className="filter-chips" role="group" aria-label="Kind of change" style={{ margin: 0 }}>
             {GROUPS.map(([k, l]) => <button key={k} className={'tag chip-btn' + (group === k ? ' on' : '')} aria-pressed={group === k} onClick={() => { setGroup(k); setOffset(0) }}>{l}</button>)}
           </div>
-          <input className="input sm" type="search" placeholder="Search by person, app or detail" value={q} onChange={(e) => { setQ(e.target.value); setOffset(0) }} aria-label="Search history" />
+          <input className="input sm" type="search" maxLength={200} placeholder="Search by person, app or detail" value={q} onChange={(e) => { setQ(e.target.value); setOffset(0) }} aria-label="Search history" />
         </div>
         {error && <Callout kind="error">{error}</Callout>}
         {!entries ? <Skeleton rows={6} /> : entries.length === 0 ? <Empty title="Nothing here yet">Changes show up as admins make them.</Empty> : (

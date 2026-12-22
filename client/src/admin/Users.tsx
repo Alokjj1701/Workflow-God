@@ -117,7 +117,7 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
 
       <section className="card glass">
         <div className="case-filters">
-          <input className="input sm" placeholder="Search by name, login or email" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search people" />
+          <input className="input sm" type="search" maxLength={200} placeholder="Search by name, login or email" value={q} onChange={(e) => filter(setQ)(e.target.value)} aria-label="Search people" />
           <select className="input sm" value={group} onChange={(e) => filter(setGroup)(e.target.value)} aria-label="Team">
             <option value="">All teams</option>
             {groups.map((g) => <option key={g.name} value={g.name}>{g.name} ({g.members})</option>)}
@@ -244,7 +244,7 @@ function PersonForm({ person, groups, me, onClose, onSaved }: {
       </div>
       <div className="field">
         <label>Teams <span className="muted small mono">{picked.length} picked</span></label>
-        <input className="input sm" placeholder="Find a team" aria-label="Find a team" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input className="input sm" type="search" maxLength={200} placeholder="Find a team" aria-label="Find a team" value={find} onChange={(e) => setFind(e.target.value)} />
         <div className="team-pick">
           {shown.map((g) => (
             <button key={g} type="button" className={'multi-opt' + (picked.includes(g) ? ' on' : '')} aria-pressed={picked.includes(g)} onClick={() => flip(g)}>
