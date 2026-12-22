@@ -4,6 +4,19 @@ Everything since PR 2 is in this one pull request. Nothing is merged. All 135 se
 screen tests pass, here and in the GitHub checks. **No screen has been clicked through in a real
 browser**: the cloud machine that built this has none. Please try the path below before merging.
 
+## New since my last update in chat (22 Dec)
+
+- **People who leave:** switching someone off asks first, and team tasks they had taken go back to
+  the queue (the screen says how many).
+- **Long forms:** answers are kept on the server as people type, also when a send is refused.
+- **Case pages:** long answers in full, history folded to the latest 15, a find box over many
+  answers, and **Print this case**.
+- **Task form:** a **Reload** button when someone else changed the task meanwhile.
+- **Small fixes:** search boxes capped at 200 characters, removing your Claude key asks first,
+  being signed out says why, tab titles show unread notifications.
+- **Checks:** a speed check with 600 cases (lists answer in under 50 ms), and GitHub checks that run
+  every test on each push.
+
 ## Start it on your laptop (about 5 minutes)
 
 You need Java 21, Maven, Node 22+ and Docker.
@@ -22,6 +35,21 @@ Open http://localhost:5173. The dev profile loads sample people who all use the 
 password at first sign-in).
 
 The first start runs new database steps (V6 to V19). On a database you care about, back it up first.
+
+## Run the browser click-through tests (optional, about 5 minutes)
+
+With the server and screens running as above, in a third terminal:
+
+```bash
+cd e2e
+npm run setup        # once: installs Playwright and its browser
+npm test             # or: npm run test:headed  to watch it click
+```
+
+Two tests run: an admin sets up the workspace and makes a workflow, and a proposal goes from intake
+through review to approval (including a reload to check typed answers come back). They have never
+run on a real browser, so a failure may be the test rather than the app: `npx playwright show-report`
+shows screenshots of what happened.
 
 ## A 15-minute click-through
 
@@ -76,7 +104,13 @@ laptop and a phone, pop-up boxes in light mode, long tables in forms, and printi
 
 ## Commits you can drop
 
-Each is self-contained; drop the pair together where there are two.
+Each is self-contained; drop the pair together where there are two. Each was checked to come out
+cleanly. On the branch, for example:
+
+```bash
+git revert --no-edit 8ff0f80                 # vite 6 upgrade (then: cd client && npm install)
+git revert --no-edit 2b517f8 b1fa676         # browser tests, both commits
+```
 
 | What | Commits | Why it's separate |
 | --- | --- | --- |
