@@ -85,6 +85,13 @@ Each is self-contained; drop the pair together where there are two.
 | Browser click-through tests | `b1fa676`, `2b517f8` | Playwright in its own `e2e/` folder; never run here. |
 | GitHub checks | `ea9c0c7`, `75e21b8` | Runs the tests on every push; drop if you'd rather not use Actions. |
 
+## Checked here
+
+- A server with 600 extra cases: My work, case lists, Open work and searches each answered in under
+  50 ms; 600 cases started in about 2 seconds.
+- A crawl of every address as an admin and as workers, odd input (very long text, hidden characters,
+  broken JSON) and two people pressing the same button at once: no server errors.
+
 ## Never tried for real
 
 - Any screen in a browser (see above), and the Playwright tests.
