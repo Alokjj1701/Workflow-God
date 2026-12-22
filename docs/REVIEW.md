@@ -1,6 +1,6 @@
 # Reviewing pull request 3 (for Friday)
 
-Everything since PR 2 is in this one pull request. Nothing is merged. All 134 server tests and 10
+Everything since PR 2 is in this one pull request. Nothing is merged. All 135 server tests and 10
 screen tests pass, here and in the GitHub checks. **No screen has been clicked through in a real
 browser**: the cloud machine that built this has none. Please try the path below before merging.
 
@@ -31,6 +31,8 @@ The first start runs new database steps (V6 to V19). On a database you care abou
 3. **Workflows → New workflow → Time off request.** Name it; the designer opens with the build guide.
    Use **Preview** on a step, then go back to Workflows and try pausing new cases.
 4. **People**: open someone, set them out of office, then **Open work** to hand tasks over in bulk.
+   Try **Switch off** on a test person who has taken a task: it asks first, and the task goes back
+   to their team's queue.
 5. **Sign out, sign in as asha** in another browser (or a private window). Start **Proposal review**,
    fill in half the form, **reload the page**: the answers should come back with a note.
    Paste a long paragraph with line breaks, then send it.
@@ -65,7 +67,8 @@ laptop and a phone, pop-up boxes in light mode, long tables in forms, and printi
   and export; answers are kept on the server as people type; long answers show in full.
 - **Polish and fixes (this week):** faster first load, the app's own confirm boxes, keyboard-friendly
   pop-ups, tab titles, currency, printing, and fixes for future due times, stale lists, silent
-  failures, odd pasted characters, and searches with `_` or `%`.
+  failures, odd pasted characters, searches with `_` or `%`, and tasks left with someone who was
+  switched off.
 - **Running it for a team:** with `WG_CLIENT_DIR=client/dist` the server serves the screens itself,
   so there is one address. The README section "Running it for your team" has the command.
 - **For people building on it:** [STRUCTURE.md](STRUCTURE.md) maps the code; AGENTS.md lists the
