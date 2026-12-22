@@ -11,6 +11,8 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
+  // Someone else acted on this task meanwhile (took it, sent it, or the case moved on).
+  const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
   const [checkFailed, setCheckFailed] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -97,6 +99,7 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
   const act = async (fn: () => Promise<{ id: string }>) => {
     setBusy(true)
     setMessage('')
+    setStale(false)
     try {
       window.clearTimeout(keepTimer.current)
       unkept.current = null
@@ -108,6 +111,9 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
       const err = e as ApiError
       haptic('warn')
       setMessage(err.message)
+      setStale(err.status === 409)
+      // Not sent, so keep a copy of what's on screen, as typing would have.
+      if (!edit && err.status !== 409) api.keepAnswers(runId, answers).then((k) => setKeptAt(k.savedAt)).catch(() => {})
       setErrors(err.fieldErrors || {})
       if (Object.keys(err.fieldErrors || {}).length) window.setTimeout(() => { summary.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); summary.current?.focus({ preventScroll: true }) }, 50)
     } finally {
@@ -325,7 +331,9 @@ export default function TaskPage({ runId, edit }: { runId: string; edit: boolean
       )}
 
       {checkFailed && working && !edit && <div style={{ marginTop: 14 }}><Callout kind="note">Couldn't check the form just now, so questions that depend on your answers may not have updated. Your answers are still here.</Callout></div>}
-      {message && <div style={{ marginTop: 14 }}><Callout kind="error">{message}</Callout></div>}
+      {message && <div style={{ marginTop: 14 }}><Callout kind="error">{message}
+        {stale && <> <button type="button" className="link-btn" onClick={() => window.location.reload()}>Reload this task</button> to see where it stands now.</>}
+      </Callout></div>}
 
       {edit ? (
         <div className="dock glass wide">
