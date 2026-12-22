@@ -227,9 +227,19 @@ public class AdminController {
         return PersonView.of(accounts.update(admin(me), id, req));
     }
 
+    /** The person after the change, and, when switched off, what became of their open tasks. */
+    public record ActiveResult(PersonView person, int backInQueue, int stillWithThem) {
+    }
+
     @PutMapping("/users/{id}/active")
-    public PersonView active(Directory.Person me, @PathVariable String id, @RequestBody ActiveBody body) {
-        return PersonView.of(accounts.setActive(admin(me), id, body.active()));
+    public ActiveResult active(Directory.Person me, @PathVariable String id, @RequestBody ActiveBody body) {
+        Directory.Person admin = admin(me);
+        PersonView p = PersonView.of(accounts.setActive(admin, id, body.active()));
+        if (body.active()) {
+            return new ActiveResult(p, 0, 0);
+        }
+        CaseService.HandBack h = cases.handBackFrom(id, admin.asUser());
+        return new ActiveResult(p, h.backInQueue(), h.stillWithThem());
     }
 
     @PostMapping("/users/{id}/reset-password")

@@ -45,10 +45,20 @@ export default function Users({ me, editId }: { me: Me; editId?: string }) {
   const filter = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
 
   const toggleActive = async (p: AdminPerson) => {
+    if (p.active && !(await askFirst({
+      title: `Switch off ${p.name}?`,
+      body: 'They are signed out at once and can no longer sign in. Team tasks they had taken go back to their team\'s queue. You can switch them on again later.',
+      action: 'Switch off', danger: true,
+    }))) return
     try {
-      await api.setUserActive(p.id, !p.active)
+      const r = await api.setUserActive(p.id, !p.active)
       haptic('success')
       reload()
+      if (!p.active) return
+      const parts = []
+      if (r.backInQueue) parts.push(`${r.backInQueue} team ${r.backInQueue === 1 ? 'task went' : 'tasks went'} back to the queue.`)
+      if (r.stillWithThem) parts.push(`${r.stillWithThem} ${r.stillWithThem === 1 ? 'task was' : 'tasks were'} given to ${p.name} by name. Hand ${r.stillWithThem === 1 ? 'it' : 'them'} to someone on Open work.`)
+      if (parts.length) tell(`${p.name} is switched off`, parts.join(' '))
     } catch (e) {
       haptic('warn')
       setError((e as Error).message)

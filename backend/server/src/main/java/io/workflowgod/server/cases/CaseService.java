@@ -267,6 +267,27 @@ public class CaseService {
         });
     }
 
+    /** What became of a switched-off person's open tasks. */
+    public record HandBack(int backInQueue, int stillWithThem) {
+    }
+
+    /**
+     * When someone is switched off, team tasks they had taken go back to their team's queue, so nobody waits
+     * on a person who can't sign in. Tasks given to them by name are counted, for an admin to hand on.
+     */
+    public HandBack handBackFrom(String userId, User admin) {
+        int back = 0;
+        for (String runId : repo.openTakenBy(userId)) {
+            try {
+                release(runId, admin);
+                back++;
+            } catch (EngineException e) {
+                // Finished or put back meanwhile: nothing to do.
+            }
+        }
+        return new HandBack(back, repo.openAssignedTo(userId));
+    }
+
     @Transactional
     public UUID assign(String runId, String toUserId, String note, User admin) {
         User to = directory.find(toUserId).filter(Directory.Person::active).map(Directory.Person::asUser)

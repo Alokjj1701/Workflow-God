@@ -220,7 +220,7 @@ export const api = {
   createUser: (p: { id: string; name: string; email?: string; role: string; groups: string[]; password?: string }) =>
     call<{ person: AdminPerson; temporaryPassword: string | null }>('POST', '/admin/users', p),
   updateUser: (id: string, p: { name?: string; email?: string; role?: string; groups?: string[] }) => call<AdminPerson>('PUT', `/admin/users/${id}`, p),
-  setUserActive: (id: string, active: boolean) => call<AdminPerson>('PUT', `/admin/users/${id}/active`, { active }),
+  setUserActive: (id: string, active: boolean) => call<{ person: AdminPerson; backInQueue: number; stillWithThem: number }>('PUT', `/admin/users/${id}/active`, { active }),
   resetPassword: (id: string) => call<{ temporaryPassword: string }>('POST', `/admin/users/${id}/reset-password`),
   importUsers: (file: File, defaultPassword: string, test: boolean) => {
     const fd = new FormData()
