@@ -6,14 +6,16 @@ browser**: the cloud machine that built this has none. Please try the path below
 
 ## New since my last update in chat (22 Dec)
 
-- **People who leave:** switching someone off asks first, and team tasks they had taken go back to
-  the queue (the screen says how many).
+- **People who leave or move:** switching someone off asks first, and team tasks they had taken go
+  back to the queue (the screen says how many). Taking someone out of a team does the same for that
+  team's tasks.
 - **Long forms:** answers are kept on the server as people type, also when a send is refused.
 - **Case pages:** long answers in full, history folded to the latest 15, a find box over many
   answers, and **Print this case**.
 - **Task form:** a **Reload** button when someone else changed the task meanwhile.
 - **Small fixes:** search boxes capped at 200 characters, removing your Claude key asks first,
-  being signed out says why, tab titles show unread notifications.
+  being signed out says why, tab titles show unread notifications, and the tab has the Workflow God
+  icon.
 - **Checks:** a speed check with 600 cases (lists answer in under 50 ms), and GitHub checks that run
   every test on each push.
 
