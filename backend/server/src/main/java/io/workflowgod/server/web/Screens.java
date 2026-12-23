@@ -113,7 +113,8 @@ public class Screens implements WebMvcConfigurer {
                         }
                         // The screens route with #/..., so anything else that isn't a file gets the app,
                         // except server addresses, which keep their own not-found answers.
-                        if (path.startsWith("api/") || path.equals("mcp") || path.startsWith("assets/")) {
+                        // A missing file (a name with an extension, such as favicon.ico) is a plain not-found, not the app.
+                        if (path.startsWith("api/") || path.equals("mcp") || path.startsWith("assets/") || path.matches(".*\\.[A-Za-z0-9]{1,8}$")) {
                             return null;
                         }
                         return location.createRelative("index.html");

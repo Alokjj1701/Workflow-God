@@ -70,6 +70,7 @@ class ScreensFlowTest {
         // Other files are served as they are; any other address gets the app.
         assertThat(http.getForEntity("/favicon.svg", String.class).getBody()).contains("<svg");
         assertThat(http.getForEntity("/some/old/link", String.class).getBody()).contains("<div id=\"root\">");
+        assertThat(http.getForEntity("/favicon.ico", String.class).getStatusCode().value()).isEqualTo(404);
 
         // Server addresses are untouched: the API still needs a sign-in and keeps its own policy.
         ResponseEntity<String> api = http.getForEntity("/api/me", String.class);
