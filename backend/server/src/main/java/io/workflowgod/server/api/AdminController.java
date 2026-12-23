@@ -26,8 +26,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** User provisioning for admins: list, create, change, switch off, reset passwords and load people from CSV. */
 @RestController
@@ -224,7 +226,16 @@ public class AdminController {
 
     @PutMapping("/users/{id}")
     public PersonView update(Directory.Person me, @PathVariable String id, @RequestBody Accounts.PersonRequest req) {
-        return PersonView.of(accounts.update(admin(me), id, req));
+        Directory.Person admin = admin(me);
+        Set<String> before = directory.find(id).map(Directory.Person::groups).orElse(Set.of());
+        Directory.Person after = accounts.update(admin, id, req);
+        // Team tasks they had taken from a team they're no longer in go back to that team's queue.
+        Set<String> left = new HashSet<>(before);
+        left.removeAll(after.groups());
+        if (!left.isEmpty()) {
+            cases.handBackFrom(id, left, admin.asUser());
+        }
+        return PersonView.of(after);
     }
 
     /** The person after the change, and, when switched off, what became of their open tasks. */

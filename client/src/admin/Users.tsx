@@ -266,6 +266,9 @@ function PersonForm({ person, groups, me, onClose, onSaved }: {
           <input className="input sm" placeholder="New team name" aria-label="New team name" value={newGroup} onChange={(e) => setNewGroup(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} />
           <button type="button" className="btn sm" disabled={!newGroup} onClick={() => { if (!picked.includes(newGroup)) setPicked([...picked, newGroup]); setNewGroup('') }}><Icon.plus /> Add team</button>
         </div>
+        {person && person.groups.some((g) => !picked.includes(g)) && (
+          <div className="help">Taking {person.name.split(' ')[0]} out of a team puts the tasks they had taken from it back in its queue.</div>
+        )}
       </div>
       {error && <Callout kind="error">{error}</Callout>}
       <div className="sheet-actions">

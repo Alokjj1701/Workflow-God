@@ -91,6 +91,22 @@ class SwitchOffFlowTest {
         JsonNode on = ok(call("meera", HttpMethod.PUT, "/api/admin/users/" + id + "/active", Map.of("active", true)));
         assertThat(on.path("person").path("active").asBoolean()).isTrue();
         assertThat(on.path("backInQueue").asInt()).isZero();
+
+        // Taking someone out of a team does the same for that team's tasks.
+        ok(bearer(token2(id), HttpMethod.POST, "/api/runs/" + run + "/claim", null));
+        ok(call("meera", HttpMethod.PUT, "/api/admin/users/" + id, Map.of("groups", List.of("Requesters"))));
+        boolean back = false;
+        for (JsonNode i : ok(call("priya", HttpMethod.GET, "/api/inbox", null))) {
+            if (run.equals(i.path("runId").asText())) {
+                back = i.path("canClaim").asBoolean();
+            }
+        }
+        assertThat(back).as("the review went back to the Reviewers queue").isTrue();
+
+    }
+
+    private String token2(String id) {
+        return ok(http.postForEntity("/api/auth/login", Map.of("login", id, "password", "Quiet-harbour-river-7"), JsonNode.class)).path("token").asText();
     }
 
     private ResponseEntity<JsonNode> bearer(String token, HttpMethod method, String path, Object body) {

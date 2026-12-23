@@ -34,9 +34,13 @@ public class CaseRepository {
     private final JdbcTemplate jdbc;
 
     /** Open team tasks this person has taken, and open tasks given to them by name, for when they are switched off. */
-    public List<String> openTakenBy(String userId) {
-        return jdbc.queryForList("select id from task_runs where status = 'OPEN' and claimed_by = ? and assigned_group is not null order by opened_at",
-                String.class, userId);
+    public List<String> openTakenBy(String userId, Set<String> teams) {
+        if (teams == null) {
+            return jdbc.queryForList("select id from task_runs where status = 'OPEN' and claimed_by = ? and assigned_group is not null order by opened_at",
+                    String.class, userId);
+        }
+        return jdbc.queryForList("select id from task_runs where status = 'OPEN' and claimed_by = ? and assigned_group = any (?) order by opened_at",
+                String.class, userId, teams.toArray(String[]::new));
     }
 
     public int openAssignedTo(String userId) {

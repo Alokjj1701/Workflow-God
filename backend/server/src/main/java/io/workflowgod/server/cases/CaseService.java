@@ -276,8 +276,13 @@ public class CaseService {
      * on a person who can't sign in. Tasks given to them by name are counted, for an admin to hand on.
      */
     public HandBack handBackFrom(String userId, User admin) {
+        return handBackFrom(userId, null, admin);
+    }
+
+    /** The same, only for tasks of the given teams (null for every team): for someone taken out of a team. */
+    public HandBack handBackFrom(String userId, Set<String> teams, User admin) {
         int back = 0;
-        for (String runId : repo.openTakenBy(userId)) {
+        for (String runId : repo.openTakenBy(userId, teams)) {
             try {
                 release(runId, admin);
                 back++;
