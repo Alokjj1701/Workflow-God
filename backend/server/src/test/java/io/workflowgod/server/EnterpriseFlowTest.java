@@ -21,6 +21,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
@@ -28,6 +29,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -44,6 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and CSV import, a vendor onboarding case driven through all 50 tasks over HTTP (child cases,
  * uploads into file fields and grids, claiming), notifications, the email outbox and overdue reminders.
  */
+@ActiveProfiles("dev")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIf("databaseAvailable")
 class EnterpriseFlowTest {
@@ -61,7 +64,7 @@ class EnterpriseFlowTest {
         registry.add("spring.datasource.url", () -> TEST_DB);
         Path files = Files.createTempDirectory("wg-files");
         registry.add("workflow-god.file-dir", files::toString);
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("workflow-god.outbox-delay-ms", () -> "3600000");
         registry.add("workflow-god.sla-delay-ms", () -> "3600000");
     }
@@ -70,6 +73,19 @@ class EnterpriseFlowTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired OutboxWorker outbox;
     @Autowired SlaWatcher sla;
+
+    @Test
+    void reportsShowWhereWorkWaitsForAdminsOnly() {
+        assertThat(call("asha", HttpMethod.GET, "/api/admin/reports?app=vendor_onboarding_app", null).getStatusCode().value()).isEqualTo(403);
+        ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", "vendor_onboarding_app")));
+        JsonNode r = ok(call("meera", HttpMethod.GET, "/api/admin/reports?app=vendor_onboarding_app", null));
+        assertThat(r.path("appName").asText()).isEqualTo("Vendor onboarding");
+        assertThat(r.path("weeks").size()).isEqualTo(8);
+        assertThat(r.path("weeks").get(7).path("started").asInt()).isPositive();
+        assertThat(r.path("totals").path("running").asInt()).isPositive();
+        assertThat(r.path("tasks").toString()).contains("Request a new vendor");
+        assertThat(r.path("teams").size()).isPositive();
+    }
 
     // ---------------------------------------------------------------- sign-in and roles
 
@@ -95,7 +111,15 @@ class EnterpriseFlowTest {
         assertThat(forged.getStatusCode().value()).isEqualTo(403);
         assertThat(forged.getBody().path("code").asText()).isEqualTo("CSRF");
         cookieOnly.add("X-WG-Request", "1");
-        assertThat(http.exchange("/api/me", HttpMethod.GET, new HttpEntity<>(cookieOnly), JsonNode.class).getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<JsonNode> me = http.exchange("/api/me", HttpMethod.GET, new HttpEntity<>(cookieOnly), JsonNode.class);
+        assertThat(me.getStatusCode().value()).isEqualTo(200);
+
+        // Browsers are told to be strict with every answer.
+        assertThat(me.getHeaders().getFirst("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(me.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(me.getHeaders().getFirst("Content-Security-Policy")).contains("default-src 'none'").contains("sandbox");
+        assertThat(me.getHeaders().getFirst("Cache-Control")).isEqualTo("no-store");
+        assertThat(me.getHeaders().getFirst("Access-Control-Allow-Origin")).isNull();
     }
 
     @Test
@@ -123,6 +147,18 @@ class EnterpriseFlowTest {
         assertThat(bearer(t, HttpMethod.GET, "/api/inbox", null).getStatusCode().value()).isEqualTo(401);
         // An admin can't switch themselves off.
         assertThat(call("meera", HttpMethod.PUT, "/api/admin/users/meera/active", Map.of("active", false)).getStatusCode().value()).isEqualTo(409);
+
+        // Every change is in the admin history, which only admins can read and which shows tampering.
+        assertThat(call("asha", HttpMethod.GET, "/api/admin/history", null).getStatusCode().value()).isEqualTo(403);
+        JsonNode hist = ok(call("meera", HttpMethod.GET, "/api/admin/history?group=people&q=" + id, null));
+        assertThat(hist.path("intact").asBoolean()).isTrue();
+        assertThat(hist.path("entries").toString()).contains("Added a person").contains("Switched a person off").contains("Meera");
+        Long last = jdbc.queryForObject("select max(id) from directory_events where hash is not null", Long.class);
+        String detail = jdbc.queryForObject("select detail from directory_events where id = ?", String.class, last);
+        jdbc.update("update directory_events set detail = ? where id = ?", "changed quietly", last);
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history", null)).path("intact").asBoolean()).isFalse();
+        jdbc.update("update directory_events set detail = ? where id = ?", detail, last);
+        assertThat(ok(call("meera", HttpMethod.GET, "/api/admin/history", null)).path("intact").asBoolean()).isTrue();
     }
 
     @Test
@@ -226,9 +262,9 @@ class EnterpriseFlowTest {
     void claimingKeepsOthersOutAndAdminsCanReassignAndOverdueTasksAreFlagged() {
         String second = "proc2." + UUID.randomUUID().toString().substring(0, 6);
         ok(call("meera", HttpMethod.POST, "/api/admin/users",
-                Map.of("id", second, "name", "Second Buyer", "groups", List.of("Procurement_India"), "password", "Second-Buyer-2027")));
+                Map.of("id", second, "name", "Second Buyer", "groups", List.of("Procurement_India"), "password", "Blue-Lantern-2027")));
         jdbc.update("update users set must_change_password = false where id = ?", second);
-        String t2 = ok(http.postForEntity("/api/auth/login", Map.of("login", second, "password", "Second-Buyer-2027"), JsonNode.class)).path("token").asText();
+        String t2 = ok(http.postForEntity("/api/auth/login", Map.of("login", second, "password", "Blue-Lantern-2027"), JsonNode.class)).path("token").asText();
 
         JsonNode c = ok(call("requesters", HttpMethod.POST, "/api/cases", Map.of("app", "vendor_onboarding_app")));
         String request = c.path("runs").get(0).path("id").asText();

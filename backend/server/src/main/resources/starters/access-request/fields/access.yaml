@@ -1,0 +1,23 @@
+system_name:
+  label: Which system?
+  type: text
+  rules: { required: true, max_length: 80 }
+access_level:
+  label: What do you need to do in it?
+  type: choice
+  options: [Look only, Make changes, Run it (admin)]
+  rules: { required: true }
+access_reason:
+  label: Why do you need it?
+  type: long_text
+  rules: { required: true, max_length: 2000 }
+access_until:
+  label: Until when? (leave empty if ongoing)
+  type: date
+approver_notes:
+  label: Notes for IT
+  type: long_text
+setup_notes:
+  label: What was set up
+  type: long_text
+  rules: { required: true, max_length: 2000 }

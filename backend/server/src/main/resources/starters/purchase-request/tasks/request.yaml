@@ -1,0 +1,16 @@
+key: request
+number: 1
+title: Ask to buy something
+description: Say what you need, what it costs and why. Attach a quote if you have one.
+assigned_to: starter
+form:
+  - section: Your request
+    columns: 2
+    fields:
+      - item_name
+      - purchase_amount
+      - supplier
+      - purchase_reason
+      - quote_file
+buttons:
+  submit: { label: Send to my manager }

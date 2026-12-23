@@ -1,0 +1,18 @@
+name: A purchase over 5,000 needs Finance to name the budget
+steps:
+  - start: { as: sam }
+  - submit:
+      task: request
+      as: sam
+      answers: { item_name: Laptops for the team, purchase_amount: 12000, purchase_reason: Four new starters. }
+  - submit: { task: manager_approval, as: maria, answers: {} }
+  - expect: { open: [finance_check] }
+  - submit:
+      task: finance_check
+      as: farid
+      answers: {}
+      expect_error: Budget it comes from is required
+  - submit: { task: finance_check, as: farid, answers: { budget_line: IT equipment 2027 } }
+  - expect: { open: [place_order] }
+  - submit: { task: place_order, as: paul, answers: { po_number: PO-1002 } }
+  - expect: { status: COMPLETED }

@@ -41,7 +41,7 @@ public class ApiKeyStore {
         this.secret = new SecretKeySpec(loadSecret(configured, props.filePath().getParent().resolve("secret.key")), "AES");
     }
 
-    static byte[] loadSecret(String configured, Path file) {
+    public static byte[] loadSecret(String configured, Path file) {
         try {
             if (configured != null && !configured.isBlank()) {
                 return check(Base64.getDecoder().decode(configured.strip()));

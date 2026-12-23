@@ -1,0 +1,8 @@
+key: main
+title: Time off request
+steps:
+  - task: request
+  - task: manager_approval
+    after: request
+  - task: hr_record
+    after: manager_approval

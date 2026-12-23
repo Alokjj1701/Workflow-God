@@ -1,0 +1,6 @@
+# Sample people for trying this workflow and its walk-throughs. Only loaded as test people when
+# WG_SEED_SAMPLE_USERS=true (the dev profile). Real people are managed under People.
+sam:   { name: Sam Lee,       groups: [Staff] }
+maria: { name: Maria Costa,   groups: [Managers] }
+hana:  { name: Hana Sato,     groups: [HR] }
+ada:   { name: Ada Brooks,    groups: [Admins] }

@@ -2,10 +2,14 @@ package io.workflowgod.server.auth;
 
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
+import io.workflowgod.server.Like;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The user directory: everyone who can sign in, their groups and their role. Plain SQL.
- * People are looked up on every request, so a small cache keeps that cheap; any change clears it.
+ * People are looked up on every request, so a small cache keeps that cheap; any change clears it on
+ * this server, and entries are read again after {@link #CACHE_TTL} so a change made on another server
+ * (someone switched off, a new role) is seen within seconds.
  */
 @Repository
 public class Directory {
@@ -40,10 +46,18 @@ public class Directory {
     }
 
     private final JdbcTemplate jdbc;
-    private final Map<String, Optional<Person>> cache = new ConcurrentHashMap<>();
+    static final Duration CACHE_TTL = Duration.ofSeconds(15);
 
-    public Directory(JdbcTemplate jdbc) {
+    private record Cached(Optional<Person> person, long loadedAt) {
+    }
+
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+
+    private final AdminHistory history;
+
+    public Directory(JdbcTemplate jdbc, AdminHistory history) {
         this.jdbc = jdbc;
+        this.history = history;
     }
 
     private static final String SELECT = """
@@ -52,7 +66,7 @@ public class Directory {
                    coalesce((select string_agg(g.group_name, '|' order by g.group_name) from user_groups g where g.user_id = u.id), '') as grps
             from users u""";
 
-    private Person row(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private Person row(ResultSet rs) throws SQLException {
         Set<String> groups = new LinkedHashSet<>();
         for (String g : rs.getString("grps").split("\\|")) {
             if (!g.isBlank()) {
@@ -73,7 +87,14 @@ public class Directory {
         if (id == null) {
             return Optional.empty();
         }
-        return cache.computeIfAbsent(id, k -> jdbc.query(SELECT + " where u.id = ?", rs -> rs.next() ? Optional.of(row(rs)) : Optional.empty(), k));
+        long now = System.nanoTime();
+        Cached c = cache.get(id);
+        if (c == null || now - c.loadedAt() > CACHE_TTL.toNanos()) {
+            Optional<Person> p = jdbc.query(SELECT + " where u.id = ?", rs -> rs.next() ? Optional.of(row(rs)) : Optional.<Person>empty(), id);
+            c = new Cached(p, now);
+            cache.put(id, c);
+        }
+        return c.person();
     }
 
     /** Finds by id or email, for signing in. */
@@ -98,7 +119,7 @@ public class Directory {
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             where.append(" and (u.id ilike ? or u.name ilike ? or u.email ilike ?)");
-            String like = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%";
+            String like = Like.anywhere(q);
             args.add(like);
             args.add(like);
             args.add(like);
@@ -221,7 +242,7 @@ public class Directory {
     }
 
     public void log(String actor, String action, String target, String detail) {
-        jdbc.update("insert into directory_events (actor_id, action, target_id, detail) values (?, ?, ?, ?)", actor, action, target, detail);
+        history.log(actor, action, target, detail);
     }
 
     /** Names for ids, for showing who did what. Unknown ids come back as themselves. */

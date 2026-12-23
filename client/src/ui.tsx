@@ -1,4 +1,5 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Person, statusWord } from './api'
 import { Theme, currentTheme, setTheme } from './theme'
 
@@ -31,18 +32,38 @@ export function haptic(kind: 'tap' | 'success' | 'warn' = 'tap') {
 }
 
 // ── Time ─────────────────────────────────────────────────────────────────────
-export function ago(iso: string | null) {
-  if (!iso) return ''
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 45) return 'just now'
-  const m = s / 60
-  if (m < 60) return `${Math.round(m)}m ago`
-  const h = m / 60
-  if (h < 24) return `${Math.round(h)}h ago`
-  const d = h / 24
-  if (d < 7) return `${Math.round(d)}d ago`
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export { ago } from './time'
+
+// The browser tab's title: the screen, then the workspace, so a row of tabs can be told apart.
+let titleEnd = 'Workflow God'
+let unreadCount = 0
+const COUNT = /^\(\d+\+?\) /
+export function setTitleEnd(workspace: string | null | undefined) {
+  titleEnd = workspace || 'Workflow God'
 }
+/** Puts the number of unread notifications in front of the tab title, like "(3) My work · Acme". */
+export function setTitleCount(n: number) {
+  unreadCount = n
+  const bare = document.title.replace(COUNT, '')
+  document.title = n > 0 ? `(${n > 99 ? '99+' : n}) ${bare}` : bare
+}
+/** Sets the tab title while the screen shows; undefined leaves it to a screen further down (case and task pages). */
+export function useTitle(title: string | null | undefined) {
+  useEffect(() => {
+    if (title === undefined) return
+    document.title = title ? `${title} · ${titleEnd}` : titleEnd
+    setTitleCount(unreadCount)
+  }, [title])
+}
+
+/**
+ * For answers to searches typed as you go: runs fn only while the screen still wants this answer, so
+ * a slow reply to an earlier search can't overwrite a newer one. Set live.current = false when asking again.
+ */
+export function whileLive<T>(live: { current: boolean }, fn: (value: T) => void): (value: T) => void {
+  return (value) => { if (live.current) fn(value) }
+}
+
 export const fullDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''
 
@@ -127,6 +148,55 @@ export function PersonSwitcher({ people, value, onChange }: { people: Person[]; 
 }
 
 // ── Bits ─────────────────────────────────────────────────────────────────────
+/**
+ * The dimmed backdrop behind a pop-up box or side sheet. It moves keyboard focus into the box,
+ * keeps Tab inside it, closes on Escape (and on a click outside, unless backdropCloses is false),
+ * and puts focus back where it was when the box closes.
+ */
+export function Scrim({ onClose, className, backdropCloses = true, children }: { onClose: () => void; className?: string; backdropCloses?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    const box = ref.current
+    if (box && !box.contains(document.activeElement)) {
+      const first = box.querySelector<HTMLElement>('[autofocus], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+      ;(first || box.querySelector<HTMLElement>('[role="dialog"]'))?.focus({ preventScroll: true })
+    }
+    return () => { if (back && document.contains(back)) back.focus({ preventScroll: true }) }
+  }, [])
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close.current() }
+    if (e.key !== 'Tab' || !ref.current) return
+    const all = Array.from(ref.current.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null)
+    if (!all.length) return
+    const first = all[0], last = all[all.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+  return (
+    <div ref={ref} className={'report-scrim' + (className ? ' ' + className : '')} onKeyDown={keys}
+      onClick={backdropCloses ? (e) => { if (e.target === e.currentTarget) close.current() } : undefined}>
+      {children}
+    </div>
+  )
+}
+
+/** True while the page is being printed, so folded parts can open up for the paper copy. */
+export function usePrinting() {
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    const on = () => flushSync(() => setPrinting(true))
+    const off = () => setPrinting(false)
+    window.addEventListener('beforeprint', on)
+    window.addEventListener('afterprint', off)
+    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off) }
+  }, [])
+  return printing
+}
+
 export function Callout({ kind, children }: { kind: 'note' | 'error' | 'info'; children: ReactNode }) {
   const I = kind === 'error' ? Icon.alert : kind === 'note' ? Icon.flag : Icon.lock
   return <div className={'callout ' + kind} role={kind === 'error' ? 'alert' : undefined}><I />{children}</div>

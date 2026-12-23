@@ -1,0 +1,12 @@
+name: Access is approved by the manager and set up by IT
+steps:
+  - start: { as: sam }
+  - submit:
+      task: request
+      as: sam
+      answers: { system_name: Payroll, access_level: Look only, access_reason: I check team hours. }
+  - expect: { open: [manager_approval] }
+  - submit: { task: manager_approval, as: maria, answers: {} }
+  - expect: { open: [it_setup] }
+  - submit: { task: it_setup, as: ivan, answers: { setup_notes: Read-only role added. } }
+  - expect: { status: COMPLETED }

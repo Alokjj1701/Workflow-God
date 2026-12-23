@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.core.load.LoadResult;
+import io.workflowgod.core.load.Yaml;
 import io.workflowgod.core.model.AppDefinition;
 import io.workflowgod.core.model.FieldDef;
 import io.workflowgod.core.model.FieldPlacement;
@@ -11,14 +12,15 @@ import io.workflowgod.core.model.FormSection;
 import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
 import io.workflowgod.server.app.AppRegistry;
-import io.workflowgod.server.design.DesignService;
 import io.workflowgod.server.design.DesignService.CheckView;
 import io.workflowgod.server.design.DesignService.DesignFile;
 import io.workflowgod.server.design.DesignService.DraftView;
+import io.workflowgod.server.design.DesignService;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -351,10 +353,10 @@ public class DesignTools {
         Map<String, Set<String>> out = new LinkedHashMap<>();
         String text = w.byPath().get("sample-users.yaml");
         try {
-            JsonNode root = text == null ? null : io.workflowgod.core.load.Yaml.YAML.readTree(text);
+            JsonNode root = text == null ? null : Yaml.YAML.readTree(text);
             if (root != null && root.isObject()) {
                 root.fields().forEachRemaining(e -> {
-                    Set<String> gs = new java.util.LinkedHashSet<>();
+                    Set<String> gs = new LinkedHashSet<>();
                     e.getValue().path("groups").forEach(g -> gs.add(g.asText()));
                     out.put(e.getKey() + " (" + e.getValue().path("name").asText(e.getKey()) + ")", gs);
                 });

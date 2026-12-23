@@ -1,0 +1,6 @@
+key: time_off
+name: Time off request
+description: Someone asks for time off, their manager approves it, and HR records it.
+start: main
+case_title: "{leave_type} from {first_day}"
+admins: [Admins]

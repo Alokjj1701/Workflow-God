@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
@@ -20,6 +21,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Uses the database in WG_TEST_DB_URL if set (user/password workflowgod), otherwise starts
  * Postgres with Docker. With neither, the test is skipped.
  */
+@ActiveProfiles("dev")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIf("databaseAvailable")
 class ServerFlowTest {
@@ -61,7 +64,7 @@ class ServerFlowTest {
         }
         Path files = Files.createTempDirectory("wg-files");
         registry.add("workflow-god.file-dir", files::toString);
-        registry.add("workflow-god.secret-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
+        registry.add("workflow-god.secret-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @AfterAll
@@ -91,6 +94,21 @@ class ServerFlowTest {
         });
         ResponseEntity<Map> uploaded = http.exchange("/api/runs/" + intake + "/files", HttpMethod.POST, new HttpEntity<>(parts, fileHeaders), Map.class);
         assertThat(uploaded.getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<byte[]> back = http.exchange("/api/files/" + uploaded.getBody().get("id"), HttpMethod.GET, new HttpEntity<>(headers("asha")), byte[].class);
+        assertThat(back.getHeaders().getContentType().toString()).startsWith("text/plain");
+        assertThat(back.getHeaders().getContentDisposition().isAttachment()).isTrue();
+
+        // A program renamed to look like a PDF is refused.
+        LinkedMultiValueMap<String, Object> fake = new LinkedMultiValueMap<>();
+        fake.add("file", new ByteArrayResource(new byte[]{'M', 'Z', (byte) 0x90, 0, 3}) {
+            @Override
+            public String getFilename() {
+                return "invoice.pdf";
+            }
+        });
+        ResponseEntity<Map> refused = http.exchange("/api/runs/" + intake + "/files", HttpMethod.POST, new HttpEntity<>(fake, fileHeaders), Map.class);
+        assertThat(refused.getStatusCode().value()).isEqualTo(422);
+        assertThat((String) refused.getBody().get("message")).contains("isn't really a .pdf");
 
         // Missing answers are refused in plain words.
         ResponseEntity<Map> bad = exchange("asha", HttpMethod.POST, "/api/runs/" + intake + "/submit", Map.of("answers", Map.of("project_name", "X")));
@@ -148,7 +166,7 @@ class ServerFlowTest {
 
     private HttpHeaders headers(String user) {
         HttpHeaders h = new HttpHeaders();
-        io.workflowgod.server.TestLogin.sign(http, h, user);
+        TestLogin.sign(http, h, user);
         return h;
     }
 

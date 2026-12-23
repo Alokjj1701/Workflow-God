@@ -12,15 +12,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Signing in and looking after people: what the Users screen and the sign-in screen call.
+ * Signing in and looking after people: what the People screen and the sign-in screen call.
  * Admins can't lock themselves out: there is always at least one active admin, and nobody can
  * take away their own admin role or switch themselves off.
  */
@@ -55,8 +57,41 @@ public class Accounts {
         if (p == null || !p.active() || !Passwords.matches(password, p.passwordHash())) {
             if (p != null && p.active()) {
                 directory.loginFailed(p.id(), MAX_FAILURES, now.plus(LOCK));
+                if (directory.find(p.id()).map(x -> x.locked(now)).orElse(false)) {
+                    directory.log(null, "user.locked", p.id(), "Locked for " + LOCK.toMinutes() + " minutes after " + MAX_FAILURES + " wrong passwords");
+                }
             }
             throw new EngineException(EngineException.Kind.NOT_ALLOWED, "That user id or password isn't right");
+        }
+        directory.loginSucceeded(p.id());
+        return new SignedIn(directory.find(p.id()).orElseThrow(), sessions.create(p.id(), userAgent));
+    }
+
+    /**
+     * Signs in someone the company's sign-in proxy vouches for, by user id or email. With
+     * {@code autoCreate}, someone new is added as a worker with no teams, and the history says so.
+     */
+    @Transactional
+    public SignedIn ssoLogin(String identity, String displayName, boolean autoCreate, String userAgent) {
+        Directory.Person p = directory.findLogin(identity).orElse(null);
+        if (p == null) {
+            if (!autoCreate) {
+                throw new EngineException(EngineException.Kind.NOT_ALLOWED, "You signed in with the company account " + identity
+                        + ", but there is no Workflow God account for it. Ask an admin to add you");
+            }
+            String id = identity.contains("@") ? identity.substring(0, identity.indexOf('@')) : identity;
+            id = id.replaceAll("[^a-z0-9._-]", ".").replaceAll("^[^a-z]+", "");
+            if (id.isEmpty() || directory.find(id).isPresent()) {
+                id = (id.isEmpty() ? "user" : id) + "." + Integer.toHexString(identity.hashCode() & 0xfff);
+            }
+            String name = displayName == null || displayName.isBlank() ? identity : displayName.strip();
+            directory.insert(id, name, identity.contains("@") ? identity : null, Directory.Role.worker, false,
+                    Passwords.hash(Passwords.random()), false, Set.of());
+            directory.log(null, "user.created", id, "worker, added by company sign-in");
+            p = directory.find(id).orElseThrow();
+        }
+        if (!p.active()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Your Workflow God account is switched off. Ask an admin");
         }
         directory.loginSucceeded(p.id());
         return new SignedIn(directory.find(p.id()).orElseThrow(), sessions.create(p.id(), userAgent));
@@ -67,7 +102,7 @@ public class Accounts {
         if (!Passwords.matches(current, me.passwordHash())) {
             throw new EngineException(EngineException.Kind.INVALID, "Your current password isn't right", Map.of("current", "Not right"));
         }
-        String problem = Passwords.problem(next);
+        String problem = Passwords.problem(next, me.id(), me.name());
         if (problem != null) {
             throw new EngineException(EngineException.Kind.INVALID, problem, Map.of("password", problem));
         }
@@ -103,8 +138,9 @@ public class Accounts {
         String password = req.password();
         if (password == null || password.isBlank()) {
             password = temp = Passwords.random();
-        } else if (Passwords.problem(password) != null) {
-            throw new EngineException(EngineException.Kind.INVALID, Passwords.problem(password), Map.of("password", Passwords.problem(password)));
+        } else if (Passwords.problem(password, id, name) != null) {
+            String problem = Passwords.problem(password, id, name);
+            throw new EngineException(EngineException.Kind.INVALID, problem, Map.of("password", problem));
         }
         checkEmail(id, req.email());
         directory.insert(id, name, req.email(), role, Boolean.TRUE.equals(req.test()), Passwords.hash(password), true, groups);
@@ -129,6 +165,9 @@ public class Accounts {
         }
         checkEmail(id, email);
         directory.update(id, name, email, role, groups);
+        if (role != p.role()) {
+            sessions.endAll(id, null); // a new role starts with a fresh sign-in
+        }
         directory.log(admin.id(), "user.updated", id, role + " in " + String.join(", ", groups));
         return directory.find(id).orElseThrow();
     }
@@ -143,6 +182,9 @@ public class Accounts {
             throw new EngineException(EngineException.Kind.CONFLICT, "Keep at least one active admin");
         }
         directory.setActive(id, active);
+        if (!active) {
+            sessions.endAll(id, null);
+        }
         directory.log(admin.id(), active ? "user.activated" : "user.deactivated", id, null);
         return directory.find(id).orElseThrow();
     }
@@ -175,7 +217,7 @@ public class Accounts {
         List<Map<String, String>> rows = parseCsv(csv, problems);
         Map<String, String> hashes = new HashMap<>();
         Set<String> known = apps.allGroups();
-        Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         record Row(int line, String id, String name, String email, Directory.Role role, Set<String> groups, String password) {
         }
         List<Row> valid = new ArrayList<>();
@@ -216,8 +258,8 @@ public class Accounts {
                 continue;
             }
             String password = r.getOrDefault("password", "").strip();
-            if (!password.isEmpty() && Passwords.problem(password) != null) {
-                problems.add(where + "password: " + Passwords.problem(password));
+            if (!password.isEmpty() && Passwords.problem(password, id, name) != null) {
+                problems.add(where + "password: " + Passwords.problem(password, id, name));
                 continue;
             }
             valid.add(new Row(line, id, name, r.getOrDefault("email", "").strip(), role, groups, password));
@@ -245,7 +287,7 @@ public class Accounts {
                     temps.add(new Created(directory.find(r.id()).orElseThrow(), temp));
                 }
             } else {
-                boolean same = existing.name().equals(r.name()) && java.util.Objects.equals(blank(existing.email()), blank(r.email()))
+                boolean same = existing.name().equals(r.name()) && Objects.equals(blank(existing.email()), blank(r.email()))
                         && existing.role() == r.role() && existing.groups().equals(r.groups());
                 if (same) {
                     unchanged++;

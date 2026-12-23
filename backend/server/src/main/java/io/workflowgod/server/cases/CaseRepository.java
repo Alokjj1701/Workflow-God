@@ -8,15 +8,21 @@ import io.workflowgod.core.engine.Outcome;
 import io.workflowgod.core.engine.Submission;
 import io.workflowgod.core.engine.TaskRun;
 import io.workflowgod.core.load.Yaml;
+import io.workflowgod.server.Like;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +32,22 @@ import java.util.UUID;
 public class CaseRepository {
 
     private final JdbcTemplate jdbc;
+
+    /** Open team tasks this person has taken, and open tasks given to them by name, for when they are switched off. */
+    public List<String> openTakenBy(String userId, Set<String> teams) {
+        if (teams == null) {
+            return jdbc.queryForList("select id from task_runs where status = 'OPEN' and claimed_by = ? and assigned_group is not null order by opened_at",
+                    String.class, userId);
+        }
+        return jdbc.queryForList("select id from task_runs where status = 'OPEN' and claimed_by = ? and assigned_group = any (?) order by opened_at",
+                String.class, userId, teams.toArray(String[]::new));
+    }
+
+    public int openAssignedTo(String userId) {
+        Integer n = jdbc.queryForObject("select count(*) from task_runs r join cases c on c.id = r.case_id where r.status = 'OPEN' and c.status = 'ACTIVE'"
+                + " and r.assigned_user = ? and (r.claimed_by is null or r.claimed_by = ?)", Integer.class, userId, userId);
+        return n == null ? 0 : n;
+    }
 
     public CaseRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -62,9 +84,9 @@ public class CaseRepository {
     /** Saves a changed case. Fails if someone else saved it first, so two people can't overwrite each other. */
     public void update(CaseState s, int expectedLockVersion, Outcome out) {
         int n = jdbc.update("""
-                update cases set title = ?, status = ?, state = ?::jsonb, lock_version = lock_version + 1, updated_at = ?
+                update cases set title = ?, status = ?, app_version = ?, state = ?::jsonb, lock_version = lock_version + 1, updated_at = ?
                 where id = ? and lock_version = ?""",
-                s.title, s.status.name(), json(s), Timestamp.from(s.updatedAt), UUID.fromString(s.id), expectedLockVersion);
+                s.title, s.status.name(), s.appVersion, json(s), Timestamp.from(s.updatedAt), UUID.fromString(s.id), expectedLockVersion);
         if (n == 0) {
             throw new EngineException(EngineException.Kind.CONFLICT, "Someone else changed this case at the same moment. Please reload and try again");
         }
@@ -73,16 +95,19 @@ public class CaseRepository {
 
     private void afterChange(CaseState s, Outcome out) {
         UUID caseId = UUID.fromString(s.id);
-        List<Object[]> rows = new java.util.ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         for (TaskRun r : s.runs) {
             rows.add(new Object[]{r.id, caseId, r.stepKey, r.taskKey, r.assignedGroup, r.assignedUser, r.claimedBy, r.status.name(),
                     Timestamp.from(r.openedAt), r.closedAt == null ? null : Timestamp.from(r.closedAt),
-                    r.dueAt == null ? null : Timestamp.from(r.dueAt), r.reason == null ? "FLOW" : r.reason.name()});
+                    r.dueAt == null ? null : Timestamp.from(r.dueAt), r.reason == null ? "FLOW" : r.reason.name(),
+                    r.escalateAt == null ? null : Timestamp.from(r.escalateAt)});
         }
         jdbc.batchUpdate("""
-                insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by""", rows);
+                insert into task_runs (id, case_id, step_key, task_key, assigned_group, assigned_user, claimed_by, status, opened_at, closed_at, due_at, reason,
+                                       escalate_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                on conflict (id) do update set status = excluded.status, closed_at = excluded.closed_at, claimed_by = excluded.claimed_by,
+                    assigned_user = excluded.assigned_user, escalate_at = excluded.escalate_at""", rows);
         for (Submission sub : out.submissions()) {
             jdbc.update("""
                     insert into submissions (case_id, run_id, step_key, kind, actor_id, answers, note, created_at)
@@ -135,7 +160,7 @@ public class CaseRepository {
             String at = ((Timestamp) r.get("created_at")).toInstant().toString();
             String expected = sha256(String.join("|", String.valueOf(prev), caseId.toString(), String.valueOf(seq), (String) r.get("type"),
                     String.valueOf(r.get("actor_id")), (String) r.get("summary"), changes, String.valueOf(r.get("note")), at));
-            if (seq != expectedSeq++ || !expected.equals(r.get("hash")) || !java.util.Objects.equals(prev, r.get("prev_hash"))) {
+            if (seq != expectedSeq++ || !expected.equals(r.get("hash")) || !Objects.equals(prev, r.get("prev_hash"))) {
                 return false;
             }
             prev = (String) r.get("hash");
@@ -143,8 +168,8 @@ public class CaseRepository {
         return true;
     }
 
-    public record Summary(UUID id, long number, String appKey, String title, String status, String startedBy, java.time.Instant startedAt,
-                          java.time.Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
+    public record Summary(UUID id, long number, String appKey, String title, String status, String startedBy, Instant startedAt,
+                          Instant updatedAt, UUID parentId, Long parentNumber, int openTasks) {
     }
 
     /** Who may see a case: admins every case; others the ones they started or have (had) a task in. */
@@ -159,7 +184,7 @@ public class CaseRepository {
                 select c.id, c.number, c.app_key, c.title, c.status, c.started_by, c.created_at, c.updated_at, c.parent_id, p.number,
                        (select count(*) from task_runs r where r.case_id = c.id and r.status = 'OPEN')
                 from cases c left join cases p on p.id = c.parent_id where """).append(VISIBLE);
-        List<Object> args = new java.util.ArrayList<>(List.of(admin, userId, groups.toArray(String[]::new), userId, userId));
+        List<Object> args = new ArrayList<>(List.of(admin, userId, groups.toArray(String[]::new), userId, userId));
         if (app != null && !app.isBlank()) {
             sql.append(" and c.app_key = ?");
             args.add(app);
@@ -178,7 +203,7 @@ public class CaseRepository {
                 args.add(Long.parseLong(t));
             } else {
                 sql.append(" and c.title ilike ?");
-                args.add("%" + t.replace("%", "\\%") + "%");
+                args.add(Like.anywhere(t));
             }
         }
         sql.append(" order by c.updated_at desc limit ? offset ?");
@@ -190,7 +215,7 @@ public class CaseRepository {
     }
 
     public record InboxItem(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, int appVersion, String taskKey,
-                            String assignedGroup, String assignedUser, String claimedBy, java.time.Instant openedAt, java.time.Instant dueAt,
+                            String assignedGroup, String assignedUser, String claimedBy, Instant openedAt, Instant dueAt,
                             String reason, UUID parentId) {
     }
 
@@ -213,6 +238,56 @@ public class CaseRepository {
                         rs.getInt(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getTimestamp(11).toInstant(),
                         rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getObject(14, UUID.class)),
                 userId, userId, groups.toArray(String[]::new), includeTaken, anyApp, anyApp ? "" : app, userId, userId, Math.max(1, Math.min(limit, 1000)));
+    }
+
+    /** Filters for the admins' Open work screen. Blank fields match everything. */
+    public record WorkFilter(String app, String task, String holder, String group, boolean overdueOnly, boolean unheldOnly, String q) {
+    }
+
+    private static final String WORK_WHERE = """
+            from task_runs r join cases c on c.id = r.case_id
+            where r.status = 'OPEN' and c.status = 'ACTIVE'
+              and (? or c.app_key = ?)
+              and (? or r.task_key = ?)
+              and (? or r.claimed_by = ? or (r.claimed_by is null and r.assigned_user = ?))
+              and (? or r.assigned_group = ?)
+              and (not ? or r.due_at < now())
+              and (not ? or (r.claimed_by is null and r.assigned_user is null))
+              and (? or c.title ilike ? escape '\\' or cast(c.number as text) = ?)""";
+
+    private static Object[] workArgs(WorkFilter f) {
+        boolean anyApp = blank(f.app()), anyTask = blank(f.task()), anyHolder = blank(f.holder()), anyGroup = blank(f.group()), anyQ = blank(f.q());
+        String q = anyQ ? "" : f.q().strip();
+        String like = Like.anywhere(q);
+        return new Object[]{anyApp, anyApp ? "" : f.app(), anyTask, anyTask ? "" : f.task(), anyHolder, anyHolder ? "" : f.holder(),
+                anyHolder ? "" : f.holder(), anyGroup, anyGroup ? "" : f.group(), f.overdueOnly(), f.unheldOnly(), anyQ, like, q.replaceFirst("^#", "")};
+    }
+
+    private static boolean blank(String v) {
+        return v == null || v.isBlank();
+    }
+
+    /** Every open task in running cases that matches, oldest due first. For admins only. */
+    public List<InboxItem> openWork(WorkFilter f, int offset, int limit) {
+        String sql = """
+                select r.id, c.id, c.number, c.title, c.app_key, c.app_version, r.task_key, r.assigned_group, r.assigned_user, r.claimed_by,
+                       r.opened_at, r.due_at, r.reason, c.parent_id
+                """ + WORK_WHERE + """
+
+                order by r.due_at nulls last, r.opened_at, r.id
+                offset ? limit ?""";
+        Object[] base = workArgs(f);
+        Object[] args = Arrays.copyOf(base, base.length + 2);
+        args[base.length] = Math.max(0, offset);
+        args[base.length + 1] = Math.max(1, Math.min(limit, 500));
+        return jdbc.query(sql, (rs, i) -> new InboxItem(rs.getString(1), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5),
+                rs.getInt(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getTimestamp(11).toInstant(),
+                rs.getTimestamp(12) == null ? null : rs.getTimestamp(12).toInstant(), rs.getString(13), rs.getObject(14, UUID.class)), args);
+    }
+
+    public int countOpenWork(WorkFilter f) {
+        Integer n = jdbc.queryForObject("select count(*) " + WORK_WHERE, Integer.class, workArgs(f));
+        return n == null ? 0 : n;
     }
 
     public record Counts(int mine, int queue, int overdue) {
@@ -238,6 +313,18 @@ public class CaseRepository {
         return Boolean.TRUE.equals(ok);
     }
 
+    public record OnVersion(UUID id, int version) {
+    }
+
+    /** Running top-level cases of an app that follow an older version than the current one. */
+    public List<OnVersion> runningOnOlderVersions(String appKey, int currentVersion) {
+        return jdbc.query("""
+                select id, app_version from cases
+                where app_key = ? and parent_id is null and status = 'ACTIVE' and app_version < ?
+                order by app_version, number""",
+                (rs, i) -> new OnVersion(rs.getObject(1, UUID.class), rs.getInt(2)), appKey, currentVersion);
+    }
+
     public record ChildRow(UUID id, long number, String title, String status, String parentStep, Integer item, int openTasks) {
     }
 
@@ -258,9 +345,20 @@ public class CaseRepository {
                 rs -> rs.next() ? Optional.of(new CaseRef(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3))) : Optional.empty(), id);
     }
 
+    /** Open runs whose escalation time has passed. */
+    public List<String> escalationsDue(int limit) {
+        return jdbc.queryForList("select id from task_runs where status = 'OPEN' and escalate_at < now() order by escalate_at limit ?",
+                String.class, limit);
+    }
+
+    /** Tries a failed escalation again later, so it doesn't hold up the others. */
+    public void postponeEscalation(String runId) {
+        jdbc.update("update task_runs set escalate_at = now() + interval '1 hour' where id = ?", runId);
+    }
+
     /** Open runs past their due time that nobody has been told about yet. */
     public record Overdue(String runId, UUID caseId, String appKey, int appVersion, String caseTitle, String taskKey, String assignedGroup,
-                          String assignedUser, String claimedBy, java.time.Instant dueAt) {
+                          String assignedUser, String claimedBy, Instant dueAt) {
     }
 
     public List<Overdue> overdueToNotify(int limit) {
@@ -279,7 +377,7 @@ public class CaseRepository {
 
     /** File ids that really belong to a case, so answers can only point at the case's own uploads. */
     public Set<UUID> fileIdsOfCase(UUID caseId) {
-        return new java.util.HashSet<>(jdbc.queryForList("select id from files where case_id = ?", UUID.class, caseId));
+        return new HashSet<>(jdbc.queryForList("select id from files where case_id = ?", UUID.class, caseId));
     }
 
     // ---------------------------------------------------------------- files

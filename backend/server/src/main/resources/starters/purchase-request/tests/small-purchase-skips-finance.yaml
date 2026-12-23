@@ -1,0 +1,13 @@
+name: A small purchase goes from the manager straight to Purchasing
+steps:
+  - start: { as: sam }
+  - expect: { open: [request] }
+  - submit:
+      task: request
+      as: sam
+      answers: { item_name: Desk chair, purchase_amount: 300, purchase_reason: My chair is broken. }
+  - expect: { open: [manager_approval] }
+  - submit: { task: manager_approval, as: maria, answers: { manager_notes: Fine } }
+  - expect: { open: [place_order] }
+  - submit: { task: place_order, as: paul, answers: { po_number: PO-1001 } }
+  - expect: { status: COMPLETED }

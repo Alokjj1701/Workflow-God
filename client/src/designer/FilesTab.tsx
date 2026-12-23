@@ -39,8 +39,8 @@ export default function FilesTab({ draft, base, update, focus }: { draft: Draft;
           ))}
         </div>
         <div className="d-list-foot">
-          <input className="input d-input mono" placeholder="tests/my-walkthrough.yaml" value={newPath} onChange={(e) => setNewPath(e.target.value.trim())} />
-          <button className="btn sm" disabled={!okNew} onClick={() => { update((d) => ({ ...d, [newPath]: '' })); setSel(newPath); setNewPath('') }}><Icon.plus /></button>
+          <input className="input d-input mono" aria-label="New file path" placeholder="tests/my-walkthrough.yaml" value={newPath} onChange={(e) => setNewPath(e.target.value.trim())} />
+          <button className="btn sm" disabled={!okNew} onClick={() => { update((d) => ({ ...d, [newPath]: '' })); setSel(newPath); setNewPath('') }} aria-label="Add the file"><Icon.plus /></button>
         </div>
         <div className="d-hint" style={{ padding: '0 14px 14px' }}>New files go in {FOLDERS.join(', ')}.</div>
       </div>
@@ -55,7 +55,7 @@ export default function FilesTab({ draft, base, update, focus }: { draft: Draft;
             <button className="btn sm ghost" onClick={() => update((d) => ({ ...d, [sel]: base[sel] }))}><Icon.undo /> Revert file</button>
           )}
         </div>
-        <textarea className="d-code" spellCheck={false} value={text} onChange={(e) => update((d) => ({ ...d, [sel]: e.target.value }))}
+        <textarea className="d-code" aria-label={'Contents of ' + sel} spellCheck={false} value={text} onChange={(e) => update((d) => ({ ...d, [sel]: e.target.value }))}
           onKeyDown={(e) => {
             if (e.key !== 'Tab') return
             e.preventDefault()

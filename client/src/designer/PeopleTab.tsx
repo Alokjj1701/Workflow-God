@@ -75,7 +75,7 @@ export default function PeopleTab({ m, draft, me, update }: { m: Model; draft: D
             <h2 className="h" style={{ margin: '8px 0 4px' }}>{people.length} {people.length === 1 ? 'person' : 'people'}</h2>
             <div className="d-hint">Changes go live when you publish, and apply to every case at once.</div>
           </div>
-          {people.length > 6 && <input className="input d-input" style={{ maxWidth: 240 }} placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />}
+          {people.length > 6 && <input className="input d-input" style={{ maxWidth: 240 }} placeholder="Search people" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />}
         </div>
 
         <div className="d-people-list">
@@ -113,7 +113,7 @@ export default function PeopleTab({ m, draft, me, update }: { m: Model; draft: D
       <div className="d-people-side">
         <div className="glass d-pad">
           <div className="eyebrow">Add someone</div>
-          <input className="input d-input" placeholder="Full name, e.g. Omar Khan" value={name} onChange={(e) => setName(e.target.value)} style={{ marginTop: 12 }} />
+          <input className="input d-input" aria-label="Full name" placeholder="Full name, e.g. Omar Khan" value={name} onChange={(e) => setName(e.target.value)} style={{ marginTop: 12 }} />
           {name.trim() && <div className="d-hint">Their id will be <span className="mono">{newId}</span>. It's how they're picked in the app and can't change later.</div>}
           <div className="d-hint" style={{ margin: '12px 0 6px' }}>Groups</div>
           <Chips value={picked} options={groups.map((g) => ({ key: g, label: g }))} onChange={setPicked} />

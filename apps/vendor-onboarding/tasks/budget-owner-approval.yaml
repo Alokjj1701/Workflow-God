@@ -4,6 +4,9 @@ title: Confirm the budget
 description: Confirm the money is there and which budget it comes from.
 assigned_to: group:BudgetOwners
 due_in: 3d
+escalate:
+  after: 2d
+  to: group:OnboardingAdmins
 form:
 - section: Request summary
   include: request_summary

@@ -1,0 +1,6 @@
+key: purchase_request
+name: Purchase request
+description: Someone asks to buy something, their manager approves it, Finance checks bigger amounts, and Purchasing orders it.
+start: main
+case_title: "{item_name}"
+admins: [Admins]

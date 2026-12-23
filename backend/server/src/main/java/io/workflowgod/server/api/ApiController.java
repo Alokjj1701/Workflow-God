@@ -5,13 +5,19 @@ import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.server.auth.Directory;
 import io.workflowgod.server.cases.CaseService;
+import io.workflowgod.server.cases.Comments;
+import io.workflowgod.server.cases.TaskDrafts;
 import io.workflowgod.server.cases.Views;
 import io.workflowgod.server.notify.NotificationService;
+import io.workflowgod.server.prefs.SavedViews;
+import io.workflowgod.server.setup.Welcome;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,11 +43,22 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ApiController {
 
+    @Autowired
+    private Welcome welcome;
+
+    @Autowired
+    private TaskDrafts drafts;
+
     private final CaseService cases;
     private final NotificationService notices;
     private final Directory directory;
+    private final Comments comments;
+    private final SavedViews views;
 
-    public ApiController(CaseService cases, NotificationService notices, Directory directory) {
+    public ApiController(CaseService cases, NotificationService notices, Directory directory, Comments comments,
+                         SavedViews views) {
+        this.comments = comments;
+        this.views = views;
         this.cases = cases;
         this.notices = notices;
         this.directory = directory;
@@ -52,6 +70,41 @@ public class ApiController {
     }
 
     public record Preferences(Boolean emailNotifications) {
+    }
+
+    public record AwayRequest(LocalDate startsOn, LocalDate endsOn, String delegate, String note) {
+    }
+
+    @PutMapping("/me/away")
+    public Views.Me setAway(Directory.Person me, @RequestBody AwayRequest req) {
+        cases.setAway(me.id(), req.delegate(), req.startsOn(), req.endsOn(), req.note(), me.asUser());
+        return cases.me(directory.find(me.id()).orElseThrow());
+    }
+
+    @DeleteMapping("/me/away")
+    public Views.Me cancelAway(Directory.Person me) {
+        cases.cancelAway(me.id(), me.asUser());
+        return cases.me(directory.find(me.id()).orElseThrow());
+    }
+
+    /** Find a colleague by name, to pick who covers while you are away. */
+    @GetMapping("/people")
+    public List<Views.PersonRef> people(@RequestParam(required = false) String q, User me) {
+        return cases.findPeople(q);
+    }
+
+    public record WelcomeBody(boolean seen) {
+    }
+
+    /** Marks the first-time welcome as seen, or (seen false) shows it again next time. */
+    @PutMapping("/me/welcome")
+    public Views.Me welcome(Directory.Person me, @RequestBody WelcomeBody body) {
+        if (body.seen()) {
+            welcome.markSeen(me.id());
+        } else {
+            welcome.reset(me.id());
+        }
+        return cases.me(me);
     }
 
     @PutMapping("/me/preferences")
@@ -121,6 +174,25 @@ public class ApiController {
         return cases.caseView(id, me);
     }
 
+    @PostMapping("/cases/{id}/move-to-newest")
+    public Views.CaseView moveToNewest(@PathVariable UUID id, User me) {
+        cases.moveToNewest(id, me);
+        return cases.caseView(id, me);
+    }
+
+    @GetMapping("/apps/{key}/upgrade")
+    public Views.UpgradePlanView upgradePlan(@PathVariable String key, User me) {
+        return cases.upgradePlan(key, me);
+    }
+
+    public record MoveAllRequest(int fromVersion) {
+    }
+
+    @PostMapping("/apps/{key}/upgrade")
+    public Views.UpgradeResultView moveAll(@PathVariable String key, @RequestBody MoveAllRequest req, User me) {
+        return cases.moveAll(key, req.fromVersion(), me);
+    }
+
     @GetMapping("/runs/{runId}/form")
     public Views.FormView form(@PathVariable String runId, @RequestParam(defaultValue = "false") boolean edit, User me) {
         return cases.form(runId, me, null, edit);
@@ -136,9 +208,27 @@ public class ApiController {
         return cases.form(runId, me, req.answers() == null ? Map.of() : req.answers(), edit);
     }
 
+    /** Answers typed but not sent yet, kept as the person types; null when there are none. */
+    @GetMapping("/runs/{runId}/draft")
+    public TaskDrafts.Draft draft(@PathVariable String runId, User me) {
+        return drafts.get(runId, me);
+    }
+
+    @PutMapping("/runs/{runId}/draft")
+    public TaskDrafts.Draft saveDraft(@PathVariable String runId, @RequestBody AnswersRequest req, User me) {
+        return drafts.save(runId, me, req.answers());
+    }
+
+    @DeleteMapping("/runs/{runId}/draft")
+    public void discardDraft(@PathVariable String runId, User me) {
+        drafts.discard(runId, me);
+    }
+
     @PostMapping("/runs/{runId}/submit")
     public Views.CaseView submit(@PathVariable String runId, @RequestBody AnswersRequest req, User me) {
-        return cases.caseView(cases.submit(runId, req.answers() == null ? Map.of() : req.answers(), me), me);
+        UUID caseId = cases.submit(runId, req.answers() == null ? Map.of() : req.answers(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     @PostMapping("/runs/{runId}/edit")
@@ -151,7 +241,9 @@ public class ApiController {
 
     @PostMapping("/runs/{runId}/return")
     public Views.CaseView sendBack(@PathVariable String runId, @RequestBody SendBackRequest req, User me) {
-        return cases.caseView(cases.sendBack(runId, req.to(), req.comment(), me), me);
+        UUID caseId = cases.sendBack(runId, req.to(), req.comment(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     public record RejectRequest(String reason) {
@@ -159,7 +251,9 @@ public class ApiController {
 
     @PostMapping("/runs/{runId}/reject")
     public Views.CaseView reject(@PathVariable String runId, @RequestBody RejectRequest req, User me) {
-        return cases.caseView(cases.reject(runId, req.reason(), me), me);
+        UUID caseId = cases.reject(runId, req.reason(), me);
+        drafts.clear(runId);
+        return cases.caseView(caseId, me);
     }
 
     /** Takes a task from the group's queue so nobody else works on it at the same time. */
@@ -185,6 +279,39 @@ public class ApiController {
             throw new EngineException(EngineException.Kind.INVALID, "Say who to give the task to", Map.of("to", "Required"));
         }
         return cases.caseView(cases.assign(runId, req.to().strip(), req.note(), me), me);
+    }
+
+    public record ViewBody(String screen, String name, Map<String, Object> filters) {
+    }
+
+    /** Your saved searches and filters for one screen ({@code home}, or {@code work} for admins). */
+    @GetMapping("/me/views")
+    public List<SavedViews.View> views(@RequestParam String screen, User me) {
+        return views.list(me, screen);
+    }
+
+    @PutMapping("/me/views")
+    public SavedViews.View saveView(@RequestBody ViewBody body, User me) {
+        return views.save(me, body.screen(), body.name(), body.filters());
+    }
+
+    @DeleteMapping("/me/views/{id}")
+    public void deleteView(@PathVariable long id, User me) {
+        views.delete(me, id);
+    }
+
+    public record CommentBody(String body, String runId) {
+    }
+
+    @GetMapping("/cases/{id}/comments")
+    public List<Views.CommentView> comments(@PathVariable UUID id, User me) {
+        return comments.list(id, me);
+    }
+
+    /** Adds a comment; {@code @login} in the text tells that person if they can see the case. */
+    @PostMapping("/cases/{id}/comments")
+    public Views.CommentPostView comment(@PathVariable UUID id, @RequestBody CommentBody body, User me) {
+        return comments.add(id, body.runId(), body.body(), me);
     }
 
     /** Uploads a file: a task attachment, or with ?field= a file for that question on the form. */

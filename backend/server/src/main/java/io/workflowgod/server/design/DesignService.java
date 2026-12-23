@@ -4,12 +4,18 @@ import io.workflowgod.core.check.Checker;
 import io.workflowgod.core.diff.AppDiff;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
+import io.workflowgod.core.form.FormResolver;
+import io.workflowgod.core.form.ResolvedForm;
 import io.workflowgod.core.load.LoadResult;
+import io.workflowgod.core.load.Problem;
+import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.replay.ReplayRunner;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.auth.AdminHistory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -22,9 +28,12 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -73,9 +82,13 @@ public class DesignService {
     private final AppRegistry registry;
     private final DraftStore drafts;
     private final Path historyDir;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc;
 
-    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    private final AdminHistory history;
+
+    public DesignService(AppRegistry registry, DraftStore drafts, WgProperties props, JdbcTemplate jdbc,
+                         AdminHistory history) {
+        this.history = history;
         this.registry = registry;
         this.drafts = drafts;
         this.jdbc = jdbc;
@@ -113,6 +126,114 @@ public class DesignService {
         return user.id() + "@" + app(user).key();
     }
 
+    // ------------------------------------------------------------- new apps
+
+    public record Template(String key, String name, String description) {
+    }
+
+    /** What a new workflow can start from: a short blank one, or a copy of an app already running. */
+    public List<Template> templates(User user) {
+        requireAdmin(user);
+        List<Template> out = new ArrayList<>();
+        out.add(new Template("blank", "Start from scratch", "Two steps to build on: someone makes a request, then a team approves or rejects it."));
+        for (AppTemplates.Starter st : AppTemplates.STARTERS) {
+            out.add(new Template("starter:" + st.id(), st.name(), st.description()));
+        }
+        for (AppRegistry.Slot s : registry.slots()) {
+            out.add(new Template("copy:" + s.key(), "Copy of " + s.current().app().name(), s.current().app().description()));
+        }
+        return out;
+    }
+
+    /**
+     * Makes a new app (a workflow people can start) in the apps folder, from a template, checks it and
+     * starts running it. The admin's designer switches to it. Returns its key.
+     */
+    public synchronized String createApp(User user, String name, String description, String template) {
+        return createApp(user, name, description, template, null);
+    }
+
+    /** A workflow as one file, to bring into another Workflow God (say, from a test server to the live one). */
+    public record WorkflowFile(String format, String key, String name, String description, int version, Instant exportedAt, List<DesignFile> files) {
+        public static final String FORMAT = "workflow-god/workflow-1";
+    }
+
+    public WorkflowFile export(User user, String key) {
+        requireAdmin(user);
+        AppRegistry.Slot slot = registry.slot(key);
+        var app = slot.current().app();
+        return new WorkflowFile(WorkflowFile.FORMAT, slot.key(), app.name(), app.description(), slot.version(), Instant.now(), files(slot.path()));
+    }
+
+    /** {@code imported} holds the files when {@code template} is "import" (a workflow file from another server). */
+    public synchronized String createApp(User user, String name, String description, String template, List<DesignFile> imported) {
+        requireAdmin(user);
+        Path root = registry.appsRoot();
+        if (root == null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This server runs a single app (WG_APP_DIR). Set WG_APPS_DIR to a folder of apps to add more");
+        }
+        String n = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+        if (n.length() < 3 || n.length() > 60) {
+            throw new EngineException(EngineException.Kind.INVALID, "Give the workflow a name of 3 to 60 characters", Map.of("name", "3 to 60 characters"));
+        }
+        String base = n.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        if (base.isEmpty() || !Character.isLetter(base.charAt(0))) {
+            base = "workflow_" + base;
+        }
+        base = base.length() > 40 ? base.substring(0, 40).replaceAll("_+$", "") : base;
+        String key = base;
+        for (int i = 2; registry.has(key) || Files.exists(root.resolve(key.replace('_', '-'))); i++) {
+            key = base + "_" + i;
+        }
+        String desc = description == null ? "" : description.strip();
+        if (desc.length() > 300) {
+            throw new EngineException(EngineException.Kind.INVALID, "Keep the description under 300 characters", Map.of("description", "Too long"));
+        }
+        List<DesignFile> files;
+        String t = template == null || template.isBlank() ? "blank" : template;
+        if (t.equals("blank")) {
+            files = AppTemplates.blank(key, n, desc);
+        } else if (t.equals("import")) {
+            if (imported == null || imported.isEmpty()) {
+                throw new EngineException(EngineException.Kind.INVALID, "Pick a workflow file to bring in");
+            }
+            validate(imported);
+            if (imported.stream().noneMatch(f -> f.path().equals("app.yaml"))) {
+                throw new EngineException(EngineException.Kind.INVALID, "That file has no app.yaml, so it isn't a Workflow God workflow");
+            }
+            files = AppTemplates.renamed(imported, key, n, desc);
+        } else if (t.startsWith("starter:")) {
+            files = AppTemplates.renamed(AppTemplates.starter(t.substring("starter:".length())), key, n, desc);
+        } else if (t.startsWith("copy:")) {
+            AppRegistry.Slot from = registry.slot(t.substring("copy:".length()));
+            files = AppTemplates.renamed(files(from.path()), key, n, desc);
+        } else {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick a template");
+        }
+        Path dir = root.resolve(key.replace('_', '-'));
+        try {
+            Files.createDirectories(dir);
+            write(dir, files);
+            LoadResult r = Checker.check(dir);
+            if (!r.ok()) {
+                throw new EngineException(EngineException.Kind.INVALID, "The new workflow didn't pass its checks: "
+                        + r.errors().stream().map(Object::toString).findFirst().orElse(""));
+            }
+            registry.add(dir);
+        } catch (IOException e) {
+            deleteTree(dir);
+            throw new EngineException(EngineException.Kind.CONFLICT, "Could not make the workflow's folder: " + e.getMessage());
+        } catch (RuntimeException e) {
+            deleteTree(dir);
+            throw e;
+        }
+        selectApp(user, key);
+        history.log(user.id(), "app.created", key, n + (t.equals("blank") ? " (from scratch)"
+                : t.equals("import") ? " (brought in from a file)"
+                : t.startsWith("starter:") ? " (ready-made " + t.substring(8) + ")" : " (copy of " + t.substring(5) + ")"));
+        return key;
+    }
+
     // ------------------------------------------------------------------ read
 
     public DesignView read(User user) {
@@ -148,7 +269,7 @@ public class DesignService {
 
     // ---------------------------------------------------------------- drafts
 
-    public record DraftView(int baseVersion, int liveVersion, int revision, List<DesignFile> files, String updatedVia, java.time.Instant updatedAt) {
+    public record DraftView(int baseVersion, int liveVersion, int revision, List<DesignFile> files, String updatedVia, Instant updatedAt) {
     }
 
     /** The admin's saved draft, or null when they have none. */
@@ -185,6 +306,36 @@ public class DesignService {
         return withDraft(user, draft, Checker::check);
     }
 
+    /** A task's form as the person doing it will see it, from an unpublished draft. */
+    public record PreviewView(String taskKey, Integer number, String title, String description, String assignee,
+                              List<ResolvedForm.Section> sections, int hiddenSections,
+                              String submitLabel, String returnLabel, String rejectLabel, boolean attachments, int maxFiles) {
+    }
+
+    /**
+     * Shows a step's form from the draft, empty, as someone in the step's team would see it. Sections
+     * that only show after certain answers are counted in {@code hiddenSections}, not shown.
+     */
+    public PreviewView preview(User user, List<DesignFile> draft, String taskKey) {
+        LoadResult r = load(user, draft);
+        if (!r.ok()) {
+            String first = r.problems().stream().filter(Problem::isError).findFirst()
+                    .map(Problem::message).orElse("the design can't be read");
+            throw new EngineException(EngineException.Kind.INVALID, "Fix the design's problems first, then preview. First problem: " + first);
+        }
+        TaskDef task = r.app().task(taskKey);
+        if (task == null) {
+            throw new EngineException(EngineException.Kind.NOT_FOUND, "There is no step '" + taskKey + "' in this design");
+        }
+        Set<String> groups = task.assignedGroup() == null ? Set.of() : Set.of(task.assignedGroup());
+        var form = new FormResolver(r.app()).resolve(task, new HashMap<>(), groups, true);
+        int hidden = Math.max(0, task.form().size() - form.sections().size());
+        TaskDef.Buttons b = task.buttons();
+        return new PreviewView(task.key(), task.number(), task.title(), task.description(), task.assigneeLabel(), form.sections(), hidden,
+                b.submitLabel(), b.returnButton() == null ? null : b.returnButton().label(), b.rejectButton() == null ? null : b.rejectButton().label(),
+                task.attachments().allowed(), task.attachments().maxFiles());
+    }
+
     /** Throws unless {@code path} is a file the design may contain. */
     public static void checkPath(String path) {
         validate(List.of(new DesignFile(path, "")));
@@ -197,7 +348,7 @@ public class DesignService {
         return withDraft(by, draft, dir -> evaluate(dir, by)).view();
     }
 
-    private static final String PEOPLE_ADVICE = "The sample people are for trying the app and its saved walk-throughs; who can sign in is managed under Users.";
+    private static final String PEOPLE_ADVICE = "The sample people are for trying the app and its saved walk-throughs; who can sign in is managed under People.";
 
     private Evaluation evaluate(Path dir, User by) {
         AppRegistry.Slot slot = app(by);
@@ -241,7 +392,7 @@ public class DesignService {
     }
 
     /** Writes the draft into a scratch copy of the app folder, runs {@code work} on it, then removes it. */
-    private <T> T withDraft(User user, List<DesignFile> draft, java.util.function.Function<Path, T> work) {
+    private <T> T withDraft(User user, List<DesignFile> draft, Function<Path, T> work) {
         List<DesignFile> files = complete(user, draft);
         Path tmp = null;
         try {
@@ -295,6 +446,8 @@ public class DesignService {
             int version = registry.reload(slot.key());
             drafts.delete(draftKey(by));
             log.info("{} published the design: version {} (was {}). Old files kept in {}", by.id(), version, before, backup);
+            history.log(by.id(), "design.published", slot.key(), slot.current().app().name() + " version " + version + " (was " + before + ")"
+                    + (note == null || note.isBlank() ? "" : ": " + note.strip()));
             return new PublishView(version, true, check);
         } catch (RuntimeException | IOException e) {
             log.error("Publishing failed; putting the previous files back from {}", backup, e);

@@ -1,0 +1,79 @@
+# Checks every push and pull request: the engine and server tests (with a throwaway Postgres),
+# every app in apps/, and the screens' tests and build. Nothing is deployed or published.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Engine, server and apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: workflowgod
+          POSTGRES_USER: workflowgod
+          POSTGRES_PASSWORD: workflowgod
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U workflowgod" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      WG_TEST_DB_URL: jdbc:postgresql://localhost:5432/workflowgod
+    steps:
+      # This repository's history uses SHA-256 object names, which actions/checkout can't fetch yet,
+      # so the branch is cloned directly.
+      - name: Get the code
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            clone --depth 1 --branch "$BRANCH" "https://github.com/${{ github.repository }}.git" .
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tests
+        working-directory: backend
+        run: mvn -B -q install
+      - name: Check every app
+        run: for app in apps/*/; do ./wg check "$app"; done
+
+  screens:
+    name: Screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # This repository's history uses SHA-256 object names, which actions/checkout can't fetch yet,
+      # so the branch is cloned directly.
+      - name: Get the code
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            clone --depth 1 --branch "$BRANCH" "https://github.com/${{ github.repository }}.git" .
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - run: npm test
+        working-directory: client
+      - run: npm run build
+        working-directory: client

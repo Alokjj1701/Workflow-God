@@ -5,6 +5,7 @@ import io.workflowgod.core.engine.User;
 import io.workflowgod.server.assistant.ApiKeyStore;
 import io.workflowgod.server.assistant.ChatService;
 import io.workflowgod.server.assistant.ChatStore;
+import io.workflowgod.server.auth.AdminHistory;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.springframework.http.ResponseEntity;
@@ -49,7 +50,10 @@ public class AssistantController {
     private final ChatService chat;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat) {
+    private final AdminHistory history;
+
+    public AssistantController(CaseService cases, DesignService design, ApiKeyStore keys, ChatService chat, AdminHistory history) {
+        this.history = history;
         this.cases = cases;
         this.design = design;
         this.keys = keys;
@@ -82,12 +86,14 @@ public class AssistantController {
             throw new EngineException(EngineException.Kind.INVALID, problem);
         }
         keys.save(u.id(), key);
+        history.log(u.id(), "apikey.saved", u.id(), "ending " + key.substring(key.length() - 4));
         return status(me);
     }
 
     @DeleteMapping("/key")
     public ResponseEntity<Void> deleteKey(User me) {
         keys.delete(admin(me).id());
+        history.log(me.id(), "apikey.removed", me.id(), null);
         return ResponseEntity.noContent().build();
     }
 

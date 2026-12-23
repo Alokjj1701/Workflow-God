@@ -16,6 +16,7 @@ import io.workflowgod.core.model.GroupDef;
 import io.workflowgod.core.model.QuestionSet;
 import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
+import io.workflowgod.core.model.WorkingHours;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -134,11 +135,27 @@ public final class AppLoader {
 
         AppInfo info = new AppInfo(
                 text(appNode, "key"), text(appNode, "name"), text(appNode, "description"), text(appNode, "start"),
-                text(appNode, "case_title"), strings(appNode.get("who_can_start")), strings(appNode.get("admins")));
+                text(appNode, "case_title"), strings(appNode.get("who_can_start")), strings(appNode.get("admins")), workingHours(appNode.get("working_hours")));
+        if (problems.stream().anyMatch(Problem::isError)) {
+            return new LoadResult(null, problems);
+        }
         Map<String, GroupDef> groups = new LinkedHashMap<>();
         groupsNode.fields().forEachRemaining(e -> groups.put(e.getKey(), new GroupDef(e.getKey(), text(e.getValue(), "description"))));
 
         return new LoadResult(new AppDefinition(info, groups, fields, sets, tasks, workflows, contentHash(dir)), problems);
+    }
+
+    private WorkingHours workingHours(JsonNode n) {
+        if (n == null || n.isNull()) {
+            return null;
+        }
+        var wh = new WorkingHours(text(n, "time_zone"), strings(n.get("days")), text(n, "from"), text(n, "to"),
+                strings(n.get("holidays")));
+        String problem = wh.problem();
+        if (problem != null) {
+            problems.add(Problem.error("app.yaml", "working_hours", problem));
+        }
+        return wh;
     }
 
     // ---------------------------------------------------------------- reading and schema checks
@@ -291,7 +308,8 @@ public final class AppLoader {
         String fallback = text(n, "fallback");
         return new TaskDef(text(n, "key"), n.has("number") ? n.get("number").asInt() : null, text(n, "title"),
                 text(n, "description"), group, form, buttons, att, file, assignTo,
-                fallback == null ? null : fallback.substring("group:".length()), text(n, "due_in"));
+                fallback == null ? null : fallback.substring("group:".length()), text(n, "due_in"),
+                n.has("escalate") ? new TaskDef.Escalation(text(n.get("escalate"), "after"), text(n.get("escalate"), "to")) : null);
     }
 
     private static WorkflowDef workflow(JsonNode n, String file) {

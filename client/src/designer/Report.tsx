@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckView, DesignProblem } from '../api'
-import { Icon } from '../ui'
+import { Icon, Scrim } from '../ui'
 
 const KIND: Record<string, [string, string]> = {
   SMALL: ['Small', 'good'],
@@ -9,9 +9,9 @@ const KIND: Record<string, [string, string]> = {
 }
 
 /** The review panel: what changed in plain words, what's wrong, the saved walk-throughs, and publish. */
-export default function Report({ check, checking, changed, error, publishing, onJump, onPublish, onClose }: {
+export default function Report({ check, checking, changed, error, publishing, onJump, onPublish, onClose, onPreview }: {
   check: CheckView | null; checking: boolean; changed: string[]; error: string; publishing: boolean
-  onJump: (p: DesignProblem) => void; onPublish: (note: string, anyway: boolean) => void; onClose: () => void
+  onJump: (p: DesignProblem) => void; onPublish: (note: string, anyway: boolean) => void; onClose: () => void; onPreview?: () => void
 }) {
   const [note, setNote] = useState('')
   const [anyway, setAnyway] = useState(false)
@@ -29,7 +29,7 @@ export default function Report({ check, checking, changed, error, publishing, on
   else [headline, tone] = ['Ready to publish', 'good']
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <Scrim onClose={onClose}>
       <aside className="report glass" role="dialog" aria-label="Review and publish">
         <div className="insp-head">
           <div>
@@ -103,16 +103,17 @@ export default function Report({ check, checking, changed, error, publishing, on
               <span className="small">Publish anyway. I'll update the walk-throughs that fail.</span>
             </label>
           )}
-          <textarea className="input" rows={2} placeholder="What changed and why (kept with the backup of the old design)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea className="input" rows={2} aria-label="What changed and why" placeholder="What changed and why (kept with the backup of the old design)" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="sheet-actions" style={{ marginTop: 12 }}>
             <span className="d-hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>New cases use it at once; running cases keep their version.</span>
+            {onPreview && <button className="btn ghost" onClick={onPreview}><Icon.eye /> Preview the forms</button>}
             <button className="btn primary" disabled={!canPublish} onClick={() => onPublish(note, anyway)}>
               {publishing ? <Icon.spinner /> : <Icon.arrow />} Publish
             </button>
           </div>
         </div>
       </aside>
-    </div>
+    </Scrim>
   )
 }
 

@@ -21,6 +21,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,7 +48,7 @@ public class AppRegistry {
     private static final Logger log = LoggerFactory.getLogger(AppRegistry.class);
 
     /** Millisecond ticks, so times read back from the database match exactly. */
-    public static final Clock CLOCK = Clock.tickMillis(java.time.ZoneOffset.UTC);
+    public static final Clock CLOCK = Clock.tickMillis(ZoneOffset.UTC);
 
     /** One app: where its files are, the design new cases start on, and its sample people. */
     public record Slot(String key, Path path, AppDefinition current, int version, Map<String, User> sampleUsers) {
@@ -56,8 +58,13 @@ public class AppRegistry {
     private final Map<String, Engine> engines = new ConcurrentHashMap<>();
     private final Map<String, Slot> slots = new LinkedHashMap<>();
 
+    /** Where new apps are made; null when the server runs a single app (WG_APP_DIR). */
+    private final Path appsRoot;
+
     public AppRegistry(JdbcTemplate jdbc, WgProperties props) {
         this.jdbc = jdbc;
+        this.appsRoot = props.appDir() != null && !props.appDir().isBlank() ? null
+                : Path.of(props.appsDir() == null || props.appsDir().isBlank() ? "../../apps" : props.appsDir()).toAbsolutePath().normalize();
         for (Path dir : appFolders(props)) {
             Slot s = load(dir);
             slots.put(s.key(), s);
@@ -91,6 +98,20 @@ public class AppRegistry {
         Map<String, User> sample = UserFile.load(dir.resolve("sample-users.yaml"));
         log.info("Running {} version {} from {}", r.app().app().name(), version, dir);
         return new Slot(key, dir, r.app(), version, sample);
+    }
+
+    public Path appsRoot() {
+        return appsRoot;
+    }
+
+    /** Starts running a new app from its folder. */
+    public synchronized Slot add(Path dir) {
+        Slot s = load(dir);
+        if (slots.containsKey(s.key())) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "There is already an app with the key " + s.key());
+        }
+        slots.put(s.key(), s);
+        return s;
     }
 
     /** Reads an app's folder again and makes it the design new cases start on. Returns the version now current. */
@@ -167,7 +188,7 @@ public class AppRegistry {
 
     /** Groups mapped to the apps that define them, for the admin screens. */
     public synchronized Map<String, List<String>> groupApps() {
-        Map<String, List<String>> out = new java.util.TreeMap<>();
+        Map<String, List<String>> out = new TreeMap<>();
         slots.values().forEach(s -> s.current().groups().keySet().forEach(g -> out.computeIfAbsent(g, x -> new ArrayList<>()).add(s.current().app().name())));
         return out;
     }

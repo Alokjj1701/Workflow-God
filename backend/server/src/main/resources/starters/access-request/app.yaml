@@ -1,0 +1,6 @@
+key: access_request
+name: Access request
+description: Someone asks for access to a system, their manager approves it, and IT sets it up.
+start: main
+case_title: "{system_name} access"
+admins: [Admins]

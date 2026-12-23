@@ -3,6 +3,7 @@ package io.workflowgod.server.api;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.server.assistant.McpTokens;
+import io.workflowgod.server.auth.AdminHistory;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,9 +38,13 @@ public class ConnectController {
     private final String mcpUrl;
     private final Path bridge;
 
+    private final AdminHistory history;
+
     public ConnectController(CaseService cases, DesignService design, McpTokens tokens,
                              @Value("${workflow-god.public-url:http://localhost:${server.port:8080}}") String publicUrl,
-                             @Value("${workflow-god.bridge-path:../../tools/claude-desktop-bridge.mjs}") String bridgePath) {
+                             @Value("${workflow-god.bridge-path:../../tools/claude-desktop-bridge.mjs}") String bridgePath,
+                             AdminHistory history) {
+        this.history = history;
         this.cases = cases;
         this.design = design;
         this.tokens = tokens;
@@ -69,7 +74,9 @@ public class ConnectController {
         if (name.length() > 60) {
             throw new EngineException(EngineException.Kind.INVALID, "Keep the name under 60 characters");
         }
-        return tokens.create(u.id(), name);
+        McpTokens.Created created = tokens.create(u.id(), name);
+        history.log(u.id(), "token.created", u.id(), name);
+        return created;
     }
 
     @DeleteMapping("/tokens/{id}")
@@ -77,6 +84,7 @@ public class ConnectController {
         if (!tokens.revoke(admin(me).id(), id)) {
             throw new EngineException(EngineException.Kind.NOT_FOUND, "That token doesn't exist or was already revoked");
         }
+        history.log(me.id(), "token.revoked", me.id(), "token " + id);
         return ResponseEntity.noContent().build();
     }
 }

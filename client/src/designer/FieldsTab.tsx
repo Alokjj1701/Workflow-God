@@ -17,7 +17,7 @@ export default function FieldsTab({ m, draft, update }: { m: Model; draft: Draft
     <div className="d-split">
       <div className="glass d-list-panel">
         <div className="d-list-head">
-          <input className="input d-input" placeholder="Search questions" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input d-input" aria-label="Search questions" placeholder="Search questions" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn sm primary" onClick={() => { setCreating(true); setSel(null) }}><Icon.plus /> New</button>
         </div>
         <div className="d-list">
@@ -32,14 +32,18 @@ export default function FieldsTab({ m, draft, update }: { m: Model; draft: Draft
               <span className="d-count" title="Forms it appears on">{used[x.key]?.length ?? 0}</span>
             </button>
           ))}
-          {list.length === 0 && <div className="d-hint" style={{ padding: 16 }}>No questions match.</div>}
+          {list.length === 0 && (q
+            ? <div className="d-hint" style={{ padding: 16 }}>No questions match.</div>
+            : <div className="d-hint" style={{ padding: 16 }}>No questions yet. A question is asked once and can appear on several steps' forms. Press <b>New</b> to add the first, or add one straight from a step in Flow.</div>)}
         </div>
       </div>
       <div className="glass d-edit-panel">
         {creating
           ? <NewField m={m} draft={draft} update={update} onCreated={(k) => { setCreating(false); setSel(k) }} onCancel={() => setCreating(false)} />
           : f ? <FieldEditor key={f.key} m={m} f={f} usedOn={used[f.key] || []} update={update} onDeleted={() => setSel(null)} />
-            : <div className="d-hint" style={{ padding: 28 }}>Pick a question to edit it.</div>}
+            : <div className="d-hint" style={{ padding: 28 }}>{Object.keys(m.fields).length
+              ? 'Pick a question to edit its wording, type and rules. Changes reach every form it appears on.'
+              : 'Questions you add show up here. Give each one the words people will read, pick its type (text, date, money, file, table and more), and say whether it must be answered.'}</div>}
       </div>
     </div>
   )

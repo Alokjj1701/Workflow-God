@@ -1,0 +1,14 @@
+{
+  "name": "workflow-god-e2e",
+  "private": true,
+  "description": "Click-through tests in a real browser. Optional: not part of mvn test or the client build.",
+  "type": "module",
+  "scripts": {
+    "setup": "npm install && playwright install chromium",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

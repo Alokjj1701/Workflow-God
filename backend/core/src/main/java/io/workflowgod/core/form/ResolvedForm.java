@@ -1,5 +1,6 @@
 package io.workflowgod.core.form;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -31,7 +32,7 @@ public record ResolvedForm(List<Section> sections) {
     }
 
     public record Limits(Integer minLength, Integer maxLength, Integer minRows, Integer maxRows, Integer maxFiles,
-                         java.math.BigDecimal min, java.math.BigDecimal max) {
+                         BigDecimal min, BigDecimal max) {
     }
 
     public List<Field> allFields() {

@@ -5,18 +5,19 @@ spring:
     url: ${WG_DB_URL:jdbc:postgresql://localhost:5432/workflowgod}
     username: ${WG_DB_USER:workflowgod}
     password: ${WG_DB_PASSWORD:workflowgod}
-  servlet:
-    multipart:
-      max-file-size: 25MB
-      max-request-size: 30MB
   mail:
     host: ${WG_SMTP_HOST:}
     port: ${WG_SMTP_PORT:587}
-    username: ${WG_SMTP_USER:}
+    # WG_SMTP_USERNAME is what the README names; WG_SMTP_USER still works.
+    username: ${WG_SMTP_USERNAME:${WG_SMTP_USER:}}
     password: ${WG_SMTP_PASSWORD:}
     properties:
       mail.smtp.auth: ${WG_SMTP_AUTH:true}
       mail.smtp.starttls.enable: ${WG_SMTP_STARTTLS:true}
+  # The server has no built-in web pages; the screens are served from client-dir when it is set (see Screens).
+  web:
+    resources:
+      add-mappings: false
   jackson:
     deserialization:
       use-big-decimal-for-floats: true
@@ -33,8 +34,9 @@ workflow-god:
   # Set to run a single app folder instead of every app in apps-dir.
   app-dir: ${WG_APP_DIR:}
   # On start, add every app's sample-users.yaml people to the user directory (as test users who sign in
-  # with sample-password). Turn this off on a real server.
-  seed-sample-users: ${WG_SEED_SAMPLE_USERS:true}
+  # with sample-password). Off by default because they all share one known password; the "dev" profile
+  # (application-dev.yml) turns it on for trying the apps locally.
+  seed-sample-users: ${WG_SEED_SAMPLE_USERS:false}
   sample-password: ${WG_SAMPLE_PASSWORD:Workflow-God-1}
   # The first admin (user id "admin") is made on first start with this password, and must change it.
   admin-password: ${WG_ADMIN_PASSWORD:Admin-Change-Me-1}
@@ -44,6 +46,17 @@ workflow-god:
   secure-cookies: ${WG_SECURE_COOKIES:false}
   # Email everyone in a group when a task lands in its queue. In-app notifications are always made.
   email-group-tasks: ${WG_EMAIL_GROUP_TASKS:true}
+  # Wrong passwords allowed from one network address in 10 minutes before sign-in from it pauses.
+  # Behind a proxy or load balancer, also set server.forward-headers-strategy: framework so the
+  # address is the person's and not the proxy's.
+  login-failures-per-address: ${WG_LOGIN_FAILURES_PER_ADDRESS:20}
+  # File types people may upload (extensions, comma separated). Empty means the safe default list:
+  # pdf, pictures, office documents, text, csv, email and zip. Web pages, SVG and programs are never allowed.
+  upload-types: ${WG_UPLOAD_TYPES:}
+  # Largest upload in MB. The server's request size limit follows it.
+  upload-max-mb: ${WG_UPLOAD_MAX_MB:25}
+  # The organisation's time zone (for example Asia/Kolkata), used for out-of-office days and working hours.
+  time-zone: ${WG_TIME_ZONE:}
   # Who notification emails come from. Emails are sent through spring.mail (WG_SMTP_HOST etc.);
   # with no SMTP host they are written to the server log instead.
   mail-from: ${WG_MAIL_FROM:workflow-god@localhost}
@@ -53,7 +66,39 @@ workflow-god:
   secret-key: ${WG_SECRET_KEY:}
   # Where Claude Desktop and Claude Code reach this server (the MCP endpoint is <public-url>/mcp).
   public-url: ${WG_PUBLIC_URL:http://localhost:${server.port}}
-  # Where the designer opens, for links Claude gives the admin.
+  # Where people open the screens: used for links in emails and links Claude gives the admin.
   client-url: ${WG_CLIENT_URL:http://localhost:5173}
+  # The built screens (client/dist after npm run build). When set, this server serves them too,
+  # so one address does everything; set client-url to the server's own address then.
+  client-dir: ${WG_CLIENT_DIR:}
   # The script Claude Desktop runs to reach the MCP endpoint.
   bridge-path: ${WG_BRIDGE_PATH:../../tools/claude-desktop-bridge.mjs}
+
+# Company single sign-on through a sign-in proxy. Off unless a header is named. See docs/SSO.md.
+workflow-god.sso:
+  header: ${WG_SSO_HEADER:}
+  name-header: ${WG_SSO_NAME_HEADER:}
+  trusted-proxies: ${WG_SSO_TRUSTED_PROXIES:}
+  auto-create: ${WG_SSO_AUTO_CREATE:false}
+  password-login: ${WG_SSO_PASSWORD_LOGIN:true}
+
+
+# How long finished cases are kept. 0 keeps everything (the default). See README, "Records".
+workflow-god.retention:
+  finished-case-days: ${WG_RETENTION_FINISHED_CASE_DAYS:0}
+
+# Webhooks to other systems. By default only https:// addresses outside your own network.
+workflow-god.webhooks:
+  allow-private: ${WG_WEBHOOKS_ALLOW_PRIVATE:false}
+  allow-http: ${WG_WEBHOOKS_ALLOW_HTTP:false}
+
+# Company sign-in straight with an OpenID Connect provider (Entra ID, Okta, Google, Keycloak). Off unless
+# an issuer and client id are set. See docs/SSO.md.
+workflow-god.oidc:
+  issuer: ${WG_OIDC_ISSUER:}
+  client-id: ${WG_OIDC_CLIENT_ID:}
+  client-secret: ${WG_OIDC_CLIENT_SECRET:}
+  redirect-uri: ${WG_OIDC_REDIRECT_URI:}
+  claim: ${WG_OIDC_CLAIM:email}
+  auto-create: ${WG_OIDC_AUTO_CREATE:false}
+  label: ${WG_OIDC_LABEL:}

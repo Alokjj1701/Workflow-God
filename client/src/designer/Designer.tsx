@@ -1,17 +1,23 @@
 import AssistantPanel, { Spark } from './AssistantPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { YAMLSeq } from 'yaml'
+import NewWorkflow from './NewWorkflow'
 import { api, ApiError, CheckView, DesignApp, DesignProblem, Me } from '../api'
-import { Callout, Icon, Skeleton, haptic } from '../ui'
+import { Callout, Icon, Skeleton, haptic, whileLive, Scrim } from '../ui'
 import { Chips, Pills, Row, Select, Switch, Text } from './controls'
 import FieldsTab, { NewField } from './FieldsTab'
 import FilesTab from './FilesTab'
 import Flow from './Flow'
 import Report from './Report'
+import OlderVersions from './OlderVersions'
+import BuildGuide from './BuildGuide'
+import FormPreview from './FormPreview'
+import { guideSteps } from './guide'
 import PeopleTab, { PEOPLE_FILE } from './PeopleTab'
 import SettingsTab from './SettingsTab'
 import StepInspector from './StepInspector'
 import { Draft, Model, afterList, changedFiles, edit, fileName, newFile, parse, put, sameDraft, slug } from './model'
+import { askFirst } from '../confirm'
 
 type Tab = 'flow' | 'fields' | 'people' | 'settings' | 'files'
 const LEGACY = 'wg-design-draft'
@@ -39,6 +45,8 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
   const [fieldThen, setFieldThen] = useState<((k: string) => void) | null>(null)
   const [focusFile, setFocusFile] = useState<string | undefined>()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [making, setMaking] = useState(false)
+  const [previewing, setPreviewing] = useState<string | null>(null)
   const past = useRef<Draft[]>([])
   const future = useRef<Draft[]>([])
   const lastPush = useRef(0)
@@ -196,13 +204,14 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
     if (!draft) return
     const n = ++seq.current
     setChecking(true)
+    const live = { current: true }
     const t = window.setTimeout(() => {
       api.checkDesign(Object.entries(draft).map(([path, content]) => ({ path, content })))
-        .then((c) => { if (n === seq.current) { setCheck(c); setCheckError('') } })
-        .catch((e) => { if (n === seq.current) setCheckError(e.message) })
+        .then(whileLive(live, (c) => { if (n === seq.current) { setCheck(c); setCheckError('') } }))
+        .catch(whileLive(live, (e) => { if (n === seq.current) setCheckError(e.message) }))
         .finally(() => { if (n === seq.current) setChecking(false) })
     }, 650)
-    return () => window.clearTimeout(t)
+    return () => { live.current = false; window.clearTimeout(t) }
   }, [draft])
 
   const m: Model | null = useMemo(() => (draft ? parse(draft) : null), [draft])
@@ -215,7 +224,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
   const w = m.workflows[wPick] || (m.app && m.workflows[m.app.start]) || Object.values(m.workflows)[0]
   const workflowList = Object.values(m.workflows)
   const switchApp = async (key: string) => {
-    if (changed.length && !confirm('Your unpublished changes to this app stay saved as a draft. Switch app?')) return
+    if (changed.length && !(await askFirst({ title: 'Switch to another workflow?', body: 'Your unpublished changes here stay saved as a draft, ready when you come back.', action: 'Switch' }))) return
     try {
       await api.selectDesignApp(key)
       window.location.reload()
@@ -223,6 +232,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
       setToast((e as Error).message)
     }
   }
+  const previewSteps = (w?.steps || []).filter((st) => !st.isSubflow && m.tasks[st.task]).map((st) => ({ key: st.task, title: m.tasks[st.task].title }))
   const errors = check?.problems.filter((p) => p.severity === 'ERROR').length ?? 0
   const failing = check?.tests.filter((t) => !t.passed).length ?? 0
 
@@ -294,14 +304,16 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
           <a className="crumb" href="#/"><Icon.back /> My work</a>
           <div className="eyebrow" style={{ margin: '16px 0 8px' }}>Designer · live version v{version}</div>
           <h1 className="title">Design <em className="d-em">{m.app?.name || 'the app'}</em></h1>
-          {apps.length > 1 && (
-            <div className="d-app-pick">
-              <span className="muted small">App</span>
-              <select className="input sm" value={apps.find((a) => a.selected)?.key || ''} onChange={(e) => switchApp(e.target.value)} aria-label="App to design">
+          <div className="d-app-pick">
+            {apps.length > 1 && <>
+              <span className="muted small">Workflow</span>
+              <select className="input sm" value={apps.find((a) => a.selected)?.key || ''} onChange={(e) => switchApp(e.target.value)} aria-label="Workflow to design">
                 {apps.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
               </select>
-            </div>
-          )}
+            </>}
+            <button className="btn ghost sm" onClick={() => setMaking(true)}><Icon.plus /> New workflow</button>
+          </div>
+          {making && <NewWorkflow onClose={() => setMaking(false)} onDone={() => window.location.reload()} />}
           <div className="d-status">
             {status}
             <span className="d-changes">{changed.length ? `${changed.length} file${changed.length > 1 ? 's' : ''} changed` : 'No unpublished changes'}</span>
@@ -330,6 +342,19 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
         </div>
       )}
 
+      {apps.find((a) => a.selected) && <OlderVersions appKey={apps.find((a) => a.selected)!.key} bump={version} />}
+
+      {apps.find((a) => a.selected) && m.app && (
+        <BuildGuide appKey={apps.find((a) => a.selected)!.key}
+          steps={guideSteps(m, m.workflows[m.app.start], { errors, failing, checked: !!check && !checkError }, changed.length)}
+          onGo={(t) => {
+            if (t === 'review') { setReport(true); return }
+            setTab(t.tab); setFocusFile(undefined)
+            if (t.select) { setWPick(m.app?.start || ''); setSelected(t.select) }
+            else if (t.tab === 'flow' && m.workflows[m.app?.start || '']?.steps.length === 0) setAdding({ after: null })
+          }} />
+      )}
+
       <div className="d-tabs">
         <Pills value={tab} onChange={(t) => { setTab(t); setFocusFile(undefined) }} options={[['flow', 'Flow'], ['fields', 'Questions'], ['people', 'People'], ['settings', 'App & teams'], ['files', 'Files']]} />
       </div>
@@ -350,7 +375,7 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
           </div>
           {selected && w.steps.some((s) => s.task === selected) && (
             <StepInspector m={m} w={w} stepKey={selected} update={update} onClose={() => setSelected(null)}
-              onNewField={(then) => setFieldThen(() => then)} />
+              onNewField={(then) => setFieldThen(() => then)} onPreview={() => setPreviewing(selected)} />
           )}
         </div>
       ) : <Callout kind="error">The app has no workflow file. Add one in Files.</Callout>)}
@@ -361,15 +386,17 @@ export default function Designer({ me, onPublished }: { me?: Me; onPublished: ()
 
       {adding && w && <AddStep m={m} wKey={w.key} after={adding.after} update={update} onClose={() => setAdding(null)} onCreated={(k) => { setAdding(null); setSelected(k); setTab('flow') }} />}
       {fieldThen && (
-        <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) setFieldThen(null) }}>
+        <Scrim onClose={() => setFieldThen(null)}>
           <div className="glass modal">
             <NewField m={m} draft={draft} update={update} onCancel={() => setFieldThen(null)}
               onCreated={(k) => { const then = fieldThen; setFieldThen(null); setTimeout(() => then(k), 0) }} />
           </div>
-        </div>
+        </Scrim>
       )}
       {report && <Report check={check} checking={checking} changed={changed} error={checkError} publishing={publishing}
-        onJump={jump} onPublish={publish} onClose={() => setReport(false)} />}
+        onJump={jump} onPublish={publish} onClose={() => setReport(false)}
+        onPreview={previewSteps.length ? () => { setReport(false); setPreviewing(previewSteps[0].key) } : undefined} />}
+      {previewing && <FormPreview draft={draft} steps={previewSteps} first={previewing} onClose={() => setPreviewing(null)} />}
     </div>
     {chat && <AssistantPanel onClose={() => setChat(false)} onDraftChanged={() => { pull() }} onReview={() => setReport(true)} />}
     </div>
@@ -421,7 +448,7 @@ function AddStep({ m, wKey, after, update, onClose, onCreated }: {
   }
 
   return (
-    <div className="report-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <Scrim onClose={onClose}>
       <div className="glass modal d-pad">
         <div className="eyebrow">New step</div>
         <h2 className="h" style={{ margin: '8px 0 18px' }}>{title || 'Untitled step'}</h2>
@@ -440,6 +467,6 @@ function AddStep({ m, wKey, after, update, onClose, onCreated }: {
           <button className="btn primary" disabled={!title.trim() || !group} onClick={create}><Icon.plus /> Add step</button>
         </div>
       </div>
-    </div>
+    </Scrim>
   )
 }

@@ -4,7 +4,9 @@ import io.workflowgod.core.engine.AuditEvent;
 import io.workflowgod.core.form.ResolvedForm;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** What the API sends to the browser. Hidden answers are never put in these. */
@@ -13,11 +15,19 @@ public final class Views {
     private Views() {
     }
 
-    public record AppRef(String key, String name, String description, boolean canStart) {
+    public record AppRef(String key, String name, String description, boolean canStart, String category, boolean paused, boolean retired) {
     }
 
     public record Me(String id, String name, String email, List<String> groups, boolean admin, boolean canStart, String role,
-                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps) {
+                     boolean mustChangePassword, boolean emailNotifications, boolean test, List<AppRef> apps, AwayView away, String workspace, boolean welcomed,
+                     String currency) {
+    }
+
+    /** An out-of-office period: from and to which day, and who covers. */
+    public record AwayView(LocalDate startsOn, LocalDate endsOn, String delegateId, String delegateName, String note, boolean now) {
+    }
+
+    public record PersonRef(String id, String name) {
     }
 
     public record AppInfoView(String key, String name, String description, int version, String fingerprint, List<TaskInfo> tasks) {
@@ -68,7 +78,27 @@ public final class Views {
     public record CaseView(UUID id, long number, String appKey, String appName, String title, String status, int appVersion, int currentAppVersion,
                            String startedBy, Instant startedAt, List<StepView> steps, List<RunView> runs,
                            List<AnswerView> answers, List<EventView> events, boolean auditTrailIntact, boolean canReopen,
-                           CaseRefView parent, List<ChildView> children) {
+                           CaseRefView parent, List<ChildView> children, UpgradeView upgrade) {
+    }
+
+    /** For admins, on a case that follows an older version: whether it can move to the newest one. */
+    public record UpgradeView(int toVersion, boolean canMove, String reason) {
+    }
+
+    public record ChangeView(String kind, String sentence) {
+    }
+
+    public record BlockedView(UUID id, long number, String title, String reason) {
+    }
+
+    /** Running cases on one older version, what changed since, and how many can move. */
+    public record VersionPlanView(int version, String overall, String advice, List<ChangeView> changes, int cases, int movable, List<BlockedView> blocked) {
+    }
+
+    public record UpgradePlanView(String appKey, String appName, int currentVersion, List<VersionPlanView> versions) {
+    }
+
+    public record UpgradeResultView(int moved, int kept) {
     }
 
     public record ButtonsView(String submit, ReturnView sendBack, RejectView reject) {
@@ -80,7 +110,7 @@ public final class Views {
     public record RejectView(String label, boolean reasonRequired) {
     }
 
-    public record AttachmentsView(boolean allowed, int maxFiles, List<FileView> files) {
+    public record AttachmentsView(boolean allowed, int maxFiles, List<FileView> files, int maxMb) {
     }
 
     public record FormView(String runId, UUID caseId, long caseNumber, String caseTitle, String appName, String status, Integer taskNumber,
@@ -89,8 +119,33 @@ public final class Views {
                            List<ResolvedForm.Section> sections, ButtonsView buttons, AttachmentsView attachments, CaseRefView parent) {
     }
 
-    public static EventView event(AuditEvent e, java.util.Set<String> visibleFields) {
+    public static EventView event(AuditEvent e, Set<String> visibleFields) {
         List<String> shown = e.changes().stream().filter(c -> visibleFields.contains(c.field())).map(AuditEvent.Change::sentence).toList();
         return new EventView(e.at(), e.actorName(), e.summary(), shown, e.note(), e.changes().size() - shown.size());
+    }
+
+    /** One open task on the admins' Open work screen. */
+    public record WorkItemView(String runId, UUID caseId, long caseNumber, String caseTitle, String appKey, String appName, String taskKey,
+                               String taskTitle, Integer taskNumber, String group, String holderId, String holder, Instant openedAt,
+                               Instant dueAt, boolean overdue, boolean subCase) {
+    }
+
+    public record WorkPageView(List<WorkItemView> items, int total) {
+    }
+
+    public record SkippedView(String runId, String reason) {
+    }
+
+    /** What a bulk action did: how many tasks changed and why the others didn't. */
+    public record BulkResultView(int done, List<SkippedView> skipped) {
+    }
+
+    /** A comment on a case; {@code runId} and {@code taskTitle} when it is about one task. */
+    public record CommentView(long id, String authorId, String author, String runId, String taskTitle, String body,
+                              List<PersonRef> mentions, Instant at) {
+    }
+
+    /** A comment just added, and anyone it named who can't see the case (so wasn't told). */
+    public record CommentPostView(CommentView comment, List<PersonRef> notTold) {
     }
 }

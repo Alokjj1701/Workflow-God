@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,34 @@ public final class Engine {
 
     public AppDefinition app() {
         return app;
+    }
+
+    // ---------------------------------------------------------------- moving to a new version
+
+    /**
+     * Moves a running case to this engine's version of the app. Check first with
+     * {@link io.workflowgod.core.diff.Migration#check}; this only does the move: steps the new version
+     * adds start out waiting, and the history says who moved it and from which version.
+     */
+    public void moveTo(CaseState s, int version, User admin, Outcome out) {
+        requireAdmin(admin);
+        if (s.appVersion == version) {
+            return;
+        }
+        WorkflowDef w = s.workflow == null ? app.startWorkflow() : app.workflow(s.workflow);
+        if (w == null) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "Version " + version + " has no workflow called " + s.workflow);
+        }
+        for (WorkflowDef.StepDef step : w.steps()) {
+            s.steps.putIfAbsent(step.key(), PENDING);
+        }
+        int from = s.appVersion;
+        s.appVersion = version;
+        event(out, "case.moved", admin, admin.name() + " moved " + s.title + " from design version " + from + " to version " + version + ".",
+                List.of(), null, null);
+        if (s.status == CaseState.Status.ACTIVE) {
+            advance(s, out);
+        }
     }
 
     // ---------------------------------------------------------------- start
@@ -191,7 +220,7 @@ public final class Engine {
         }
         List<Object> copy = new ArrayList<>();
         for (Object r : rows) {
-            copy.add(r instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>(m) : r);
+            copy.add(r instanceof Map<?, ?> m ? new LinkedHashMap<>(m) : r);
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> row = (Map<String, Object>) copy.get(item);
@@ -323,9 +352,55 @@ public final class Engine {
         if (run.status != TaskRun.Status.OPEN) {
             throw new EngineException(EngineException.Kind.CONFLICT, "This task is no longer open");
         }
+        if (run.assignedUser != null) {
+            run.assignedUser = to.id();
+        }
         run.claimedBy = to.id();
         s.updatedAt = now();
         event(out, "task.assigned", admin, admin.name() + " gave " + app.task(run.taskKey).title() + " to " + to.name() + ".", List.of(), note, run.id);
+    }
+
+    /**
+     * Records that an open run stayed overdue and its escalation group was told. Not a person's action:
+     * the server calls it when {@code escalateAt} passes. Does nothing for a closed or already escalated run.
+     */
+    public boolean escalate(CaseState s, String runId, Outcome out) {
+        TaskRun run = s.run(runId).orElse(null);
+        if (run == null || run.status != TaskRun.Status.OPEN || run.escalateAt == null) {
+            return false;
+        }
+        TaskDef task = app.task(run.taskKey);
+        run.escalateAt = null;
+        s.updatedAt = now();
+        String who = task.escalate() == null ? "an admin" : task.escalate().label();
+        system(out, "task.escalated", task.title() + " is still open after its due time, so " + who + " was told.", run.id);
+        return true;
+    }
+
+    /**
+     * Gives an open task to someone else because the person it was with is away. Not an admin action:
+     * the server calls it for out-of-office periods people set themselves. {@code justOpened} tasks are
+     * re-addressed quietly (the "task opened" notice then goes to the new person); others are recorded as
+     * given to them, which sends them a notice.
+     */
+    public void handOver(CaseState s, String runId, String toId, String toName, String why, boolean justOpened, Outcome out) {
+        TaskRun run = s.run(runId).orElseThrow(() -> new EngineException(EngineException.Kind.NOT_FOUND, "There is no task run " + runId));
+        if (run.status != TaskRun.Status.OPEN) {
+            return;
+        }
+        if (run.assignedUser != null) {
+            run.assignedUser = toId;
+        }
+        if (justOpened) {
+            if (run.assignedUser == null) {
+                run.claimedBy = toId;
+            }
+        } else {
+            run.claimedBy = toId;
+        }
+        s.updatedAt = now();
+        out.events().add(new AuditEvent(justOpened ? "task.handed_over" : "task.assigned", null, "System",
+                app.task(run.taskKey).title() + " went to " + toName + " because " + why + ".", List.of(), null, run.id, now()));
     }
 
     public void submit(CaseState s, String runId, Map<String, Object> answers, User user, Outcome out) {
@@ -556,7 +631,13 @@ public final class Engine {
         run.openedNote = note;
         run.fresh = s.freshSteps.remove(stepKey);
         if (task.dueIn() != null) {
-            run.dueAt = run.openedAt.plus(Durations.parse(task.dueIn()));
+            var wh = app.app().workingHours();
+            run.dueAt = wh == null ? run.openedAt.plus(Durations.parse(task.dueIn()))
+                    : wh.add(run.openedAt, Durations.working(task.dueIn(), wh));
+            if (task.escalate() != null && task.escalate().after() != null) {
+                run.escalateAt = wh == null ? run.dueAt.plus(Durations.parse(task.escalate().after()))
+                        : wh.add(run.dueAt, Durations.working(task.escalate().after(), wh));
+            }
         }
         String waitingFor;
         Assignment a = task.assignment();
@@ -586,7 +667,7 @@ public final class Engine {
         int round = s.rounds.merge(step.key(), 1, Integer::sum);
         WorkflowDef sub = app.workflow(step.subflow());
         String name = sub.title() == null ? sub.key() : sub.title();
-        Map<String, Object> base = new java.util.LinkedHashMap<>(s.answers);
+        Map<String, Object> base = new LinkedHashMap<>(s.answers);
         if (step.forEach() == null) {
             s.steps.put(step.key(), ACTIVE);
             out.children().add(new ChildRequest(s.id, step.key(), sub.key(), null, round, base));
@@ -605,7 +686,7 @@ public final class Engine {
         }
         s.steps.put(step.key(), ACTIVE);
         for (int i = 0; i < rows.size(); i++) {
-            Map<String, Object> answers = new java.util.LinkedHashMap<>(base);
+            Map<String, Object> answers = new LinkedHashMap<>(base);
             if (rows.get(i) instanceof Map<?, ?> row) {
                 row.forEach((k, v) -> answers.put(String.valueOf(k), v));
             }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.workflowgod.core.engine.EngineException;
 import io.workflowgod.core.engine.User;
+import io.workflowgod.server.TestLogin;
 import io.workflowgod.server.cases.CaseService;
 import io.workflowgod.server.design.DesignService;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +20,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -37,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * API keys are stored encrypted and never handed back. Makes no calls to the Claude API.
  * Needs WG_TEST_DB_URL, like ServerFlowTest.
  */
+@ActiveProfiles("dev")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnabledIf("databaseAvailable")
 class AssistantFlowTest {
@@ -202,7 +205,7 @@ class AssistantFlowTest {
 
     private ResponseEntity<String> exchange(String user, HttpMethod method, String path, Object body) {
         HttpHeaders h = new HttpHeaders();
-        io.workflowgod.server.TestLogin.sign(http, h, user);
+        TestLogin.sign(http, h, user);
         h.setContentType(MediaType.APPLICATION_JSON);
         return http.exchange(path, method, new HttpEntity<>(body, h), String.class);
     }

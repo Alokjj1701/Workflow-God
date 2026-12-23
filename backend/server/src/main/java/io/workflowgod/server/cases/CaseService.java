@@ -1,5 +1,7 @@
 package io.workflowgod.server.cases;
 
+import io.workflowgod.core.diff.AppDiff;
+import io.workflowgod.core.diff.Migration;
 import io.workflowgod.core.engine.CaseFlow;
 import io.workflowgod.core.engine.CaseState;
 import io.workflowgod.core.engine.ChildLink;
@@ -16,21 +18,37 @@ import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.core.model.WorkflowDef;
 import io.workflowgod.server.WgProperties;
 import io.workflowgod.server.app.AppRegistry;
+import io.workflowgod.server.app.AppSettings;
+import io.workflowgod.server.auth.Away;
 import io.workflowgod.server.auth.Directory;
+import io.workflowgod.server.files.UploadPolicy;
 import io.workflowgod.server.notify.NotificationService;
+import io.workflowgod.server.notify.Webhooks;
+import io.workflowgod.server.setup.Welcome;
+import io.workflowgod.server.setup.Workspace;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 
@@ -48,7 +66,25 @@ public class CaseService {
     private final Directory directory;
     private final NotificationService notices;
 
-    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices) {
+    private final UploadPolicy uploads;
+    private final Away away;
+    private final Webhooks webhooks;
+    private final TransactionTemplate tx;
+    @Autowired
+    private AppSettings appSettings;
+    @Autowired
+    private Workspace workspace;
+    @Autowired
+    private Welcome welcome;
+    private static final User SYSTEM = new User("system", "System", Set.of());
+
+    public CaseService(AppRegistry apps, CaseRepository repo, WgProperties props, Directory directory, NotificationService notices,
+                       UploadPolicy uploads, Away away,
+                       Webhooks webhooks, TransactionTemplate tx) {
+        this.tx = tx;
+        this.webhooks = webhooks;
+        this.uploads = uploads;
+        this.away = away;
         this.apps = apps;
         this.repo = repo;
         this.props = props;
@@ -68,13 +104,17 @@ public class CaseService {
         User u = p.asUser();
         List<Views.AppRef> refs = appRefs(u);
         return new Views.Me(p.id(), p.name(), p.email(), List.copyOf(p.groups()), u.admin(), refs.stream().anyMatch(Views.AppRef::canStart),
-                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs);
+                p.role().name(), p.mustChangePassword(), p.emailNotifications(), p.test(), refs, awayView(p.id()), workspace.name(), welcome.seen(p.id()),
+                workspace.currency());
     }
 
     public List<Views.AppRef> appRefs(User u) {
+        Map<String, AppSettings.Settings> all = appSettings.all();
         return apps.slots().stream().map(s -> {
             List<String> starters = s.current().app().whoCanStart();
-            return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(), starters.isEmpty() || u.inAny(starters));
+            var st = all.getOrDefault(s.key(), AppSettings.Settings.NONE);
+            return new Views.AppRef(s.key(), s.current().app().name(), s.current().app().description(),
+                    st.startable() && (starters.isEmpty() || u.inAny(starters)), st.category(), st.paused(), st.retired());
         }).toList();
     }
 
@@ -129,6 +169,7 @@ public class CaseService {
 
         void settle(CaseState s, Outcome out, boolean created, User actor) {
             List<CaseFlow.Touched> touched = CaseFlow.settle(this, s, out, created);
+            redirectForAway(touched);
             for (CaseFlow.Touched t : touched) {
                 if (t.created()) {
                     repo.insert(t.state(), t.outcome());
@@ -137,6 +178,7 @@ public class CaseService {
                 }
             }
             notices.afterChange(touched, actor);
+            webhooks.afterChange(touched, actor);
         }
     }
 
@@ -154,6 +196,13 @@ public class CaseService {
             key = startable.get(0).key();
         }
         AppRegistry.Slot slot = apps.slot(key);
+        var settings = appSettings.get(key);
+        if (settings.retired()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, slot.current().app().name() + " has been retired, so new cases can't be started. Ask an admin");
+        }
+        if (settings.paused()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "New cases of " + slot.current().app().name() + " are paused for now. Ask an admin");
+        }
         Store store = new Store();
         Outcome out = Outcome.empty();
         UUID id = UUID.randomUUID();
@@ -218,15 +267,43 @@ public class CaseService {
         });
     }
 
+    /** What became of a switched-off person's open tasks. */
+    public record HandBack(int backInQueue, int stillWithThem) {
+    }
+
+    /**
+     * When someone is switched off, team tasks they had taken go back to their team's queue, so nobody waits
+     * on a person who can't sign in. Tasks given to them by name are counted, for an admin to hand on.
+     */
+    public HandBack handBackFrom(String userId, User admin) {
+        return handBackFrom(userId, null, admin);
+    }
+
+    /** The same, only for tasks of the given teams (null for every team): for someone taken out of a team. */
+    public HandBack handBackFrom(String userId, Set<String> teams, User admin) {
+        int back = 0;
+        for (String runId : repo.openTakenBy(userId, teams)) {
+            try {
+                release(runId, admin);
+                back++;
+            } catch (EngineException e) {
+                // Finished or put back meanwhile: nothing to do.
+            }
+        }
+        return new HandBack(back, repo.openAssignedTo(userId));
+    }
+
     @Transactional
     public UUID assign(String runId, String toUserId, String note, User admin) {
         User to = directory.find(toUserId).filter(Directory.Person::active).map(Directory.Person::asUser)
                 .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
-        return onRun(runId, admin, (engine, s) -> {
+        UUID caseId = onRun(runId, admin, (engine, s) -> {
             Outcome out = Outcome.empty();
             engine.assign(s, runId, to, admin, note, out);
             return out;
         });
+        directory.log(admin.id(), "task.assigned", to.id(), "run " + runId);
+        return caseId;
     }
 
     @Transactional
@@ -236,6 +313,7 @@ public class CaseService {
         Outcome out = Outcome.empty();
         apps.engine(s.appKey, s.appVersion).reopen(s, step, mode, keepAnswers, reason, user, out);
         store.settle(s, out, false, user);
+        directory.log(user.id(), "case.reopened", s.appKey, "#" + s.number + " from " + step + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()));
     }
 
     public List<Views.StepView> reopenPreview(UUID caseId, String step, Engine.ReopenMode mode, User user) {
@@ -325,7 +403,11 @@ public class CaseService {
         CaseState s = store.loadOrFail(caseId);
         Engine engine = apps.engine(s.appKey, s.appVersion);
         UUID fileId = UUID.randomUUID();
-        String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank() ? "file" : Path.of(file.getOriginalFilename()).getFileName().toString();
+        UploadPolicy.Accepted accepted;
+        try (InputStream in = file.getInputStream()) {
+            accepted = uploads.check(file.getOriginalFilename(), file.getSize(), in);
+        }
+        String name = accepted.name();
         Outcome out = Outcome.empty();
         if (field == null || field.isBlank()) {
             engine.attach(s, runId, fileId.toString(), name, user, out);
@@ -345,7 +427,7 @@ public class CaseService {
         Files.createDirectories(dir);
         Path target = dir.resolve(fileId.toString());
         file.transferTo(target.toAbsolutePath());
-        repo.insertFile(new CaseRepository.StoredFile(fileId, caseId, runId, name, file.getContentType(), file.getSize(),
+        repo.insertFile(new CaseRepository.StoredFile(fileId, caseId, runId, name, accepted.contentType(), file.getSize(),
                 props.filePath().relativize(target).toString(), user.id()));
         if (!out.events().isEmpty()) {
             store.settle(s, out, false, user);
@@ -364,6 +446,415 @@ public class CaseService {
 
     private CaseState load(UUID caseId) {
         return repo.find(caseId).map(CaseRepository.Loaded::state).orElseThrow(() -> notFound("There is no such case"));
+    }
+
+    // ---------------------------------------------------------------- out of office
+
+    public Views.AwayView awayView(String userId) {
+        LocalDate today = LocalDate.now(props.zone());
+        return away.currentOrNext(userId, today).map(p -> new Views.AwayView(p.startsOn(), p.endsOn(), p.delegateId(),
+                directory.name(p.delegateId()), p.note(), p.covers(today))).orElse(null);
+    }
+
+    /** Sets someone's out-of-office period. {@code by} is the person themselves or an admin. */
+    @Transactional
+    public Views.AwayView setAway(String userId, String delegateId, LocalDate from, LocalDate to, String note, User by) {
+        LocalDate today = LocalDate.now(props.zone());
+        if (from == null || to == null) {
+            throw new EngineException(EngineException.Kind.INVALID, "Say from and to which day you are away");
+        }
+        if (to.isBefore(from)) {
+            throw new EngineException(EngineException.Kind.INVALID, "The last day can't be before the first", Map.of("endsOn", "Before the first day"));
+        }
+        if (to.isBefore(today)) {
+            throw new EngineException(EngineException.Kind.INVALID, "Those days are already over", Map.of("endsOn", "In the past"));
+        }
+        if (to.isAfter(from.plusDays(366))) {
+            throw new EngineException(EngineException.Kind.INVALID, "Keep it to a year at most", Map.of("endsOn", "Too far"));
+        }
+        if (delegateId == null || delegateId.equals(userId)) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick someone else to look after the tasks", Map.of("delegate", "Pick someone"));
+        }
+        Directory.Person delegate = directory.find(delegateId).filter(Directory.Person::active)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + delegateId + "'", Map.of("delegate", "Unknown")));
+        String cleanNote = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(note.strip().length(), 300));
+        Away.Period p = away.set(userId, delegate.id(), from, to, cleanNote, by.id(), today);
+        directory.log(by.id(), "user.away", userId, from + " to " + to + ", tasks to " + delegate.name());
+        if (p.covers(today)) {
+            handOverForAway(p);
+        }
+        return awayView(userId);
+    }
+
+    @Transactional
+    public void cancelAway(String userId, User by) {
+        if (away.cancel(userId, LocalDate.now(props.zone()))) {
+            directory.log(by.id(), "user.back", userId, null);
+        }
+    }
+
+    /** Active people whose name or id matches, for picking who covers. Only names and ids. */
+    public List<Views.PersonRef> findPeople(String q) {
+        if (q == null || q.strip().length() < 2) {
+            return List.of();
+        }
+        return directory.search(q.strip(), null, null, true, null, 0, 8).people().stream()
+                .map(p -> new Views.PersonRef(p.id(), p.name())).toList();
+    }
+
+    /** Who should get a task meant for this person today: the person themselves, or whoever covers for them. */
+    private Optional<Directory.Person> coverFor(String userId) {
+        LocalDate today = LocalDate.now(props.zone());
+        String current = userId;
+        Set<String> seen = new HashSet<>();
+        Directory.Person cover = null;
+        while (current != null && seen.add(current) && seen.size() <= 5) {
+            Optional<Away.Period> p = away.on(current, today);
+            if (p.isEmpty()) {
+                break;
+            }
+            Directory.Person next = directory.find(p.get().delegateId()).filter(Directory.Person::active).orElse(null);
+            if (next == null) {
+                break;
+            }
+            cover = next;
+            current = next.id();
+        }
+        return Optional.ofNullable(cover).filter(c -> !c.id().equals(userId));
+    }
+
+    /** Tasks that just opened for someone who is away go straight to the person covering for them. */
+    private void redirectForAway(List<CaseFlow.Touched> touched) {
+        for (CaseFlow.Touched t : touched) {
+            Set<String> opened = new HashSet<>();
+            t.outcome().events().stream().filter(e -> "task.opened".equals(e.type()) && e.runId() != null).forEach(e -> opened.add(e.runId()));
+            for (TaskRun r : List.copyOf(t.state().runs)) {
+                String with = r.claimedBy != null ? r.claimedBy : r.assignedUser;
+                if (r.status != TaskRun.Status.OPEN || with == null || !opened.contains(r.id)) {
+                    continue;
+                }
+                coverFor(with).ifPresent(c -> apps.engine(t.state().appKey, t.state().appVersion)
+                        .handOver(t.state(), r.id, c.id(), c.name(), directory.name(with) + " is away", true, t.outcome()));
+            }
+        }
+    }
+
+    /** Hands every open task that is with someone who has gone away to the person covering for them. */
+    @Transactional
+    public int handOverForAway(Away.Period p) {
+        Directory.Person cover = coverFor(p.userId()).orElse(null);
+        int moved = 0;
+        if (cover != null) {
+            Map<String, List<String>> byCase = new LinkedHashMap<>();
+            for (String[] row : away.openRunsWith(p.userId())) {
+                byCase.computeIfAbsent(row[1], k -> new ArrayList<>()).add(row[0]);
+            }
+            String why = directory.name(p.userId()) + " is away until " + p.endsOn();
+            for (var e : byCase.entrySet()) {
+                Store store = new Store();
+                CaseState s = store.load(e.getKey());
+                if (s == null || s.status != CaseState.Status.ACTIVE) {
+                    continue;
+                }
+                Outcome out = Outcome.empty();
+                for (String runId : e.getValue()) {
+                    apps.engine(s.appKey, s.appVersion).handOver(s, runId, cover.id(), cover.name(), why, false, out);
+                    moved++;
+                }
+                store.settle(s, out, false, SYSTEM);
+            }
+        }
+        away.markApplied(p.id());
+        return moved;
+    }
+
+    // ---------------------------------------------------------------- escalation
+
+    /**
+     * Escalates every open task that stayed overdue past its escalation time. Each task is saved in its
+     * own transaction, so one that can't be escalated (its app was removed, say) doesn't hold up the rest.
+     */
+    public int escalateDue() {
+        int n = 0;
+        for (String runId : repo.escalationsDue(100)) {
+            try {
+                Boolean did = tx.execute(t -> {
+                    boolean[] d = {false};
+                    onRun(runId, SYSTEM, (engine, s) -> {
+                        Outcome out = Outcome.empty();
+                        d[0] = engine.escalate(s, runId, out);
+                        return out;
+                    });
+                    return d[0];
+                });
+                if (Boolean.TRUE.equals(did)) {
+                    n++;
+                }
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(CaseService.class).warn("Could not escalate task {}; trying again in an hour: {}", runId, e.getMessage());
+                repo.postponeEscalation(runId);
+            }
+        }
+        return n;
+    }
+
+    // ---------------------------------------------------------------- open work (admins)
+
+    /** The most tasks one bulk action may change, so a slip of the mouse can't touch thousands. */
+    public static final int BULK_LIMIT = 200;
+
+    public Views.WorkPageView openWork(User admin, CaseRepository.WorkFilter f, int offset, int limit) {
+        requireAdmin(admin, "see all open work");
+        Instant now = Instant.now();
+        List<Views.WorkItemView> items = repo.openWork(f, offset, limit).stream().map(i -> {
+            TaskDef t = apps.engine(i.appKey(), i.appVersion()).app().task(i.taskKey());
+            String holderId = i.claimedBy() != null ? i.claimedBy() : i.assignedUser();
+            return new Views.WorkItemView(i.runId(), i.caseId(), i.caseNumber(), i.caseTitle(), i.appKey(), appName(i.appKey()), i.taskKey(),
+                    t == null ? i.taskKey() : t.title(), t == null ? null : t.number(), i.assignedGroup(), holderId, name(holderId),
+                    i.openedAt(), i.dueAt(), i.dueAt() != null && i.dueAt().isBefore(now), i.parentId() != null);
+        }).toList();
+        return new Views.WorkPageView(items, repo.countOpenWork(f));
+    }
+
+    /**
+     * Gives many open tasks to one person, or puts them back in their team's queue ({@code toUserId}
+     * null). A task that closed or moved meanwhile is skipped with a reason, and the others still change.
+     */
+    @Transactional
+    public Views.BulkResultView bulkReassign(List<String> runIds, String toUserId, String note, User admin) {
+        requireAdmin(admin, "reassign tasks");
+        List<String> ids = runIds == null ? List.of() : runIds.stream().filter(Objects::nonNull).map(String::strip).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick at least one task");
+        }
+        if (ids.size() > BULK_LIMIT) {
+            throw new EngineException(EngineException.Kind.INVALID, "Pick at most " + BULK_LIMIT + " tasks at a time");
+        }
+        User to = toUserId == null || toUserId.isBlank() ? null : directory.find(toUserId.strip()).filter(Directory.Person::active)
+                .map(Directory.Person::asUser)
+                .orElseThrow(() -> new EngineException(EngineException.Kind.INVALID, "There is no active person '" + toUserId + "'"));
+        List<Views.SkippedView> skipped = new ArrayList<>();
+        Map<UUID, List<String>> byCase = new LinkedHashMap<>();
+        for (String id : ids) {
+            repo.caseIdForRun(id).ifPresentOrElse(c -> byCase.computeIfAbsent(c, k -> new ArrayList<>()).add(id),
+                    () -> skipped.add(new Views.SkippedView(id, "There is no such task")));
+        }
+        int done = 0;
+        for (var e : byCase.entrySet()) {
+            Store store = new Store();
+            CaseState s = store.load(e.getKey().toString());
+            if (s == null || s.status != CaseState.Status.ACTIVE) {
+                e.getValue().forEach(id -> skipped.add(new Views.SkippedView(id, "The case is no longer running")));
+                continue;
+            }
+            Engine engine = apps.engine(s.appKey, s.appVersion);
+            Outcome out = Outcome.empty();
+            int changedHere = 0;
+            for (String id : e.getValue()) {
+                TaskRun run = s.run(id).orElse(null);
+                String why = run == null ? "There is no such task"
+                        : run.status != TaskRun.Status.OPEN ? "The task is no longer open"
+                        : to != null && to.id().equals(run.claimedBy) ? "The task is already with " + to.name()
+                        : to == null && run.claimedBy == null ? "Nobody has taken the task"
+                        : to == null && run.assignedGroup == null ? "The task has no team queue to go back to"
+                        : null;
+                if (why != null) {
+                    skipped.add(new Views.SkippedView(id, why));
+                    continue;
+                }
+                if (to != null) {
+                    engine.assign(s, id, to, admin, note, out);
+                } else {
+                    engine.release(s, id, admin, out);
+                }
+                changedHere++;
+            }
+            if (changedHere > 0) {
+                store.settle(s, out, false, admin);
+                done += changedHere;
+            }
+        }
+        if (done > 0) {
+            directory.log(admin.id(), to != null ? "tasks.reassigned" : "tasks.released", to != null ? to.id() : null,
+                    done + (done == 1 ? " task" : " tasks") + (to != null ? " given to " + to.name() : " put back in team queues")
+                            + (note == null || note.isBlank() ? "" : ": " + note.strip()));
+        }
+        return new Views.BulkResultView(done, skipped);
+    }
+
+    private static void requireAdmin(User user, String what) {
+        if (!user.admin()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can " + what);
+        }
+    }
+
+    // ---------------------------------------------------------------- moving to a new version
+
+    private CaseState rootOf(Store store, CaseState s) {
+        CaseState c = s;
+        while (c.parentId != null) {
+            CaseState p = store.load(c.parentId);
+            if (p == null) {
+                break;
+            }
+            c = p;
+        }
+        return c;
+    }
+
+    /** A case and every sub-case under it: they always follow the same version, so they move together. */
+    private List<CaseState> family(Store store, CaseState root) {
+        List<CaseState> out = new ArrayList<>();
+        ArrayDeque<CaseState> todo = new ArrayDeque<>(List.of(root));
+        Set<String> seen = new HashSet<>();
+        while (!todo.isEmpty()) {
+            CaseState s = todo.pop();
+            if (!seen.add(s.id)) {
+                continue;
+            }
+            out.add(s);
+            for (ChildLink c : s.children) {
+                CaseState child = store.load(c.caseId);
+                if (child != null) {
+                    todo.push(child);
+                }
+            }
+        }
+        return out;
+    }
+
+    private Migration.Verdict verdict(List<CaseState> family, Map<Integer, AppDiff.Result> diffs) {
+        CaseState root = family.get(0);
+        if (root.status != CaseState.Status.ACTIVE) {
+            return new Migration.Verdict(false, "Only running cases move to a new version.");
+        }
+        int to = apps.slot(root.appKey).version();
+        AppDefinition toApp = apps.engine(root.appKey, to).app();
+        for (CaseState s : family) {
+            if (s.appVersion == to) {
+                continue;
+            }
+            AppDiff.Result d = diffs.computeIfAbsent(s.appVersion, v -> AppDiff.compare(apps.engine(root.appKey, v).app(), toApp));
+            Migration.Verdict v = Migration.check(d, toApp, List.of(s));
+            if (!v.canMove()) {
+                return v;
+            }
+        }
+        return new Migration.Verdict(true, null);
+    }
+
+    private Views.UpgradeView upgradeFor(CaseState s, Engine engine, User user) {
+        if (!engine.isAdmin(user) || !apps.has(s.appKey) || s.status != CaseState.Status.ACTIVE) {
+            return null;
+        }
+        int to = apps.slot(s.appKey).version();
+        if (s.appVersion >= to) {
+            return null;
+        }
+        Store store = new Store();
+        Migration.Verdict v = verdict(family(store, rootOf(store, s)), new HashMap<>());
+        return new Views.UpgradeView(to, v.canMove(), v.reason());
+    }
+
+    private void move(Store store, List<CaseState> family, User user) {
+        int to = apps.slot(family.get(0).appKey).version();
+        Engine engine = apps.engine(family.get(0).appKey, to);
+        for (CaseState s : family) {
+            Outcome out = Outcome.empty();
+            engine.moveTo(s, to, user, out);
+            store.settle(s, out, false, user);
+        }
+    }
+
+    /** Moves a case (with its parent and sub-cases) to the newest version of its app, if that is safe. */
+    @Transactional
+    public void moveToNewest(UUID caseId, User user) {
+        Store store = new Store();
+        CaseState root = rootOf(store, store.loadOrFail(caseId));
+        if (!apps.engine(root.appKey, root.appVersion).isAdmin(user)) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can move a case to a new version");
+        }
+        if (root.appVersion >= apps.slot(root.appKey).version()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, "This case already follows the newest version");
+        }
+        List<CaseState> fam = family(store, root);
+        Migration.Verdict v = verdict(fam, new HashMap<>());
+        if (!v.canMove()) {
+            throw new EngineException(EngineException.Kind.CONFLICT, v.reason());
+        }
+        int from = root.appVersion;
+        move(store, fam, user);
+        directory.log(user.id(), "cases.moved", root.appKey, "#" + root.number + " from version " + from + " to " + root.appVersion);
+    }
+
+    /** For each older version that still has running cases: what changed since and how many can move. */
+    public Views.UpgradePlanView upgradePlan(String appKey, User user) {
+        requireAdminRole(user);
+        AppRegistry.Slot slot = apps.slot(appKey);
+        Map<Integer, List<CaseRepository.OnVersion>> byVersion = new TreeMap<>();
+        repo.runningOnOlderVersions(appKey, slot.version()).forEach(c -> byVersion.computeIfAbsent(c.version(), k -> new ArrayList<>()).add(c));
+        Map<Integer, AppDiff.Result> diffs = new HashMap<>();
+        List<Views.VersionPlanView> plans = new ArrayList<>();
+        for (var e : byVersion.entrySet()) {
+            AppDiff.Result d = diffs.computeIfAbsent(e.getKey(), v -> AppDiff.compare(apps.engine(appKey, v).app(), slot.current()));
+            int movable = 0;
+            List<Views.BlockedView> blocked = new ArrayList<>();
+            for (CaseRepository.OnVersion c : e.getValue()) {
+                Store store = new Store();
+                CaseState root = store.load(c.id().toString());
+                if (root == null) {
+                    continue;
+                }
+                Migration.Verdict v = verdict(family(store, root), diffs);
+                if (v.canMove()) {
+                    movable++;
+                } else if (blocked.size() < 20) {
+                    blocked.add(new Views.BlockedView(c.id(), root.number, root.title, v.reason()));
+                }
+            }
+            plans.add(new Views.VersionPlanView(e.getKey(), d.overall().name(), d.overall().advice,
+                    d.changes().stream().map(ch -> new Views.ChangeView(ch.kind().name(), ch.sentence())).toList(),
+                    e.getValue().size(), movable, blocked));
+        }
+        return new Views.UpgradePlanView(appKey, slot.current().app().name(), slot.version(), plans);
+    }
+
+    /** Moves every running case on one older version that can safely move; the rest stay where they are. */
+    @Transactional
+    public Views.UpgradeResultView moveAll(String appKey, int fromVersion, User user) {
+        requireAdminRole(user);
+        AppRegistry.Slot slot = apps.slot(appKey);
+        Map<Integer, AppDiff.Result> diffs = new HashMap<>();
+        int moved = 0;
+        int kept = 0;
+        for (CaseRepository.OnVersion c : repo.runningOnOlderVersions(appKey, slot.version())) {
+            if (c.version() != fromVersion) {
+                continue;
+            }
+            Store store = new Store();
+            CaseState root = store.load(c.id().toString());
+            if (root == null) {
+                continue;
+            }
+            List<CaseState> fam = family(store, root);
+            if (verdict(fam, diffs).canMove()) {
+                move(store, fam, user);
+                moved++;
+            } else {
+                kept++;
+            }
+        }
+        if (moved > 0) {
+            directory.log(user.id(), "cases.moved", appKey, moved + " moved from version " + fromVersion + " to " + slot.version()
+                    + (kept > 0 ? ", " + kept + " kept" : ""));
+        }
+        return new Views.UpgradeResultView(moved, kept);
+    }
+
+    private static void requireAdminRole(User user) {
+        if (!user.admin()) {
+            throw new EngineException(EngineException.Kind.NOT_ALLOWED, "Only admins can move cases to a new version");
+        }
     }
 
     // ---------------------------------------------------------------- reading
@@ -422,7 +913,7 @@ public class CaseService {
         for (FieldDef f : app.fields().values()) {
             if (visible.contains(f.key()) && s.answers.containsKey(f.key()) && s.answers.get(f.key()) != null) {
                 Object v = s.answers.get(f.key());
-                List<Views.ColumnView> cols = f.isTable() ? f.allColumns().stream().map(app::field).filter(java.util.Objects::nonNull)
+                List<Views.ColumnView> cols = f.isTable() ? f.allColumns().stream().map(app::field).filter(Objects::nonNull)
                         .map(c -> new Views.ColumnView(c.key(), c.label(), c.type())).toList() : List.of();
                 answers.add(new Views.AnswerView(f.key(), f.label(), Values.display(f, v), v, f.type(), cols));
             }
@@ -431,7 +922,7 @@ public class CaseService {
         Views.CaseRefView parent = s.parentId == null ? null : repo.ref(UUID.fromString(s.parentId))
                 .map(p -> new Views.CaseRefView(p.id(), p.number(), p.title())).orElse(null);
         List<Views.ChildView> children = new ArrayList<>();
-        Set<String> current = new java.util.HashSet<>();
+        Set<String> current = new HashSet<>();
         s.children.stream().filter(c -> c.round == s.rounds.getOrDefault(c.stepKey, 0)).forEach(c -> current.add(c.caseId));
         for (CaseRepository.ChildRow c : repo.children(caseId)) {
             if (!current.contains(c.id().toString()) && !"ACTIVE".equals(c.status())) {
@@ -441,7 +932,8 @@ public class CaseService {
         }
         return new Views.CaseView(caseId, s.number, s.appKey, appName(s.appKey), s.title, s.status.name(), s.appVersion,
                 apps.has(s.appKey) ? apps.slot(s.appKey).version() : s.appVersion,
-                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user), parent, children);
+                name(s.startedBy), s.startedAt, steps, runs, answers, events, repo.auditTrailIntact(caseId), engine.isAdmin(user), parent, children,
+                upgradeFor(s, engine, user));
     }
 
     public Views.FormView form(String runId, User user, Map<String, Object> draft, boolean editMode) {
@@ -469,7 +961,7 @@ public class CaseService {
                 open && run.claimedBy == null && run.assignedGroup != null && user.groups().contains(run.assignedGroup),
                 open && run.claimedBy != null && (user.id().equals(run.claimedBy) || engine.isAdmin(user)),
                 run.dueAt, open && run.dueAt != null && run.dueAt.isBefore(Instant.now()),
-                form.sections(), buttons, new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files), parent);
+                form.sections(), buttons, new Views.AttachmentsView(task.attachments().allowed(), task.attachments().maxFiles(), files, props.uploadMaxMbOrDefault()), parent);
     }
 
     private Views.StepView step(Engine engine, CaseState s, String stepKey) {

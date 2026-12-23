@@ -1,0 +1,11 @@
+key: main
+title: Purchase request
+steps:
+  - task: request
+  - task: manager_approval
+    after: request
+  - task: finance_check
+    after: manager_approval
+    when: purchase_amount > 5000
+  - task: place_order
+    after: finance_check

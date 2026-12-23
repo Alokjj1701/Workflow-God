@@ -1,0 +1,15 @@
+key: it_setup
+number: 3
+title: Set up the access
+description: Give the access that was approved, then say what you did.
+assigned_to: group:ITSupport
+due_in: 2d
+form:
+  - section: The request
+    read_only: true
+    columns: 2
+    fields: [system_name, access_level, access_until, approver_notes]
+  - section: Done
+    fields: [setup_notes]
+buttons:
+  submit: { label: Access is set up }

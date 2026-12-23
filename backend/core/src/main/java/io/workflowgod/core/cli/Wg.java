@@ -2,6 +2,7 @@ package io.workflowgod.core.cli;
 
 import io.workflowgod.core.check.Checker;
 import io.workflowgod.core.diff.AppDiff;
+import io.workflowgod.core.engine.Engine;
 import io.workflowgod.core.engine.User;
 import io.workflowgod.core.form.FormResolver;
 import io.workflowgod.core.form.ResolvedForm;
@@ -10,11 +11,15 @@ import io.workflowgod.core.load.UserFile;
 import io.workflowgod.core.load.Yaml;
 import io.workflowgod.core.model.AppDefinition;
 import io.workflowgod.core.model.TaskDef;
+import io.workflowgod.core.replay.Autopilot;
+import io.workflowgod.core.replay.MemoryCases;
 import io.workflowgod.core.replay.ReplayRunner;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -229,18 +234,18 @@ public final class Wg {
         User starter = users.values().stream()
                 .filter(u -> r.app().app().whoCanStart().isEmpty() || u.inAny(r.app().app().whoCanStart())).findFirst()
                 .orElseThrow(() -> new UsageException("Nobody in sample-users.yaml can start a case"));
-        io.workflowgod.core.replay.MemoryCases cases = new io.workflowgod.core.replay.MemoryCases(
-                new io.workflowgod.core.engine.Engine(r.app(), java.time.Clock.systemUTC()));
+        MemoryCases cases = new MemoryCases(
+                new Engine(r.app(), Clock.systemUTC()));
         long t0 = System.nanoTime();
         for (int i = 0; i < count; i++) {
             cases.start(starter);
         }
-        io.workflowgod.core.replay.Autopilot pilot = new io.workflowgod.core.replay.Autopilot(cases, users, Map.of(), 1);
+        Autopilot pilot = new Autopilot(cases, users, Map.of(), 1);
         String stuck = pilot.run(count * 500);
         long ms = (System.nanoTime() - t0) / 1_000_000;
         long finished = cases.all().stream().filter(c -> c.parentId == null && c.finished()).count();
         long children = cases.all().stream().filter(c -> c.parentId != null).count();
-        Set<String> touched = new java.util.HashSet<>(pilot.worked());
+        Set<String> touched = new HashSet<>(pilot.worked());
         if (json) {
             out.println(Yaml.JSON.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of("ok", stuck == null, "cases", count, "finished", finished,
                     "childCases", children, "submissions", pilot.worked().size(), "tasksUsed", touched.size(), "tasks", r.app().tasks().size(), "problem", stuck == null ? "" : stuck)));

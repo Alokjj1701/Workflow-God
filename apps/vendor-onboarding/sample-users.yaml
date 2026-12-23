@@ -1,5 +1,5 @@
 # People for trying the app locally and for the saved test cases in tests/.
-# On a server, people come from the user directory (Admin > Users), not this file.
+# On a server, people come from the user directory (Admin > People), not this file.
 requesters:
   name: Asha Rao
   groups: [Requesters]

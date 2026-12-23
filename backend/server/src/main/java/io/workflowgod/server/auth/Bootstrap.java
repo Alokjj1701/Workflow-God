@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -16,9 +17,11 @@ import java.util.Set;
  * <ul>
  *   <li>if there is no active admin, an admin with the id {@code admin} is made (password from
  *       {@code admin-password}, to be changed at first sign-in);</li>
- *   <li>with {@code seed-sample-users} on, every app's sample-users.yaml people are added as test
+ *   <li>with {@code seed-sample-users} on (the {@code dev} profile), every app's sample-users.yaml people are added as test
  *       users with {@code sample-password}, so the saved walk-throughs can be tried by hand.
  *       People already in the directory keep their details; sample people gain any missing groups.</li>
+ *   <li>with it off, a warning names how many sample people are still active from an earlier
+ *       dev start, since they share a known password.</li>
  * </ul>
  */
 @Component
@@ -44,6 +47,12 @@ public class Bootstrap {
             log.warn("No admin existed, so one was made: sign in as 'admin' with the admin-password setting and choose a new password");
         }
         if (!props.seed()) {
+            long leftOver = apps.slots().stream().flatMap(slot -> slot.sampleUsers().keySet().stream()).distinct()
+                    .map(directory::find).flatMap(Optional::stream).filter(p -> p.test() && p.active()).count();
+            if (leftOver > 0) {
+                log.warn("{} sample people from sample-users.yaml are still active and share the sample password."
+                        + " Remove them with People > Remove test people unless this is a test setup", leftOver);
+            }
             return;
         }
         String hash = null;

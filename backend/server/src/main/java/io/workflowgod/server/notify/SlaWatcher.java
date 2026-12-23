@@ -4,11 +4,13 @@ import io.workflowgod.core.model.TaskDef;
 import io.workflowgod.server.app.AppRegistry;
 import io.workflowgod.server.auth.Sessions;
 import io.workflowgod.server.cases.CaseRepository;
+import io.workflowgod.server.cases.CaseService;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Once a minute: tells people about tasks that passed their due time (once per task run), and clears old sign-ins. */
+/** Once a minute: tells people about tasks that passed their due time (once per task run), escalates tasks that stayed overdue, and clears old sign-ins. */
 @Component
 public class SlaWatcher {
 
@@ -17,8 +19,11 @@ public class SlaWatcher {
     private final AppRegistry apps;
     private final TransactionTemplate tx;
     private final Sessions sessions;
+    private final CaseService cases;
 
-    public SlaWatcher(CaseRepository repo, NotificationService notices, AppRegistry apps, TransactionTemplate tx, Sessions sessions) {
+    public SlaWatcher(CaseRepository repo, NotificationService notices, AppRegistry apps, TransactionTemplate tx, Sessions sessions,
+                      @Lazy CaseService cases) {
+        this.cases = cases;
         this.repo = repo;
         this.notices = notices;
         this.apps = apps;
@@ -29,6 +34,11 @@ public class SlaWatcher {
     @Scheduled(fixedDelayString = "${workflow-god.sla-delay-ms:60000}", initialDelay = 15000)
     public void tick() {
         runOnce();
+        try {
+            cases.escalateDue();
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(SlaWatcher.class).warn("Escalation check failed; will try again", e);
+        }
         sessions.purgeExpired();
     }
 

@@ -1,0 +1,17 @@
+manager_notes:
+  label: Notes from the manager
+  type: long_text
+finance_notes:
+  label: Notes from Finance
+  type: long_text
+budget_line:
+  label: Budget it comes from
+  type: text
+  rules: { required: true, max_length: 80 }
+po_number:
+  label: Purchase order number
+  type: text
+  rules: { required: true, max_length: 40 }
+expected_delivery:
+  label: Expected delivery
+  type: date

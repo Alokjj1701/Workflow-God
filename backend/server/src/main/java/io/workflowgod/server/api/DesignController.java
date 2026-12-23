@@ -1,13 +1,14 @@
 package io.workflowgod.server.api;
 
 import io.workflowgod.core.engine.User;
-import io.workflowgod.server.design.DesignService;
+import io.workflowgod.server.app.AppRegistry;
 import io.workflowgod.server.design.DesignService.DesignFile;
+import io.workflowgod.server.design.DesignService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,9 +28,9 @@ public class DesignController {
     }
 
     private final DesignService design;
-    private final io.workflowgod.server.app.AppRegistry registry;
+    private final AppRegistry registry;
 
-    public DesignController(DesignService design, io.workflowgod.server.app.AppRegistry registry) {
+    public DesignController(DesignService design, AppRegistry registry) {
         this.design = design;
         this.registry = registry;
     }
@@ -45,7 +46,7 @@ public class DesignController {
 
     /** The apps an admin can design, and which one the designer, chat and Claude are working on. */
     @GetMapping("/apps")
-    public java.util.List<AppChoice> apps(User me) {
+    public List<AppChoice> apps(User me) {
         design.requireAdmin(me);
         String current = design.app(me).key();
         return registry.slots().stream().map(s -> new AppChoice(s.key(), s.current().app().name(), s.key().equals(current))).toList();
@@ -54,8 +55,24 @@ public class DesignController {
     public record SelectBody(String app) {
     }
 
+    public record NewAppBody(String name, String description, String template, List<DesignService.DesignFile> files) {
+    }
+
+    /** What a new workflow can start from. */
+    @GetMapping("/templates")
+    public List<DesignService.Template> templates(User me) {
+        return design.templates(me);
+    }
+
+    /** Makes a new workflow and switches the designer to it. */
+    @PostMapping("/apps")
+    public List<AppChoice> createApp(User me, @RequestBody NewAppBody body) {
+        design.createApp(me, body.name(), body.description(), body.template(), body.files());
+        return apps(me);
+    }
+
     @PutMapping("/app")
-    public java.util.List<AppChoice> select(User me, @RequestBody SelectBody body) {
+    public List<AppChoice> select(User me, @RequestBody SelectBody body) {
         design.selectApp(me, body.app());
         return apps(me);
     }
@@ -65,6 +82,16 @@ public class DesignController {
         User u = me;
         design.requireAdmin(u);
         return design.check(body.files(), u);
+    }
+
+    public record PreviewBody(List<DesignFile> files, String task) {
+    }
+
+    /** One step's form from the draft, as the person doing it will see it. */
+    @PostMapping("/preview")
+    public DesignService.PreviewView preview(User me, @RequestBody PreviewBody body) {
+        design.requireAdmin(me);
+        return design.preview(me, body.files(), body.task());
     }
 
     public record SaveDraftBody(int baseVersion, int revision, List<DesignFile> files) {

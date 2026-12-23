@@ -21,6 +21,9 @@ backend/server           the web server and database
 client                   the screens (React); they draw whatever the server says
 ```
 
+For the code around workflows (server packages, screens, where to add things, tests), see
+[docs/STRUCTURE.md](docs/STRUCTURE.md).
+
 ## The rules of the format
 
 - A field is defined once in `fields/` and referenced by key everywhere else. Types: `text`,
@@ -57,9 +60,13 @@ client                   the screens (React); they draw whatever the server says
   answer, for example `group:Procurement_{region}`; the answer is cleaned to letters, digits and
   `_`), or `starter` (the person who started the case). `fallback: group:Name` is used when the
   picked team doesn't exist. `due_in: 8h` (or `30m`, `2d`, `1w`) sets when the task is due;
-  overdue tasks get one reminder.
+  overdue tasks get one reminder. `escalate: {after: 1d, to: group:Leads}` (or `to: starter`) tells
+  that team once when the task is still open that long after its due time; it needs `due_in`.
+- `working_hours` in `app.yaml` (`time_zone`, `days`, `from`, `to`, `holidays`) makes `due_in`
+  count working time: `8h` is eight working hours, `2d` two working days, `1w` a working week.
+  Without it, due times are calendar time.
 - Groups are written `group:Name` in `assigned_to`, and plain `Name` in lists.
-- Admin rights come from the person's role (Users screen), not from groups. `admins:` in
+- Admin rights come from the person's role (People screen), not from groups. `admins:` in
   `app.yaml` lists groups whose members can see every case of that app.
 - Task `number`s are the numbers people use when they talk about tasks ("task 37").
 
@@ -80,10 +87,30 @@ client                   the screens (React); they draw whatever the server says
 6. For bigger apps run `./wg simulate apps/<app> --cases 200`: it fills in forms with made-up
    answers, runs that many cases to the end (sub-cases too) and lists any task that never ran.
 
+### Running cases and new versions
+
+Publishing (or restarting with changed files) saves a new version. New cases start on it; running
+cases stay on their own version until an admin moves them, from the case page (**Move to vN**) or
+from the designer's **Running cases on older versions** panel. Whether a case can move follows the
+same kinds `./wg diff` prints: small changes move every case; a big change moves none; a change that
+needs care moves a case only if it (and its sub-cases) hasn't reached a task the change touches.
+A case and its sub-cases always move together, and the move is written in the case history.
+
 Add `--json` to any command for output a program can read. Exit codes: 0 fine, 1 problems, 2 bad command.
 
 ## Code changes
 
 If you change the engine or server: `cd backend && mvn test` (core tests always run; the server
 test runs when `WG_TEST_DB_URL` points at a Postgres or Docker is available). For the client:
-`cd client && npm run build`.
+`cd client && npm test && npm run build`. [docs/STRUCTURE.md](docs/STRUCTURE.md) says where each
+part lives.
+
+Shared pieces to reuse rather than rebuild in the screens:
+
+- `askFirst()` / `tell()` (`confirm.tsx`) for are-you-sure questions and notices, never the browser's
+  `confirm` or `alert`.
+- `Scrim` (`ui.tsx`) around any pop-up box or side sheet: focus, Tab, Escape and backdrop clicks.
+- `whileLive()` (`ui.tsx`) for searches typed as you go, so an old answer can't replace a newer one.
+- `useTitle()` (`ui.tsx`) to name the browser tab; `formatMoney()` (`money.ts`) for amounts.
+- New web addresses need nothing extra for safety: `EndpointAccessTest` calls every one signed out and
+  as a worker. On the server, `Like.anywhere()` turns a search box into a SQL pattern.

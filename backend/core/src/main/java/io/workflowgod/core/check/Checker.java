@@ -173,6 +173,16 @@ public final class Checker {
 
     /** A fixed group must exist. A group picked from an answer is checked for every option of the field. */
     private void checkAssignment(TaskDef t) {
+        if (t.escalate() != null) {
+            if (t.dueIn() == null) {
+                error(t.file(), "escalate", "Escalation counts from the due time, so the task needs due_in too");
+            }
+            if (t.escalate().group() != null) {
+                group(t.file(), "escalate.to", t.escalate().group());
+            } else if (!"starter".equals(t.escalate().to())) {
+                error(t.file(), "escalate.to", "Escalate to group:Name or starter");
+            }
+        }
         Assignment a = t.assignment();
         if (t.fallbackGroup() != null) {
             group(t.file(), "fallback", t.fallbackGroup());

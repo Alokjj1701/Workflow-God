@@ -35,7 +35,14 @@ public final class AppDiff {
         }
     }
 
-    public record Change(Kind kind, String sentence) {
+    /**
+     * One difference. {@code steps} names the steps (task keys, or sub-workflow keys) a case must not
+     * have reached yet for this change to be safe for it; it only matters for {@link Kind#NEEDS_CARE}.
+     */
+    public record Change(Kind kind, String sentence, Set<String> steps) {
+        public Change(Kind kind, String sentence) {
+            this(kind, sentence, Set.of());
+        }
     }
 
     public record Result(List<Change> changes) {
@@ -74,6 +81,10 @@ public final class AppDiff {
         if (!Objects.equals(before.app().whoCanStart(), after.app().whoCanStart())) {
             add(Kind.SMALL, "Who can start a case changes to " + String.join(", ", after.app().whoCanStart()) + ".");
         }
+        if (!Objects.equals(before.app().workingHours(), after.app().workingHours())) {
+            add(Kind.SMALL, after.app().workingHours() == null ? "Due times count calendar time again."
+                    : "Due times count working time: " + after.app().workingHours().words() + ". Tasks already open keep their due time.");
+        }
         if (!Objects.equals(before.app().admins(), after.app().admins())) {
             add(Kind.SMALL, "Admin groups change to " + String.join(", ", after.app().admins()) + ".");
         }
@@ -87,7 +98,7 @@ public final class AppDiff {
         }
         for (String g : before.groups().keySet()) {
             if (!after.groups().containsKey(g)) {
-                add(Kind.NEEDS_CARE, "Group " + g + " is removed.");
+                add(Kind.NEEDS_CARE, "Group " + g + " is removed.", tasksOfGroup(before, g));
             }
         }
     }
@@ -118,7 +129,7 @@ public final class AppDiff {
             Set<String> removedOptions = new LinkedHashSet<>(old.options());
             removedOptions.removeAll(f.options());
             if (!removedOptions.isEmpty()) {
-                add(Kind.NEEDS_CARE, "Question " + name + " loses the options " + String.join(", ", removedOptions) + ".");
+                add(Kind.NEEDS_CARE, "Question " + name + " loses the options " + String.join(", ", removedOptions) + ".", tasksAsking(f.key()));
             }
             Set<String> addedOptions = new LinkedHashSet<>(f.options());
             addedOptions.removeAll(old.options());
@@ -126,12 +137,12 @@ public final class AppDiff {
                 add(Kind.SMALL, "Question " + name + " gets new options " + String.join(", ", addedOptions) + ".");
             }
             if (!old.requiredByRule() && f.requiredByRule()) {
-                add(Kind.NEEDS_CARE, "Question " + name + " becomes required.");
+                add(Kind.NEEDS_CARE, "Question " + name + " becomes required.", tasksAsking(f.key()));
             } else if (old.requiredByRule() && !f.requiredByRule()) {
                 add(Kind.SMALL, "Question " + name + " becomes optional.");
             }
             if (!sameRulesApartFromRequired(old, f)) {
-                add(Kind.NEEDS_CARE, "The checks on " + name + " change.");
+                add(Kind.NEEDS_CARE, "The checks on " + name + " change.", tasksAsking(f.key()));
             }
         }
         for (FieldDef f : before.fields().values()) {
@@ -162,10 +173,14 @@ public final class AppDiff {
                 add(Kind.SMALL, "Task " + name + " is renamed to \"" + t.title() + "\".");
             }
             if (!Objects.equals(old.assignment(), t.assignment())) {
-                add(Kind.NEEDS_CARE, "Task " + name + " moves from " + old.assigneeLabel() + " to " + t.assigneeLabel() + ".");
+                add(Kind.NEEDS_CARE, "Task " + name + " moves from " + old.assigneeLabel() + " to " + t.assigneeLabel() + ".", Set.of(t.key()));
             }
             if (!Objects.equals(old.dueIn(), t.dueIn())) {
                 add(Kind.SMALL, "Task " + name + (t.dueIn() == null ? " no longer has a due time." : " is now due within " + t.dueIn() + "."));
+            }
+            if (!Objects.equals(old.escalate(), t.escalate())) {
+                add(Kind.SMALL, "Task " + name + (t.escalate() == null ? " no longer escalates when overdue."
+                        : " now tells " + t.escalate().label() + " when it is " + t.escalate().after() + " past due (for tasks opened from now on)."));
             }
             formChanges(name, old, t);
             if (!Objects.equals(old.buttons(), t.buttons())) {
@@ -185,6 +200,7 @@ public final class AppDiff {
     private void formChanges(String name, TaskDef old, TaskDef t) {
         Map<String, AppDefinition.PlacedField> a = placed(before, old);
         Map<String, AppDefinition.PlacedField> b = placed(after, t);
+        Set<String> here = Set.of(t.key());
         List<String> addedOptional = new ArrayList<>();
         for (var e : b.entrySet()) {
             AppDefinition.PlacedField was = a.get(e.getKey());
@@ -194,7 +210,7 @@ public final class AppDiff {
                 boolean required = !now.readOnly() && (Boolean.TRUE.equals(now.placement().required())
                         || (now.placement().required() == null && now.placement().requiredWhen() == null && after.field(e.getKey()).requiredByRule()));
                 if (required) {
-                    add(Kind.NEEDS_CARE, name + " gets a new required question \"" + label + "\" in " + now.section().title() + ".");
+                    add(Kind.NEEDS_CARE, name + " gets a new required question \"" + label + "\" in " + now.section().title() + ".", here);
                 } else {
                     addedOptional.add(label);
                 }
@@ -205,7 +221,7 @@ public final class AppDiff {
                 add(Kind.SMALL, "Who sees \"" + label + "\" on " + name + " changes" + describeVisibility(now) + ".");
             }
             if (!Objects.equals(was.placement().required(), now.placement().required()) || !Objects.equals(was.placement().requiredWhen(), now.placement().requiredWhen())) {
-                add(Kind.NEEDS_CARE, "When \"" + label + "\" is required on " + name + " changes.");
+                add(Kind.NEEDS_CARE, "When \"" + label + "\" is required on " + name + " changes.", here);
             }
             if (was.readOnly() != now.readOnly()) {
                 add(Kind.SMALL, "\"" + label + "\" becomes " + (now.readOnly() ? "read only" : "editable") + " on " + name + ".");
@@ -216,7 +232,7 @@ public final class AppDiff {
         }
         for (String key : a.keySet()) {
             if (!b.containsKey(key)) {
-                add(Kind.NEEDS_CARE, "\"" + label(key) + "\" is taken off " + name + ". Earlier answers stay in history.");
+                add(Kind.NEEDS_CARE, "\"" + label(key) + "\" is taken off " + name + ". Earlier answers stay in history.", here);
             }
         }
     }
@@ -247,17 +263,19 @@ public final class AppDiff {
                 WorkflowDef.StepDef was = old.step(s.key());
                 String title = stepTitle(after, s);
                 if (was == null) {
-                    add(Kind.NEEDS_CARE, "\"" + title + "\" is added to the flow" + (s.after().isEmpty() ? "" : ", after " + s.after()) + ".");
+                    // A case that has reached the steps it comes after has gone past where it would start.
+                    Set<String> before = s.after().isEmpty() ? firstSteps(w) : new LinkedHashSet<>(s.after());
+                    add(Kind.NEEDS_CARE, "\"" + title + "\" is added to the flow" + (s.after().isEmpty() ? "" : ", after " + s.after()) + ".", before);
                     continue;
                 }
                 if (!Objects.equals(new LinkedHashSet<>(was.after()), new LinkedHashSet<>(s.after()))) {
                     add(Kind.BIG, "The order changes: \"" + title + "\" now comes after " + s.after() + " instead of " + was.after() + ".");
                 }
                 if (!Objects.equals(was.forEach(), s.forEach()) || !Objects.equals(was.onChildReject(), s.onChildReject())) {
-                    add(Kind.NEEDS_CARE, "\"" + title + "\" changes how it starts child cases.");
+                    add(Kind.NEEDS_CARE, "\"" + title + "\" changes how it starts child cases.", Set.of(s.key()));
                 }
                 if (!Objects.equals(was.when(), s.when())) {
-                    add(Kind.NEEDS_CARE, "\"" + title + "\" now runs " + (s.when() == null ? "always" : "only when " + s.when()) + ".");
+                    add(Kind.NEEDS_CARE, "\"" + title + "\" now runs " + (s.when() == null ? "always" : "only when " + s.when()) + ".", Set.of(s.key()));
                 }
             }
             for (WorkflowDef.StepDef s : old.steps()) {
@@ -287,5 +305,44 @@ public final class AppDiff {
 
     private void add(Kind kind, String sentence) {
         changes.add(new Change(kind, sentence));
+    }
+
+    private void add(Kind kind, String sentence, Set<String> steps) {
+        changes.add(new Change(kind, sentence, Set.copyOf(steps)));
+    }
+
+    /** Tasks that ask a question, directly or as a column of a table, in either version. */
+    private Set<String> tasksAsking(String fieldKey) {
+        Set<String> out = new LinkedHashSet<>();
+        for (AppDefinition app : List.of(before, after)) {
+            for (TaskDef t : app.tasks().values()) {
+                for (AppDefinition.PlacedField pf : app.placedFields(t)) {
+                    FieldDef f = app.field(pf.placement().field());
+                    if (pf.placement().field().equals(fieldKey) || (f != null && f.allColumns().contains(fieldKey))) {
+                        out.add(t.key());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Tasks a group works on: named directly, as the fallback, or picked by an answer ("Procurement_{region}"). */
+    private static Set<String> tasksOfGroup(AppDefinition app, String group) {
+        Set<String> out = new LinkedHashSet<>();
+        for (TaskDef t : app.tasks().values()) {
+            String template = t.assignment().groupTemplate();
+            boolean picked = template != null && template.contains("{") && group.startsWith(template.substring(0, template.indexOf('{')));
+            if (group.equals(template) || picked || group.equals(t.fallbackGroup())) {
+                out.add(t.key());
+            }
+        }
+        return out;
+    }
+
+    private static Set<String> firstSteps(WorkflowDef w) {
+        Set<String> out = new LinkedHashSet<>();
+        w.steps().stream().filter(st -> st.after().isEmpty()).forEach(st -> out.add(st.key()));
+        return out;
     }
 }

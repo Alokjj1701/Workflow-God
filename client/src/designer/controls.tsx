@@ -3,8 +3,8 @@ import { Icon } from '../ui'
 
 export function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="d-row">
-      <div className="d-label">{label}</div>
+    <div className="d-row" role="group" aria-label={label}>
+      <div className="d-label" aria-hidden="true">{label}</div>
       {children}
       {hint && <div className="d-hint">{hint}</div>}
     </div>
