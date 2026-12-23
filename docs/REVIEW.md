@@ -4,6 +4,32 @@ Everything since PR 2 is in this one pull request. Nothing is merged. All 135 se
 screen tests pass, here and in the GitHub checks. **No screen has been clicked through in a real
 browser**: the cloud machine that built this has none. Please try the path below before merging.
 
+## Short version: in order
+
+Three terminals, from the repository folder, on the `claude/project-thread-u1dzaf` branch:
+
+```bash
+# 1. database and server
+docker compose up -d
+cd backend && mvn -q install -DskipTests && cd server && mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+# 2. screens (second terminal), then open http://localhost:5173
+cd client && npm install && npm run dev
+
+# 3. browser click-through tests (third terminal)
+cd e2e && npm run setup && npm test
+```
+
+Then look at these three screens first, signed in as the sample people (password `Workflow-God-1`):
+
+1. **A task form** (asha, start Proposal review): type half of it, reload, and check the answers
+   come back; try a long answer with line breaks.
+2. **The case page** for that proposal (after priya and vikram approve): answers in full, the
+   history, and Print this case.
+3. **People** (meera): edit someone, untick a team or switch them off, and read what it says.
+
+The rest of this guide has the longer click-through, what changed, and what you can drop.
+
 ## New since my last update in chat (22 Dec)
 
 - **People who leave or move:** switching someone off asks first, and team tasks they had taken go
